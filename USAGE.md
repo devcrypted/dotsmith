@@ -49,6 +49,22 @@ overwritten. Private presets go in `~/.config/dotfiles/presets/`. On Windows:
 `windows\install.ps1 -Preset fullstack-developer` (its personas; `-Persona` still wins). To write
 or share one, see [MANAGING.md](MANAGING.md#adding-a-preset).
 
+### App bundles and categories
+
+Apps come in ready-made **bundles**, asked on the first run (`--bundles essentials,creator`):
+
+| Bundle | What |
+| --- | --- |
+| `essentials` (default) | Browser, passwords, snapshots, VPN, chat and notes |
+| `developer` (default) | Editors, terminal, containers and cloud tools |
+| `creator` | Image, video and audio editing, screen recording |
+| `gaming` | Steam, game launchers, Proton versions, performance tools, Discord |
+
+Every app also has one of nine categories (browsers, development, terminals & editors,
+containers & cloud, communication, productivity & notes, media & graphics, system & security, AI),
+for browsing on [dot.kamal.sh](https://dot.kamal.sh). Add single apps with `dotsmith add vlc` or
+`--add-apps vlc,slack`; leave one out with `--skip-apps`. The list: `apps` in config.yaml.
+
 ### Personas
 
 A persona is a named toolset in `config.yaml`. Every machine gets the base (shell, git,

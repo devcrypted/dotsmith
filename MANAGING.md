@@ -119,6 +119,10 @@ apps:
     flatpak: org.example.App   # one or more sources, see below
 ```
 
+Every app names one of the nine `categories`, and joins a `bundles` entry when it belongs in a
+ready-made set (otherwise people add it by name). A config without `bundles` installs every app
+that fits the machine.
+
 **`when`** decides which machines get it, from the [machine profile](FEATURES.md#machine-profile):
 
 | Condition | Holds when |

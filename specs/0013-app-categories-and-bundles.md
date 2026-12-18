@@ -1,6 +1,6 @@
 # 0013: App categories, app bundles and a bigger catalogue
 
-Status: approved
+Status: done
 
 ## Why
 
@@ -45,14 +45,20 @@ apps:
   categories, bundles and each app's category.
 - Windows is unchanged in this phase (winget bundles come later).
 
+Built notes: a config with no `bundles` keeps the older rule (every app that fits), so forks and
+tests that don't use bundles are unchanged; an app removed by a later layer (`apps: {x: null}`, as
+cloud.yaml does) simply drops out of its bundles. New apps went to Creator, Gaming or no bundle, so
+the default bundles still hold exactly the apps that installed before. Ollama comes from mise: its
+vendor script installs its own NVIDIA driver, which would bypass spec 0010.
+
 ## Acceptance
 
-- [ ] Every app has a known `category`; every bundle app exists; unknown names are config errors.
-- [ ] Selection = (bundles ∪ persona apps ∪ add_apps) − skip_apps, filtered by `when` and family.
-- [ ] The default profile and every shipped preset resolve to the same app set as before.
-- [ ] `--bundles`, `--add-apps` and the onboarding question set the profile; flags win.
-- [ ] Each new app has a verified source per family (or `only:`) and its rules; a bundle never contains an app its own rules forbid on every machine.
-- [ ] Full e2e runs pass on all six images.
+- [x] Every app has a known `category`; every bundle app exists; unknown names are config errors.
+- [x] Selection = (bundles ∪ persona apps ∪ add_apps) − skip_apps, filtered by `when` and family.
+- [x] The default profile and every shipped preset resolve to the same app set as before.
+- [x] `--bundles`, `--add-apps` and the onboarding question set the profile; flags win.
+- [x] Each new app has a verified source per family (or `only:`) and its rules; a bundle never contains an app its own rules forbid on every machine.
+- [x] Full e2e runs pass on all six images.
 
 ## Out of scope
 

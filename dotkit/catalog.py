@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import get_args
 
 from . import presets, rules
-from .config import App, ConfigError, HardenLevel, load, names_for
+from .config import App, ConfigError, HardenLevel, Profile, load, names_for
 
 FAMILIES = ("debian", "fedora")
 
@@ -32,7 +32,13 @@ def build(repo: Path) -> dict[str, object]:
                 for name, p in config.personas.items()
             },
             "apps": {
-                name: {"about": a.about, "when": list(a.when), "families": _families(a), **_rule(a)}
+                name: {
+                    "about": a.about,
+                    "category": a.category,
+                    "when": list(a.when),
+                    "families": _families(a),
+                    **_rule(a),
+                }
                 for name, a in config.apps.items()
             },
             "base": {
@@ -41,6 +47,9 @@ def build(repo: Path) -> dict[str, object]:
             },
         },
         "rules": {**rules.labels(), "options": {name: _rule(r) for name, r in config.rules.items()}},
+        "categories": dict(config.categories),
+        "default_bundles": list(Profile().bundles),
+        "bundles": {name: {"about": b.about, "apps": list(b.apps)} for name, b in config.bundles.items()},
         "windows": {"personas": {name: {"about": p["about"]} for name, p in windows.items()}},
         "presets": {
             name: {

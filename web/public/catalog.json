@@ -40,6 +40,7 @@
     "apps": {
       "timeshift": {
         "about": "System snapshots you can roll back to",
+        "category": "system",
         "when": [],
         "families": [
           "debian"
@@ -47,6 +48,7 @@
       },
       "snapper": {
         "about": "System snapshots you can roll back to",
+        "category": "system",
         "when": [],
         "families": [
           "fedora"
@@ -54,6 +56,7 @@
       },
       "btrfs-assistant": {
         "about": "GUI for Snapper snapshots and btrfs",
+        "category": "system",
         "when": [
           "desktop"
         ],
@@ -63,6 +66,7 @@
       },
       "lazydocker": {
         "about": "Terminal UI for Docker",
+        "category": "containers",
         "when": [
           "docker"
         ],
@@ -73,6 +77,7 @@
       },
       "doppler": {
         "about": "Secrets manager CLI",
+        "category": "development",
         "when": [
           "persona"
         ],
@@ -83,6 +88,7 @@
       },
       "claude-code": {
         "about": "Anthropic's coding agent for the terminal",
+        "category": "ai",
         "when": [
           "persona"
         ],
@@ -93,6 +99,7 @@
       },
       "clipboard": {
         "about": "Copy and paste from the terminal (xclip, wl-clipboard)",
+        "category": "productivity",
         "when": [
           "desktop"
         ],
@@ -103,6 +110,7 @@
       },
       "nvtop": {
         "about": "GPU monitor",
+        "category": "system",
         "when": [
           "gpu"
         ],
@@ -113,6 +121,7 @@
       },
       "brave": {
         "about": "Privacy-minded Chromium browser",
+        "category": "browsers",
         "when": [
           "desktop"
         ],
@@ -123,6 +132,7 @@
       },
       "vscode": {
         "about": "Visual Studio Code editor",
+        "category": "terminals",
         "when": [
           "desktop"
         ],
@@ -133,6 +143,7 @@
       },
       "ghostty": {
         "about": "Fast GPU-accelerated terminal",
+        "category": "terminals",
         "when": [
           "desktop"
         ],
@@ -143,6 +154,7 @@
       },
       "bitwarden": {
         "about": "Password manager",
+        "category": "system",
         "when": [
           "desktop"
         ],
@@ -158,6 +170,7 @@
       },
       "zed": {
         "about": "Fast editor with built-in AI",
+        "category": "terminals",
         "when": [
           "desktop"
         ],
@@ -168,6 +181,7 @@
       },
       "whatsie": {
         "about": "WhatsApp client",
+        "category": "communication",
         "when": [
           "desktop"
         ],
@@ -178,6 +192,7 @@
       },
       "todoist": {
         "about": "Todoist task manager",
+        "category": "productivity",
         "when": [
           "desktop"
         ],
@@ -193,6 +208,7 @@
       },
       "jan": {
         "about": "Offline local-LLM chat app",
+        "category": "ai",
         "when": [
           "desktop",
           "heavy"
@@ -212,6 +228,7 @@
       },
       "podman-desktop": {
         "about": "Containers GUI (Podman)",
+        "category": "containers",
         "when": [
           "desktop",
           "heavy"
@@ -223,6 +240,7 @@
       },
       "openrgb": {
         "about": "RGB lighting control",
+        "category": "system",
         "when": [
           "desktop"
         ],
@@ -232,6 +250,7 @@
       },
       "claude-desktop": {
         "about": "Anthropic's Claude desktop app",
+        "category": "ai",
         "when": [
           "desktop"
         ],
@@ -241,6 +260,7 @@
       },
       "tailscale": {
         "about": "Mesh VPN",
+        "category": "system",
         "when": [
           "desktop"
         ],
@@ -251,6 +271,7 @@
       },
       "openvpn": {
         "about": "OpenVPN client",
+        "category": "system",
         "when": [
           "desktop"
         ],
@@ -261,6 +282,7 @@
       },
       "ansible": {
         "about": "Configuration management",
+        "category": "containers",
         "when": [
           "desktop"
         ],
@@ -271,6 +293,7 @@
       },
       "hugo": {
         "about": "Static site generator",
+        "category": "development",
         "when": [
           "desktop"
         ],
@@ -281,6 +304,7 @@
       },
       "deno": {
         "about": "Deno JavaScript runtime",
+        "category": "development",
         "when": [
           "desktop"
         ],
@@ -291,6 +315,7 @@
       },
       "bun": {
         "about": "Bun JavaScript runtime and package manager",
+        "category": "development",
         "when": [
           "desktop"
         ],
@@ -301,6 +326,7 @@
       },
       "google-cloud-cli": {
         "about": "Google Cloud CLI (gcloud)",
+        "category": "containers",
         "when": [
           "desktop"
         ],
@@ -308,6 +334,418 @@
           "debian",
           "fedora"
         ]
+      },
+      "vlc": {
+        "about": "Video and music player",
+        "category": "media",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "obs-studio": {
+        "about": "Screen recording and streaming",
+        "category": "media",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "gimp": {
+        "about": "Image editor",
+        "category": "media",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "inkscape": {
+        "about": "Vector graphics editor",
+        "category": "media",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "kdenlive": {
+        "about": "Video editor",
+        "category": "media",
+        "when": [
+          "desktop",
+          "heavy"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "audacity": {
+        "about": "Audio editor and recorder",
+        "category": "media",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "krita": {
+        "about": "Digital painting",
+        "category": "media",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "spotify": {
+        "about": "Music streaming",
+        "category": "media",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ],
+        "requires": {
+          "arch": [
+            "amd64"
+          ]
+        }
+      },
+      "libreoffice": {
+        "about": "Office suite",
+        "category": "productivity",
+        "when": [
+          "desktop",
+          "heavy"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "obsidian": {
+        "about": "Markdown notes",
+        "category": "productivity",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "flameshot": {
+        "about": "Screenshots with annotations",
+        "category": "productivity",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "syncthing": {
+        "about": "File sync between your devices",
+        "category": "productivity",
+        "when": [],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "localsend": {
+        "about": "Send files to nearby devices",
+        "category": "productivity",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "slack": {
+        "about": "Slack",
+        "category": "communication",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ],
+        "requires": {
+          "arch": [
+            "amd64"
+          ]
+        }
+      },
+      "discord": {
+        "about": "Discord",
+        "category": "communication",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ],
+        "requires": {
+          "arch": [
+            "amd64"
+          ]
+        }
+      },
+      "signal": {
+        "about": "Signal messenger",
+        "category": "communication",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "telegram": {
+        "about": "Telegram",
+        "category": "communication",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "element": {
+        "about": "Matrix chat (Element)",
+        "category": "communication",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "zoom": {
+        "about": "Zoom meetings",
+        "category": "communication",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ],
+        "requires": {
+          "arch": [
+            "amd64"
+          ]
+        }
+      },
+      "dbeaver": {
+        "about": "Database GUI (DBeaver Community)",
+        "category": "development",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "bruno": {
+        "about": "API client (Bruno)",
+        "category": "development",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ],
+        "requires": {
+          "arch": [
+            "amd64"
+          ]
+        }
+      },
+      "meld": {
+        "about": "Visual diff and merge",
+        "category": "development",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "httpie": {
+        "about": "Friendly HTTP client for the terminal",
+        "category": "development",
+        "when": [],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "keepassxc": {
+        "about": "Offline password manager",
+        "category": "system",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "gparted": {
+        "about": "Partition editor",
+        "category": "system",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "wireguard-tools": {
+        "about": "WireGuard VPN tools",
+        "category": "system",
+        "when": [],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "virt-manager": {
+        "about": "Virtual machines (KVM)",
+        "category": "system",
+        "when": [
+          "desktop",
+          "heavy"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "steam": {
+        "about": "Steam",
+        "category": "media",
+        "when": [
+          "desktop",
+          "heavy"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ],
+        "requires": {
+          "arch": [
+            "amd64"
+          ]
+        }
+      },
+      "lutris": {
+        "about": "Game launcher for every store and emulator",
+        "category": "media",
+        "when": [
+          "desktop",
+          "heavy"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ],
+        "requires": {
+          "arch": [
+            "amd64"
+          ]
+        }
+      },
+      "heroic": {
+        "about": "Epic, GOG and Amazon games",
+        "category": "media",
+        "when": [
+          "desktop",
+          "heavy"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "protonup-qt": {
+        "about": "Install Proton and Wine versions",
+        "category": "media",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "mangohud": {
+        "about": "Performance overlay for games",
+        "category": "media",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "gamemode": {
+        "about": "Game performance tuning",
+        "category": "media",
+        "when": [
+          "desktop"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ]
+      },
+      "ollama": {
+        "about": "Run AI models locally (CLI and server)",
+        "category": "ai",
+        "when": [
+          "heavy"
+        ],
+        "families": [
+          "debian",
+          "fedora"
+        ],
+        "warns": {
+          "ram_gb": 16
+        }
       }
     },
     "base": {
@@ -477,6 +915,81 @@
           ]
         }
       }
+    }
+  },
+  "categories": {
+    "browsers": "Browsers",
+    "development": "Development",
+    "terminals": "Terminals & editors",
+    "containers": "Containers & cloud",
+    "communication": "Communication",
+    "productivity": "Productivity & notes",
+    "media": "Media & graphics",
+    "system": "System & security",
+    "ai": "AI"
+  },
+  "default_bundles": [
+    "essentials",
+    "developer"
+  ],
+  "bundles": {
+    "essentials": {
+      "about": "Browser, passwords, snapshots, VPN, chat and notes",
+      "apps": [
+        "brave",
+        "bitwarden",
+        "timeshift",
+        "snapper",
+        "btrfs-assistant",
+        "clipboard",
+        "nvtop",
+        "whatsie",
+        "todoist",
+        "openrgb",
+        "tailscale",
+        "openvpn",
+        "claude-desktop",
+        "jan"
+      ]
+    },
+    "developer": {
+      "about": "Editors, terminal, containers and cloud tools",
+      "apps": [
+        "vscode",
+        "zed",
+        "ghostty",
+        "lazydocker",
+        "podman-desktop",
+        "ansible",
+        "hugo",
+        "deno",
+        "bun",
+        "google-cloud-cli"
+      ]
+    },
+    "creator": {
+      "about": "Image, video and audio editing, screen recording",
+      "apps": [
+        "obs-studio",
+        "gimp",
+        "inkscape",
+        "kdenlive",
+        "audacity",
+        "krita",
+        "vlc"
+      ]
+    },
+    "gaming": {
+      "about": "Steam, game launchers, Proton versions, performance tools, Discord",
+      "apps": [
+        "steam",
+        "lutris",
+        "heroic",
+        "protonup-qt",
+        "mangohud",
+        "gamemode",
+        "discord"
+      ]
     }
   },
   "windows": {

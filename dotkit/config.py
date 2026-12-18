@@ -125,6 +125,8 @@ class Profile:
     personas: tuple[str, ...] = ()  # names from `personas`: what this machine is used for
     skip_apps: tuple[str, ...] = ()  # names from `apps` this machine doesn't want (not asked)
     ai_skill: bool = True  # link the dotsmith skill into the AI tools found (spec 0012)
+    bundles: tuple[str, ...] = ("essentials", "developer")  # names from `bundles` (spec 0013)
+    add_apps: tuple[str, ...] = ()  # apps from `apps` wanted on top of the bundles
 
 
 @dataclass(frozen=True)
@@ -194,6 +196,7 @@ class App:
     download sources belong to one family each; flatpak, script and mise work on both."""
 
     about: str = ""  # one line, shown by the web configurator
+    category: str = ""  # an id from `categories` (spec 0013)
     when: tuple[Condition, ...] = ()
     only: tuple[Family, ...] = ()  # families that get it on purpose; empty means all
     apt: tuple[str, ...] = ()
@@ -291,6 +294,14 @@ class Btrfs:
 
 
 @dataclass(frozen=True)
+class Bundle:
+    """A ready-made set of apps (spec 0013)."""
+
+    about: str = ""
+    apps: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class AiTool:
     """An AI assistant that reads Agent Skills (spec 0012): how to spot it, where its skills go."""
 
@@ -339,6 +350,8 @@ class Config:
     upstream: str = ""  # the shared repo a user's ~/.dotfiles merges updates from (`dots update`)
     dots_command: bool = False  # install `dots` from this repo with uv (spec 0011)
     ai_tools: dict[str, AiTool] = field(default_factory=dict)  # spec 0012
+    categories: dict[str, str] = field(default_factory=dict)  # id -> label (spec 0013)
+    bundles: dict[str, Bundle] = field(default_factory=dict)
     skill: SkillSettings = field(default_factory=SkillSettings)
     site: str = ""  # the configurator website, for links such as `./install.sh hardware`
     profile: Profile | None = None
@@ -430,10 +443,16 @@ def _selected(config: Config, nvidia_gpu: bool):
         "docker": docker,
         "gpu": gpu,
     }
+    # Spec 0013: what the machine asked for (its bundles, its personas' apps, apps added by
+    # name), minus what it skips; each app still only where its `when` holds.
+    # A config without bundles (a fork's own, or a test's) keeps the older rule: every app.
+    bundled = {a for b in profile.bundles if b in config.bundles for a in config.bundles[b].apps}
+    chosen = bundled | listed | set(profile.add_apps) if config.bundles else set(config.apps)
     apps = {
         name: app
         for name, app in config.apps.items()
-        if name not in profile.skip_apps
+        if name in chosen
+        and name not in profile.skip_apps
         and all(name in listed if c == "persona" else holds[c] for c in app.when)
     }
     return profile, gpu, personas, docker, holds, apps
@@ -717,6 +736,25 @@ def _check_rule(where: str, rule: Any, options: set[str]) -> None:
             raise ConfigError(f"{where}.warns: unknown key {key!r} (known: {', '.join(rules.WARNS)})")
 
 
+def _check_catalogue(config: Config) -> None:
+    """Categories and bundles (spec 0013) name only things that exist."""
+    if config.categories:
+        for name, app in config.apps.items():
+            if app.category not in config.categories:
+                known = ", ".join(config.categories)
+                raise ConfigError(f"apps.{name}.category: {app.category!r} is not one of: {known}")
+    # A bundle may name an app a later layer removed (`apps: {x: null}`): it just drops out.
+    if config.profile and config.bundles:
+        for name in config.profile.bundles:
+            if name not in config.bundles:
+                raise ConfigError(
+                    f"profile.bundles: no such bundle {name!r} (available: {', '.join(config.bundles)})"
+                )
+        for name in config.profile.add_apps:
+            if name not in config.apps:
+                raise ConfigError(f"profile.add_apps: no such app {name!r}")
+
+
 def _check_rules(config: Config) -> None:
     options = set(config.apps) | set(config.personas) | set(rules.BUILTIN_OPTIONS)
     for name in config.rules:
@@ -756,6 +794,7 @@ def _check(config: Config, home_dir: Path | None) -> None:
         raise ConfigError(f"swap.size: expected auto or a size such as 4G, got {config.swap.size!r}")
     _check_snapshots(config.snapshots)
     _check_rules(config)
+    _check_catalogue(config)
     for name in config.env:
         if not _ENV_NAME.match(name):
             raise ConfigError(f"env: invalid variable name {name!r}")

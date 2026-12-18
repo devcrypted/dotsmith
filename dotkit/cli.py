@@ -159,6 +159,20 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
         help="the dotsmith skill for the AI assistants found (spec 0012)",
     )
     prof.add_argument(
+        "--bundles",
+        dest="bundles",
+        type=_personas,
+        metavar="NAME,..",
+        help="app bundles from `bundles` in config.yaml, e.g. essentials,gaming (`none` for none)",
+    )
+    prof.add_argument(
+        "--add-apps",
+        dest="add_apps",
+        type=_personas,
+        metavar="NAME,..",
+        help="apps from `apps` in config.yaml to add on top of the bundles",
+    )
+    prof.add_argument(
         "--skip-apps",
         dest="skip_apps",
         type=_personas,

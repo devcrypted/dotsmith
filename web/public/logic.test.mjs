@@ -160,3 +160,10 @@ test("the command ignores the distro picker: a skipped Debian-only app stays ski
   assert.ok(buildLinux(catalog, c).includes("--skip-apps timeshift"));
   assert.equal(buildLinux.length, 2); // (catalog, c, options): no family argument
 });
+
+test("the page offers what installs: the default bundles plus persona apps (spec 0013)", () => {
+  const apps = names(defaults());
+  assert.ok(apps.includes("brave") && apps.includes("vscode")); // essentials, developer
+  assert.ok(!apps.includes("steam") && !apps.includes("gimp")); // gaming, creator: not by default
+  assert.ok(names({ ...defaults(), personas: ["node"] }).includes("doppler")); // a persona's app
+});

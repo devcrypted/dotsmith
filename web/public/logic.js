@@ -61,7 +61,14 @@ export function visibleApps(catalog, c, family = "") {
     docker: dockerOn(catalog, c),
     gpu: c.gpu,
   };
+  // Spec 0013: what the machine asked for (its bundles, its personas' apps); a catalogue
+  // without bundles keeps the older rule (every app that fits).
+  const bundles = catalog.bundles ?? {};
+  const wanted = (c.bundles ?? catalog.default_bundles ?? []).filter((b) => b in bundles);
+  const chosen = new Set([...wanted.flatMap((b) => bundles[b].apps), ...listed]);
+  const asked = (name) => Object.keys(bundles).length === 0 || chosen.has(name);
   return Object.entries(catalog.linux.apps)
+    .filter(([name]) => asked(name))
     .filter(([name, app]) => app.when.every((w) => (w === "persona" ? listed.has(name) : holds[w])))
     .filter(([, app]) => !family || !app.families || app.families.includes(family))
     .map(([name, app]) => ({ name, ...app }));

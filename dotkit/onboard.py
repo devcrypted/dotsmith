@@ -35,6 +35,8 @@ COMMENTS = {
     "personas": "toolsets from `personas` in config.yaml",
     "skip_apps": "apps from config.yaml this machine doesn't want",
     "ai_skill": "link the dotsmith skill into the AI assistants found (Claude Code, Codex, ...)",
+    "bundles": "ready-made app sets from `bundles` in config.yaml",
+    "add_apps": "apps from config.yaml wanted on top of the bundles",
 }
 MINT = "linuxmint"
 
@@ -156,6 +158,22 @@ def onboard(
         if name not in config.personas:
             available = ", ".join(config.personas) or "none defined"
             raise ConfigError(f"--persona: no such persona {name!r} (available: {available})")
+
+    # Spec 0013: ready-made app sets; more apps can be added by name (--add-apps).
+    if "bundles" in given:
+        bundles = tuple(given["bundles"])  # type: ignore[arg-type]
+    else:
+        bundles = default("bundles", base.bundles)
+        if (ask := asking("bundles")) and config.bundles:
+            bundles = ask.multi(
+                "App bundles: ready-made sets of apps. Pick any number.",
+                {name: bundle.about for name, bundle in config.bundles.items()},
+                bundles,
+            )
+    for name in bundles if config.bundles else ():
+        if name not in config.bundles:
+            raise ConfigError(f"--bundles: no such bundle {name!r} (available: {', '.join(config.bundles)})")
+    add_apps = tuple(given.get("add_apps", saved.add_apps if saved else ()))  # type: ignore[arg-type]
     needs_docker = [name for name in personas if config.personas[name].docker]
 
     if not hw.gpu:
@@ -252,6 +270,8 @@ def onboard(
         personas=tuple(personas),
         skip_apps=skip_apps,
         ai_skill=bool(ai_skill),
+        bundles=tuple(bundles),
+        add_apps=add_apps,
     )
 
 

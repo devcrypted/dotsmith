@@ -39,6 +39,9 @@ ones were ruled out.
 
 ## 3. Write and verify
 
+- `category:` (one of `categories` in config.yaml) on every app; add it to a `bundles` entry only
+  when it belongs in that ready-made set. Never add to `essentials` or `developer` lightly: every
+  existing machine gets those.
 - Compatibility rules ([MANAGING.md](../../../MANAGING.md#compatibility-rules)): check which
   CPU architectures each source publishes (Flathub: `curl -s https://flathub.org/api/v2/summary/<id>`
   lists `arches`; a vendor repo: its `Release` file; a download: its arm64 URL). x86-64 only

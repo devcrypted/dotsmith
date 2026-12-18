@@ -44,6 +44,7 @@ in the public `config.yaml`:
 | Question | Default | Effect |
 | --- | --- | --- |
 | Desktop or server? | desktop when a desktop session or display manager exists (not WSL) | A server gets no `when: [desktop]` apps and no fonts. |
+| App bundles? | `essentials`, `developer` | The apps of each chosen bundle ([list](USAGE.md#app-bundles-and-categories)), plus `--add-apps`, minus `--skip-apps`. |
 | Personas? | none | Adds each selected persona's packages, mise tools, apps, modules and aliases ([list](USAGE.md#personas)). A persona that needs Docker installs it, so that question is skipped. |
 | NVIDIA driver and CUDA? | yes; not asked without an NVIDIA GPU | `nvidia`, `cuda` and `when: [gpu]` apps. |
 | Docker? | yes on a desktop with 4 GB+ RAM, no on a server | `docker` and `when: [docker]` apps. |
