@@ -15,6 +15,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TextIO
 
+import yaml
+
 from . import skills, system
 from .config import Config, ConfigError, Profile, User
 from .presets import Preset
@@ -298,6 +300,23 @@ def git_identity() -> User:
     return User(name=get("user.name"), email=get("user.email"))
 
 
+SETTINGS_MARK = "# Settings from a setup link (spec 0014); a later link replaces them.\n"
+
+
+def save_settings(path: Path, settings: dict) -> None:
+    """Keep a link's advanced settings in profile.yaml, after its answers, so later runs keep
+    them (profile.yaml is merged as a config layer). A later link replaces the whole block."""
+    text = path.read_text() if path.exists() else HEADER + "profile: {}\n"
+    head = text.split(SETTINGS_MARK)[0].rstrip("\n") + "\n"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(head + SETTINGS_MARK + yaml.safe_dump(settings, sort_keys=False))
+
+
+def _settings_block(path: Path) -> str:
+    text = path.read_text() if path.exists() else ""
+    return SETTINGS_MARK + text.split(SETTINGS_MARK, 1)[1] if SETTINGS_MARK in text else ""
+
+
 def save(
     path: Path, profile: Profile, user: User | None = None, preset: Preset | None = None, ref: str = ""
 ) -> None:
@@ -326,7 +345,8 @@ def save(
         else:
             text = value
         lines.append(f"  {f'{key}: {text}':<16} # {COMMENTS[key]}\n")
-    path.write_text("".join(lines))
+    block = _settings_block(path)  # a setup link's settings survive a new save
+    path.write_text("".join(lines) + block)
 
 
 def _same(value: object, other: object) -> bool:

@@ -66,10 +66,32 @@ param(
     [switch]$ListHarden,
     [switch]$SkipConfigs,
     # Leave the `dots` command out of the PowerShell profile on this machine (spec 0011).
-    [switch]$NoDotsAlias
+    [switch]$NoDotsAlias,
+    # A setup link's query (spec 0014), e.g. preset=fullstack-developer&personas=node. Windows uses
+    # its preset and personas; -Preset and -Persona typed here win.
+    [string]$Link
 )
 
 $ErrorActionPreference = 'Stop'
+
+if ($Link) {
+    # The same check as the website's Worker and dotkit/link.py: nothing else reaches this script.
+    if ($Link.Length -gt 2048 -or $Link -notmatch '^[A-Za-z0-9.,=&+\-_]*$') {
+        throw 'dot.kamal.sh: this link has characters a setup link never has; nothing was run'
+    }
+    foreach ($pair in $Link -split '&' | Where-Object { $_ }) {
+        $key, $value = $pair -split '=', 2
+        # Recorded as if typed: later steps check $PSBoundParameters to know what was given.
+        if ($key -eq 'preset' -and -not $PSBoundParameters.ContainsKey('Preset')) {
+            $Preset = $value
+            $PSBoundParameters['Preset'] = $value
+        }
+        if ($key -eq 'personas' -and -not $PSBoundParameters.ContainsKey('Persona')) {
+            $Persona = $value -split ','
+            $PSBoundParameters['Persona'] = $Persona
+        }
+    }
+}
 $RepoUrl = 'https://github.com/devcrypted/dotsmith'
 $RawBase = 'https://raw.githubusercontent.com/devcrypted/dotsmith/main/windows'
 $StateDir = Join-Path $env:ProgramData 'dotfiles'

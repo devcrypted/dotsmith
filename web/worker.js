@@ -15,6 +15,21 @@ const SCRIPTS = {
   windows: "/windows/install.ps1",
 };
 
+// A setup link (spec 0014): the same checks as dotkit/link.py, so nothing else reaches a shell.
+const LINK_MAX = 2048;
+const LINK_SAFE = /^[A-Za-z0-9.,=&+\-_]*$/;
+const SCRIPT_HEADERS = {
+  "content-type": "text/plain; charset=utf-8",
+  "cache-control": "public, max-age=300",
+  "x-content-type-options": "nosniff",
+};
+
+function refuse(powershell) {
+  const say = "dot.kamal.sh: this link has characters a setup link never has; nothing was run";
+  const body = powershell ? `Write-Error '${say}'; exit 1\n` : `echo '${say}' >&2; exit 1\n`;
+  return new Response(body, { status: 400, headers: SCRIPT_HEADERS });
+}
+
 const PAGE_HEADERS = {
   "content-security-policy":
     "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
@@ -51,6 +66,15 @@ export default {
       return page(request, env);
     }
 
+    // The raw query: decoding it would let %-escapes smuggle characters past the check.
+    const query = url.search.slice(1);
+    const powershell = script === SCRIPTS.windows;
+    if (query && (query.length > LINK_MAX || !LINK_SAFE.test(query))) return refuse(powershell);
+    if (query && powershell) {
+      // install.ps1 must start with param(); hand the link to it as -Link instead of a line.
+      const wrapper = `& ([scriptblock]::Create((irm '${url.origin}/windows'))) -Link '${query}'\n`;
+      return new Response(wrapper, { headers: SCRIPT_HEADERS });
+    }
     const upstream = await fetch(RAW + script, { cf: { cacheTtl: 300, cacheEverything: true } });
     if (!upstream.ok) {
       return new Response(`echo "dot.kamal.sh: could not fetch ${script} (${upstream.status})" >&2; exit 1\n`, {
@@ -58,12 +82,11 @@ export default {
         headers: { "content-type": "text/plain; charset=utf-8" },
       });
     }
-    return new Response(upstream.body, {
-      headers: {
-        "content-type": "text/plain; charset=utf-8",
-        "cache-control": "public, max-age=300",
-        "x-content-type-options": "nosniff",
-      },
-    });
+    if (!query) return new Response(upstream.body, { headers: SCRIPT_HEADERS });
+    // One line after the shebang: install.sh passes it on as --link (spec 0014).
+    const text = await upstream.text();
+    const newline = text.indexOf("\n") + 1;
+    const body = `${text.slice(0, newline)}DOT_LINK='${query}'\n${text.slice(newline)}`;
+    return new Response(body, { headers: { ...SCRIPT_HEADERS, "cache-control": "no-store" } });
   },
 };

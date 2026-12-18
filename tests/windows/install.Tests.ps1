@@ -126,3 +126,20 @@ Describe 'hardening level' {
         Test-Path (Join-Path $env:ProgramData 'dotfiles' 'profile.json') | Should -BeFalse
     }
 }
+
+Describe 'setup links (spec 0014)' {
+    It 'takes personas from a link like -Persona' {
+        $fromLink = Get-Packages -Params @{ Link = 'personas=node' }
+        $fromFlag = Get-Packages -Params @{ Persona = 'node' }
+        $fromLink | Should -Be $fromFlag
+    }
+
+    It 'lets a typed -Persona win over the link' {
+        $both = Get-Packages -Params @{ Link = 'personas=node'; Persona = 'none' }
+        $both | Should -Be (Get-Packages -Params @{ Persona = 'none' })
+    }
+
+    It 'refuses a link with characters a setup link never has' {
+        { Get-Packages -Params @{ Link = 'personas=$(whoami)' } } | Should -Throw '*never has*'
+    }
+}

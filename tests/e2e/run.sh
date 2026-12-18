@@ -154,4 +154,12 @@ expect 'toilet|bb|cmatrix' # the preset's persona is now selected
 expect "no preset 'nope'"
 pass "presets: chosen by flag, saved as a name, cleared again"
 
+# A setup link (spec 0014): what the Worker injects as DOT_LINK is applied and kept.
+DOT_LINK='set.swap.enabled=0&set.snapshots.keep.weekly=3' ./install.sh --config "$cfg" plan -y >/tmp/out
+grep -q 'weekly: 3' ~/.config/dotfiles/profile.yaml || fail "the link's settings were not kept"
+# shellcheck disable=SC2016 # a literal $(id): the hostile link under test
+if DOT_LINK='preset=$(id)' ./install.sh --config "$cfg" plan -y >/tmp/out 2>&1; then fail "a hostile link ran"; fi
+expect 'never has'
+pass "setup links: applied, kept, and hostile ones refused"
+
 echo "All end-to-end checks passed."

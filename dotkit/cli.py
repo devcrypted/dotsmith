@@ -15,7 +15,20 @@ from pathlib import Path
 
 import yaml
 
-from . import catalog, completion, files, onboard, presets, reinstall, repo, rules, skills, software, system
+from . import (
+    catalog,
+    completion,
+    files,
+    link,
+    onboard,
+    presets,
+    reinstall,
+    repo,
+    rules,
+    skills,
+    software,
+    system,
+)
 from .adopt import AdoptError, adopt
 from .config import Config, ConfigError, Profile, apply_rules, gaps, load, resolve
 from .hardware import link_query
@@ -125,6 +138,7 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--print", action="store_true", help="edit: print the file's path instead of opening it")
     p.add_argument("--config", type=Path, help="config file (default: config.yaml)")
     p.add_argument("--json", action="store_true", help="print one JSON document and nothing else")
+    p.add_argument("--link", help="a setup link's query (spec 0014), e.g. preset=x&bundles=gaming")
     p.add_argument("--private", action="store_true", help="init: create your own private GitHub copy (gh)")
     p.add_argument(
         "--name", default="dotfiles", help="init --private: the repository name (default: dotfiles)"
@@ -329,6 +343,11 @@ def _preset_ref(args: argparse.Namespace, path: Path) -> str:
 
 def _context(args: argparse.Namespace) -> Context:
     config_path = _config_path(args)
+    parsed = link.parse(args.link) if getattr(args, "link", None) is not None else None
+    if parsed:
+        link.apply(parsed, args)  # flags typed on the command line win
+        if parsed.settings:
+            onboard.save_settings(_machine_dir() / "profile.yaml", parsed.settings)
     for name in _migrate_machine_files(config_path):
         print(f"note: moved {name} to {_machine_dir()}/ (this machine's files now live outside the repo)")
     overlay = _overlay_path(config_path)
@@ -355,6 +374,8 @@ def _context(args: argparse.Namespace) -> Context:
     for gap in gaps(config, facts.family, nvidia_gpu=facts.nvidia_gpu):
         ctx.note(f"skipped {gap}")
     for note in rule_notes:
+        ctx.note(note)
+    for note in link.mismatches(parsed.declared, facts) if parsed else []:
         ctx.note(note)
     return ctx
 

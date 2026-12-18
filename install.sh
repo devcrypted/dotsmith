@@ -86,6 +86,9 @@ main() {
       echo "note: could not fast-forward $repo (local changes or no upstream); using it as is" >&2
   fi
 
+  # A setup link (spec 0014): the Worker adds `DOT_LINK='…'` as the script's second line. It
+  # goes first, so flags typed after `bash -s --` still win.
+  if [[ -n "${DOT_LINK:-}" ]]; then set -- --link "$DOT_LINK" "$@"; fi
   PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}" exec "$PY3" -m dotkit "$@"
 }
 

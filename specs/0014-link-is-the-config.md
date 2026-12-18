@@ -1,6 +1,6 @@
 # 0014: The link is the config
 
-Status: approved
+Status: done
 
 ## Why
 
@@ -42,13 +42,19 @@ Advanced list (anything else is refused): `snapshots.keep.{hourly,daily,weekly,m
   values are errors), applies the spec 0010 rules against the detected hardware, then saves answers and advanced settings to `profile.yaml`, so reruns
   keep them. Windows uses `preset`, `personas` and `bundles` only.
 
+Built notes: `gpu` takes `0`/`1` (the driver answer) or a GPU type (declared hardware, which also
+answers it). PowerShell scripts must start with `param()`, so instead of an injected line the
+Worker serves a one-line wrapper that calls `install.ps1 -Link '<query>'`. A link's advanced
+settings live in a marked block at the end of `profile.yaml`, which later saves keep; the e2e
+passes `DOT_LINK` the way the Worker injects it.
+
 ## Acceptance
 
-- [ ] Query → profile and overlay round-trips for every key; unknown keys, names and values are rejected with a clear message.
-- [ ] Refused keys and any character outside the set are rejected by the Worker and by dotkit (hostile-query tests: quotes, `$()`, `;`, newlines, very long).
-- [ ] The served script has exactly one injected line; without a query it is byte-for-byte today's script.
-- [ ] Flags after `--` win over the link; a second run with no link keeps the saved choices.
-- [ ] e2e: `curl "<link>" | bash` in the Ubuntu and Fedora images applies the link's choices.
+- [x] Query → profile and overlay round-trips for every key; unknown keys, names and values are rejected with a clear message.
+- [x] Refused keys and any character outside the set are rejected by the Worker and by dotkit (hostile-query tests: quotes, `$()`, `;`, newlines, very long).
+- [x] The served script has exactly one injected line; without a query it is byte-for-byte today's script.
+- [x] Flags after `--` win over the link; a second run with no link keeps the saved choices.
+- [x] e2e: `curl "<link>" | bash` in the Ubuntu and Fedora images applies the link's choices.
 
 ## Out of scope
 

@@ -29,6 +29,9 @@ Nothing is stored or sent; names come only from `public/catalog.json`.
 - Step 4 has a distro picker (Debian family or Fedora) that filters the app list by each app's
   `families`; it never changes the command, because the installer detects the distro itself. Next to
   the command, three OS-specific steps say how to run it (on Windows: PowerShell as Administrator).
+- A setup link's query (spec 0014) is checked here (2 KB, `A-Za-z0-9.,=&+-_`), then added to the
+  served `install.sh` as one `DOT_LINK='…'` line; PowerShell gets a one-line wrapper calling
+  `install.ps1 -Link`. Without a query the script is served unchanged.
 - `catalog.json` is generated: `./install.sh catalog > web/public/catalog.json`
   (a test fails when it is stale). Add an app or persona in `config.yaml` (with `about:`),
   regenerate, redeploy.
