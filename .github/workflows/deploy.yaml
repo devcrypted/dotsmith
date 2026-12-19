@@ -1,4 +1,4 @@
-name: release
+name: deploy
 
 # Pushing a tag vX.Y.Z publishes that version of `dotsmith` to PyPI (spec 0018) after a person approves
 # the `pypi` environment. Trusted Publishing: PyPI trusts this workflow by identity,

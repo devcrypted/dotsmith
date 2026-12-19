@@ -53,7 +53,7 @@ finds nothing to apply.
   Only `https://` and `git@host:` URLs are accepted.
 - **After the first `apply`** the `dots` task installs the editable command (`uv tool install
   --editable ~/.dotfiles`) over the PyPI one; the name is the same, nothing to undo.
-- **Release workflow** `.github/workflows/release.yml`, on tags `v*`: `build` (checks the tag equals
+- **Release workflow** `.github/workflows/deploy.yaml`, on tags `v*`: `build` (checks the tag equals
   the `pyproject.toml` version, `uv build`, lists the wheel and sdist, uploads them), then `pypi`
   (environment `pypi`, required reviewer = the approval).
   `id-token: write` only in the two publish jobs; actions pinned to commit SHAs like `ci.yml`.
@@ -71,7 +71,7 @@ finds nothing to apply.
 - [x] A commit in `user/` and an upstream merge both work in a sparse clone (test with a local bare repo).
 - [x] The clone URL is `$DOTFILES_REPO`, else the metadata Source; other schemes are refused; `install.sh`'s default equals `[project.urls] Source`.
 - [x] The wheel and sdist contain `dotkit/`, the license and the readme, and no personal data (a test lists them).
-- [x] `release.yml`: tag must match the version, publish jobs use environments and `id-token: write` only there, no secrets referenced, every action SHA-pinned.
+- [x] `deploy.yaml`: tag must match the version, publish jobs use environments and `id-token: write` only there, no secrets referenced, every action SHA-pinned.
 - [x] e2e (Ubuntu, Debian, Fedora): build the wheel, `uv tool install` it with no `~/.dotfiles`, point `DOTFILES_REPO` at a local copy of the repo, and `dotsmith plan --yes` clones it (sparse: no `web/` or `tests/` afterwards) and plans.
 - [x] `MANAGING.md` has the release steps and the owner's one-time setup (the trusted publisher on pypi.org, the `pypi` GitHub environment); `README.md`/`USAGE.md` show `uv tool install dotsmith`.
 

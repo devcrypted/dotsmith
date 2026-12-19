@@ -14,7 +14,7 @@ import pytest
 import yaml
 
 REPO = Path(__file__).resolve().parent.parent
-FLOW = REPO / ".github/workflows/release.yml"
+FLOW = REPO / ".github/workflows/deploy.yaml"
 
 
 @pytest.fixture(scope="module")
