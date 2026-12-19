@@ -36,6 +36,11 @@ one), and each of a user's machines may use a different one. Also, files dotsmit
 - No terminal: exit 2 naming `--repo URL` (with `--yes` to clone); never a silent upstream clone.
 - Private repos: git's own credentials; on an access failure the message names `gh auth login` and
   `dotsmith ssh`. `git` or `gh` missing: the message names the package; nothing is installed unasked.
+- **Replicating your answers:** `dotsmith save-profile NAME` writes this machine's non-personal answers
+  (role, personas, docker, gpu, heavy, wm, skipped apps) as `user/presets/NAME.yaml` in the fork, with
+  no name, email or other personal field (the preset rules already forbid them). A rebuilt or new
+  machine runs `--preset NAME` and is asked only for its git name and email. It refuses to overwrite an
+  existing preset without `--force`.
 - Migration, once, printing what moved: `~/.config/dotfiles/` to `~/.config/dotsmith/`. The clone
   does not move. Never overwrites; a conflict is reported and nothing moves. Windows likewise.
 - `install.sh` writes `source.yaml` too. Pick another repo with `--repo` or by editing `source.yaml`.
@@ -49,6 +54,7 @@ one), and each of a user's machines may use a different one. Also, files dotsmit
 - [ ] "Create my own copy" asks first, uses `gh repo create --private`, and stops with a clear message if `gh` is missing or logged out.
 - [ ] A private-repo access failure names `gh auth login` and `dotsmith ssh`.
 - [ ] Migration moves profile, local config and state, is idempotent, never overwrites; the second run does nothing.
+- [ ] `save-profile NAME` writes a preset with no personal field, refuses to overwrite without `--force`, and `--preset NAME` on a clean machine reproduces the same plan, asking only name and email.
 - [ ] Two machines with different `source.yaml` use different repos.
 - [ ] A second machine needs only the fork and the onboarding questions (e2e: delete the local folder, rerun, same plan).
 - [ ] `install.sh`, e2e (Ubuntu, Debian, Fedora), `windows/` scripts and Pester tests use the new folder.
