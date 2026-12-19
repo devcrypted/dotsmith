@@ -8,10 +8,12 @@ paths:
 Gate **tdd**: approved spec, docs changed, a failing test in `tests/web/`, then code.
 
 ## Check first
+
 - `web/README.md`, and `docs/usage.md` for the commands the page shows.
 - `web/public/catalog.json` is generated: `dotsmith catalog > web/public/catalog.json` (a test fails when stale).
 
 ## Rules
+
 - `web/worker.js` serves `/install.sh` and `/windows/install.ps1` from the repo's raw URLs: those two
   paths stay put; moving them is a spec.
 - The page makes no outside requests and has no inline script or style (a test checks the CSP).
@@ -20,4 +22,5 @@ Gate **tdd**: approved spec, docs changed, a failing test in `tests/web/`, then 
 - Run `node --test tests/web/*.test.mjs`.
 
 ## Done when
+
 Node tests pass, spec `done`, commit `web: …`.
