@@ -64,14 +64,14 @@ shows the plain install command. Names reach a command only if they exist in `ca
 
 ## Acceptance
 
-- [ ] A preset file is validated: allowed keys only, names match the file, apps/personas/modules exist, no refused key.
-- [ ] Layering order is exactly `config.yaml` < preset < profile answers < `config.local.yaml` (tests per layer pair).
-- [ ] `--preset NAME`, a path, and a user-folder preset resolve; an unknown name lists what is available.
-- [ ] Onboarding with a preset asks only what the preset leaves open, plus the git identity; `-y` asks nothing.
-- [ ] `profile.yaml` keeps `preset:` and only differing answers; changing the preset's file changes the next plan; a customized answer survives.
-- [ ] Every preset in `presets/` resolves on both Debian-family and Fedora facts (test on the real files), and none holds personal data (`tests/test_no_personal_data.py` covers `presets/`).
-- [ ] `windows/presets.json` and `web/public/catalog.json` are generated and a test fails when stale; `install.ps1 -Preset` selects the same personas.
-- [ ] `logic.js` builds `--preset` commands with only the differing flags (`node --test`).
+- [x] A preset file is validated: allowed keys only, names match the file, apps/personas/modules exist, no refused key.
+- [x] Layering order is exactly `config.yaml` < preset < profile answers < `config.local.yaml` (tests per layer pair).
+- [x] `--preset NAME`, a path, and a user-folder preset resolve; an unknown name lists what is available.
+- [x] Onboarding with a preset asks only what the preset leaves open, plus the git identity; `-y` asks nothing.
+- [x] `profile.yaml` keeps `preset:` and only differing answers; changing the preset's file changes the next plan; a customized answer survives.
+- [x] Every preset in `presets/` resolves on both Debian-family and Fedora facts (test on the real files), and none holds personal data (`tests/test_no_personal_data.py` covers `presets/`).
+- [x] `windows/presets.json` and `web/public/catalog.json` are generated and a test fails when stale; `install.ps1 -Preset` selects the same personas.
+- [x] `logic.js` builds `--preset` commands with only the differing flags (`node --test`).
 - [ ] The page passes the checks above, and the end-to-end run works with `--preset` on Ubuntu and Fedora.
 
 ## Out of scope
