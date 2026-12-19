@@ -35,21 +35,21 @@ A commit trailer waives one check, with a reason: `Docs-Impact: none - <why>`,
 
 ## Rules (in priority order)
 
-1. **Public repo: no personal data, no secrets.** Never write a name, email, phone, hostname,
+R1. **Public repo: no personal data, no secrets.** Never write a name, email, phone, hostname,
    public IP, account/tenant ID, token, key or password into any tracked file, commit message or
    test. Personal values are asked by the installer and live only in `~/.config/dotsmith/`
    (`profile.yaml`, `config.local.yaml`; Windows: `%ProgramData%\dotsmith\`), never in the repo.
    Use `example.com` and `Ada Lovelace` in tests and docs. Don't read or print `profile.yaml` or
    `config.local.yaml`. Never bypass the commit checks (`--no-verify`); fix the finding or
    allowlist a real false positive in `.gitleaks.toml`.
-2. **Spec first**, for anything beyond a data edit (rule 5). See step 4.
-3. **Test first (TDD).** Every behaviour change has a test that failed before the code.
-4. **Data apart from logic; each fact once (DRY).** What to install or configure is data in
+R2. **Spec first**, for anything beyond a data edit (R5). See step 4.
+R3. **Test first (TDD).** Every behaviour change has a test that failed before the code.
+R4. **Data apart from logic; each fact once (DRY).** What to install or configure is data in
    `config/config.yaml`. `dotsmith/` holds logic only: no package names, URLs or versions for user
    software in Python. A repo path is written only in `dotsmith/host/layout.py`; everything else asks it.
-5. **Data edits need no spec:** an app, tool, package, persona, alias, module, preset or config
+R5. **Data edits need no spec:** an app, tool, package, persona, alias, module, preset or config
    file. Add software with the `add-app` skill.
-6. **Nothing is forced on a machine.** Every behaviour is switchable per machine in the profile or
+R6. **Nothing is forced on a machine.** Every behaviour is switchable per machine in the profile or
    `config.local.yaml`.
 
 ## Where things live
