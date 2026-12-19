@@ -1,0 +1,152 @@
+# The single source of truth for what lives where, who owns it and how a change to it is gated
+# (spec 0020). Read by: tools/scopes.py (CODEOWNERS), tools/check_commit_msg.py, tools/docs_first.py,
+# the Claude hooks in .claude/hooks/, tests/repo/ and CI. Standard-library TOML on purpose.
+#
+# A new top-level file or folder is a change HERE first (and to docs/architecture.md), never only
+# on disk: tests/repo/ fails on any root entry that no scope lists.
+#
+# kind         code | data | quality | knowledge | agents | repo | ops
+# gate         free: edit directly.  spec: an approved spec, and the docs it lists changed first.
+#              tdd: as spec, and a test under test_dir changed before the code.
+# test_dir     where tests for this scope live (the folder mirrors the scope).
+# docs         files that must describe this scope; a change here updates them (docs first).
+# forbid_ext   file types that do not belong in this scope (data apart from logic).
+
+version = 1
+
+[[scope]]
+id = "dotsmith"
+title = "Linux CLI and engine"
+kind = "code"
+gate = "tdd"
+owner = "@devcrypted"
+paths = ["dotsmith/", "install.sh"]
+test_dir = "tests/dotsmith/"
+docs = ["docs/architecture.md", "docs/features.md"]
+commit_prefix = "dotsmith"
+forbid_ext = [".json", ".yaml", ".yml", ".toml", ".ini"]
+runtime = true # checked out on every machine (host/sparse.py RUNTIME must match)
+
+[[scope]]
+id = "windows"
+title = "Windows installer (PowerShell)"
+kind = "code"
+gate = "tdd"
+owner = "@devcrypted"
+paths = ["windows/"]
+test_dir = "tests/windows/"
+docs = ["docs/usage.md"]
+commit_prefix = "windows"
+forbid_ext = [".json", ".yaml", ".yml", ".toml", ".py"]
+
+[[scope]]
+id = "web"
+title = "Website and install-URL worker"
+kind = "code"
+gate = "tdd"
+owner = "@devcrypted"
+paths = ["web/"]
+test_dir = "tests/web/"
+docs = ["docs/usage.md"]
+commit_prefix = "web"
+forbid_ext = [".py", ".ps1"]
+
+[[scope]]
+id = "tools"
+title = "Maintainer and CI tooling"
+kind = "ops"
+gate = "tdd"
+owner = "@devcrypted"
+paths = ["tools/"]
+test_dir = "tests/repo/"
+docs = ["docs/contributing.md"]
+commit_prefix = "tools"
+forbid_ext = [".json", ".yaml", ".yml"]
+
+[[scope]]
+id = "config"
+title = "Everything a machine gets that is not code"
+kind = "data"
+gate = "free"
+owner = "@devcrypted"
+paths = ["config/"]
+test_dir = "tests/config/"
+docs = ["docs/managing.md"]
+commit_prefix = "config"
+forbid_ext = [".py", ".js", ".mjs"]
+runtime = true
+
+[[scope]]
+id = "user"
+title = "The owner's own layer (same shape as config/)"
+kind = "data"
+gate = "free"
+owner = "@devcrypted"
+paths = ["user/"]
+test_dir = "tests/config/"
+docs = ["docs/managing.md"]
+commit_prefix = "user"
+forbid_ext = [".py", ".js", ".mjs"]
+runtime = true
+
+[[scope]]
+id = "tests"
+title = "Tests, mirroring the source tree"
+kind = "quality"
+gate = "spec"
+owner = "@devcrypted"
+paths = ["tests/"]
+test_dir = "tests/repo/"
+docs = ["docs/contributing.md"]
+commit_prefix = "tests"
+forbid_ext = []
+
+[[scope]]
+id = "docs"
+title = "Documentation and specs"
+kind = "knowledge"
+gate = "free"
+owner = "@devcrypted"
+paths = ["docs/", "README.md"]
+test_dir = "tests/repo/"
+docs = ["docs/README.md"]
+commit_prefix = "docs"
+forbid_ext = [".py", ".sh", ".ps1", ".js"]
+
+[[scope]]
+id = "agents"
+title = "Rules, hooks and skills for AI agents"
+kind = "agents"
+gate = "spec"
+owner = "@devcrypted"
+paths = [".claude/", "AGENTS.md", "CLAUDE.md"]
+test_dir = "tests/repo/"
+docs = ["docs/architecture.md"]
+commit_prefix = "agents"
+forbid_ext = []
+
+[[scope]]
+id = "repo"
+title = "CI, packaging and repo-wide tool settings"
+kind = "repo"
+gate = "spec"
+owner = "@devcrypted"
+paths = [
+  ".github/",
+  ".vscode/",
+  ".dockerignore",
+  ".editorconfig",
+  ".gitignore",
+  ".gitleaks.toml",
+  ".gitleaksignore",
+  ".markdownlint.yaml",
+  ".pre-commit-config.yaml",
+  ".shellcheckrc",
+  "LICENSE",
+  "pyproject.toml",
+  "uv.lock",
+]
+test_dir = "tests/repo/"
+docs = ["docs/contributing.md"]
+commit_prefix = "repo"
+forbid_ext = []
