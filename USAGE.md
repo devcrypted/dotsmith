@@ -18,7 +18,7 @@ The first run checks the hardware and asks a few questions: desktop or server, w
 personas (toolsets such as `node` or `k8s`), NVIDIA driver and CUDA (only if there's an
 NVIDIA GPU), Docker, heavy apps, on Linux Mint how hard to debloat and harden it, whether to set up the sway tiling
 window manager, and
-your git name and email. The answers are saved in `~/.config/dotfiles/profile.yaml` and pick
+your git name and email. The answers are saved in `~/.config/dotsmith/profile.yaml` and pick
 what this machine gets: a server gets CLI tools only. For an unattended install, answer
 with flags:
 
@@ -46,7 +46,7 @@ only what the preset leaves open, then your git name and email, then "Change any
 A preset sits between `config.yaml` and your own answers: `config.yaml` < preset < `profile.yaml`
 < `config.local.yaml`. `profile.yaml` keeps the preset's name and only the answers that differ
 from it, so improving a preset (`git pull`) reaches your machine and your own choices are never
-overwritten. Private presets go in `~/.config/dotfiles/presets/`. On Windows:
+overwritten. Private presets go in `~/.config/dotsmith/presets/`. On Windows:
 `windows\install.ps1 -Preset fullstack-developer` (its personas; `-Persona` still wins). To write
 or share one, see [MANAGING.md](MANAGING.md#adding-a-preset).
 
@@ -67,7 +67,7 @@ A setup is one link: open it in a browser to see the choices, or install them wi
 
 A link can't set anything else: no user details, sudo, repos, URLs, paths or free text, and any
 other character stops it before anything runs. Its settings are kept in
-`~/.config/dotfiles/profile.yaml`; flags you type still win (`--link QUERY` passes one by hand).
+`~/.config/dotsmith/profile.yaml`; flags you type still win (`--link QUERY` passes one by hand).
 
 ### App bundles and categories
 
@@ -131,10 +131,21 @@ The installer installs **`dotsmith`** (with `uv tool install`, from your `~/.dot
 (for scripts and AI assistants) and `-y`; exit codes are 0 ok, 1 error, 2 needs confirmation.
 Plan and apply print Terraform-style changes: `+` add, `~` change, `-` remove.
 
-From PyPI (`uv tool install dotsmith`) the command is a launcher: with no `~/.dotfiles` it asks,
-then clones `$DOTFILES_REPO` (default: this project) there, partial and sparse, and runs the
-repo's own code. `--yes` skips the question and `--ref v1.2.0` pins a tag. Details:
+From PyPI (`uv tool install dotsmith`) the command is a launcher. On a machine with no `~/.dotfiles` it
+asks **which repo to use**: one you already have (your fork or a private repo), your own private copy
+made with `gh` (after `gh auth login`), or the project's own repo, read-only. It then clones it there,
+partial and sparse, and runs the repo's own code. The choice is saved per machine in
+`~/.config/dotsmith/source.yaml`, so the next machine can use a different repo. `--repo URL` names it
+without asking, `--yes` skips the question and `--ref v1.2.0` pins a tag. Details:
 [MANAGING.md](MANAGING.md#releasing).
+
+Two places, never mixed. Your **fork** (`~/.dotfiles`, git) holds everything you want on every machine:
+`user/config.yaml` (apps, aliases, modules) and `user/presets/`. `~/.config/dotsmith/` holds only what
+must stay off git: your git name and email, this machine's overrides, which fork it uses, state and backups.
+To rebuild a machine like another one, run `dotsmith save-profile NAME` on the first: it writes this
+machine's answers (no personal data) to `user/presets/NAME.yaml`; commit it with `dotsmith save`, and on
+the new machine run `dotsmith --preset NAME`. Only your git name and email are asked again.
+An older install moves to this layout on its first run.
 
 | | |
 | --- | --- |
@@ -150,7 +161,7 @@ its fixes without conflicts. `dots edit ~/.config/ghostty/config.ghostty` copies
 your layer before you change it. `dots save` checks `user/` for secrets and personal data, then
 commits it. `dots init --private` puts your `~/.dotfiles` in your own private GitHub repo (a fork
 of a public repo can't be private) with this project as `upstream`. This machine's own answers stay
-in `~/.config/dotfiles/` and never go to git.
+in `~/.config/dotsmith/` and never go to git.
 
 **Windows.** `dots` in PowerShell runs `install.ps1`: `plan`/`status` (preview), `apply`, `upgrade`,
 `setup`; everything else runs inside WSL (`wsl dots …`). `install.ps1 -NoDotsAlias` leaves it out.
@@ -265,7 +276,7 @@ sets up WSL with Ubuntu 24.04, and debloats and hardens Windows with
 The first run asks how hard to debloat and harden (`none`, `standard` or `aggressive`),
 whether to keep OneDrive, keep Xbox and move the taskbar left, and on `aggressive` which
 device services to keep (printing, Bluetooth, Windows Hello, Remote Desktop/sharing).
-The answers are saved in `%ProgramData%\dotfiles\profile.json`, so reruns don't ask
+The answers are saved in `%ProgramData%\dotsmith\profile.json`, so reruns don't ask
 (`-Setup` asks again; `-ListHarden` shows what hardening would be run with).
 
 - `standard` covers preinstalled apps and ads, telemetry, Copilot and Recall, Start menu,
@@ -305,7 +316,7 @@ Nothing is ever uninstalled: dropping a persona only stops new installs. The Sup
 and Wrangler have no confirmed winget package, so the Windows `node` persona leaves them
 out (inside WSL the Linux `node` persona installs them). Store apps are never installed.
 
-Per-machine overrides go in `%ProgramData%\dotfiles\config.json` (optional, never
+Per-machine overrides go in `%ProgramData%\dotsmith\config.json` (optional, never
 committed), the Windows counterpart of `config.local.yaml`:
 
 ```json

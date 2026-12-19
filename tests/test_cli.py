@@ -150,7 +150,7 @@ def test_machine_files_live_in_the_machine_dir(monkeypatch, tmp_path):
     assert cli._machine_dir() == tmp_path / "m"
     monkeypatch.delenv("DOTFILES_MACHINE_DIR")
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
-    assert cli._machine_dir() == tmp_path / "xdg/dotfiles"
+    assert cli._machine_dir() == tmp_path / "xdg/dotsmith"
 
 
 def test_old_machine_files_next_to_the_repo_move_once(monkeypatch, tmp_path):

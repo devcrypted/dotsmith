@@ -1,4 +1,4 @@
-"""Persistent bookkeeping in ``~/.local/state/dotfiles/state.json``.
+"""Persistent bookkeeping in ``~/.config/dotsmith/state/state.json``.
 
 It records which one-time tasks ran (and with which config fingerprint) and what the
 installer created, so later runs can undo exactly that when the config changes.

@@ -1,6 +1,6 @@
 # 0019: Your own repo, and a small local folder
 
-Status: draft
+Status: done
 
 ## Why
 
@@ -47,18 +47,18 @@ one), and each of a user's machines may use a different one. Also, files dotsmit
 
 ## Acceptance
 
-- [ ] `machine_dir()` is `~/.config/dotsmith` (honours `$DOTSMITH_HOME`); no code or doc names `~/.config/dotfiles` except the migration.
-- [ ] The local folder never contains the clone, and a test lists what dotsmith may write there (profile, local config, source, state, backups) and fails on anything else.
-- [ ] A new machine with a terminal is asked which repo; each of the three answers works (tests with a local repo and a fake `gh`); the URL is saved and not asked again.
-- [ ] No terminal and no `--repo`: exit 2, nothing cloned. Only `https://`, `git@host:` and `file://` URLs (as in 0018).
-- [ ] "Create my own copy" asks first, uses `gh repo create --private`, and stops with a clear message if `gh` is missing or logged out.
-- [ ] A private-repo access failure names `gh auth login` and `dotsmith ssh`.
-- [ ] Migration moves profile, local config and state, is idempotent, never overwrites; the second run does nothing.
-- [ ] `save-profile NAME` writes a preset with no personal field, refuses to overwrite without `--force`, and `--preset NAME` on a clean machine reproduces the same plan, asking only name and email.
-- [ ] Two machines with different `source.yaml` use different repos.
-- [ ] A second machine needs only the fork and the onboarding questions (e2e: delete the local folder, rerun, same plan).
-- [ ] `install.sh`, e2e (Ubuntu, Debian, Fedora), `windows/` scripts and Pester tests use the new folder.
-- [ ] README, USAGE, MANAGING, AGENTS and the `dotsmith` skill state the fork-versus-local rule.
+- [x] `machine_dir()` is `~/.config/dotsmith` (honours `$DOTSMITH_HOME`); no code or doc names `~/.config/dotfiles` except the migration.
+- [x] The local folder never contains the clone, and a test lists what dotsmith may write there (profile, local config, source, state, backups) and fails on anything else.
+- [x] A new machine with a terminal is asked which repo; each of the three answers works (tests with a local repo and a fake `gh`); the URL is saved and not asked again.
+- [x] No terminal and no `--repo`: exit 2, nothing cloned. Only `https://`, `git@host:` and `file://` URLs (as in 0018).
+- [x] "Create my own copy" asks first, uses `gh repo create --private`, and stops with a clear message if `gh` is missing or logged out.
+- [x] A private-repo access failure names `gh auth login` and `dotsmith ssh`.
+- [x] Migration moves profile, local config and state, is idempotent, never overwrites; the second run does nothing.
+- [x] `save-profile NAME` writes a preset with no personal field, refuses to overwrite without `--force`, and `--preset NAME` on a clean machine reproduces the same plan, asking only name and email.
+- [x] Two machines with different `source.yaml` use different repos.
+- [x] A second machine needs only the fork and the onboarding questions (e2e: delete the local folder, rerun, same plan).
+- [x] `install.sh`, e2e (Ubuntu, Debian, Fedora), `windows/` scripts and Pester tests use the new folder.
+- [x] README, USAGE, MANAGING, AGENTS and the `dotsmith` skill state the fork-versus-local rule.
 
 ## Out of scope
 

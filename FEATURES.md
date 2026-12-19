@@ -13,8 +13,8 @@ They run again when their config section changes or with `--rerun <task>`.
 | `upgrade` | one-time | A full system upgrade (`apt full-upgrade` or `dnf upgrade`) on a fresh machine (`upgrade: true`), and again on every `./install.sh upgrade`. |
 | `packages` | always | Installs `packages` plus what other enabled tasks need (shells, zsh plugins, …) in one apt or dnf run. A package named per family (`{apt: fd-find, dnf: fd}`) is installed under the name its family uses. Never uninstalls. |
 | `repos` | always | Adds each `apt_repos` entry (Debian family: its own signed-by keyring) or `dnf_repos` entry (Fedora: a `.repo` file in `/etc/yum.repos.d/`) and installs its packages. Repos removed from config are removed (packages stay). |
-| `links` | always | Symlinks every file in `home/<module>/` to the same path in `$HOME`. Whatever was there is moved to `~/.local/state/dotfiles/backups/<run>/` with the same folder structure. Links for removed files or disabled modules are pruned, as are old GNU Stow links into the repo. |
-| `shellenv` | always | Renders `aliases`, `env`, `path` and `mask` into `~/.config/dotfiles/` for bash/zsh (`alias`) and fish (`abbr`). |
+| `links` | always | Symlinks every file in `home/<module>/` to the same path in `$HOME`. Whatever was there is moved to `~/.config/dotsmith/backups/<run>/` with the same folder structure. Links for removed files or disabled modules are pruned, as are old GNU Stow links into the repo. |
+| `shellenv` | always | Renders `aliases`, `env`, `path` and `mask` into `~/.config/dotsmith/shell/` for bash/zsh (`alias`) and fish (`abbr`). |
 | `shells` | always | Installs `shells.install`, adds a small managed block to `~/.bashrc` / `~/.zshrc` that loads `home/<shell>/`, and sets the login shell to `shells.default`. Fish needs no block, because it loads `conf.d/` by itself. |
 | `git` | always | Writes the name and email from this machine's `profile.yaml` to the machine-local `~/.gitconfig`. Shared settings are in `~/.config/git/config`. |
 | `hooks` | always | Installs this repo's [pre-commit](https://pre-commit.com) checks (see below) so every clone checks commits. `pre_commit: false` turns it off. |
@@ -39,7 +39,7 @@ They run again when their config section changes or with `--rerun <task>`.
 The first `./install.sh` (or `plan`) on a machine detects its hardware (RAM, CPUs,
 NVIDIA GPU, desktop session) and asks up to seven questions, then your git name and
 email (defaults: what git already uses on the machine). The answers go into
-`~/.config/dotfiles/profile.yaml` (never in git), so they're asked only once, and nothing personal is ever
+`~/.config/dotsmith/profile.yaml` (never in git), so they're asked only once, and nothing personal is ever
 in the public `config.yaml`:
 
 | Question | Default | Effect |
@@ -141,7 +141,7 @@ everything by hand.
 - **Rc files stay machine-local.** `~/.bashrc`, `~/.zshrc`, `~/.config/fish/config.fish`
   and `~/.gitconfig` are not symlinked, so installers that append to them (nvm, gh,
   cloud CLIs, …) never change this repo.
-- **Bookkeeping** lives in `~/.local/state/dotfiles/state.json`. It records which
+- **Bookkeeping** lives in `~/.config/dotsmith/state/state.json`. It records which
   one-time tasks ran, which links, tools and repos the installer created, and
   nothing else.
 - **Supported:** Debian 12+, Ubuntu 24.04+ and derivatives (Linux Mint, Pop!_OS, WSL Ubuntu).

@@ -21,6 +21,7 @@ from . import (
     files,
     link,
     onboard,
+    paths,
     presets,
     reinstall,
     repo,
@@ -44,7 +45,19 @@ REPO = Path(__file__).resolve().parent.parent
 COMMANDS = (
     *("apply", "plan", "status", "upgrade", "reinstall", "setup", "cloud", "adopt", "catalog", "hardware"),
     *("init", "update", "check", "save", "doctor"),
-    *("which", "edit", "release", "scan", "search", "add", "remove", "completion", "skill", "ssh"),
+    *(
+        "which",
+        "edit",
+        "release",
+        "scan",
+        "search",
+        "add",
+        "remove",
+        "completion",
+        "skill",
+        "ssh",
+        "save-profile",
+    ),
 )
 FILE_COMMANDS = ("adopt", "which", "edit", "release", "scan", "search", "add", "remove")
 REPO_COMMANDS = ("init", "update", "check", "save", "doctor")
@@ -84,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
             _error(str(exc))
             return 2
         return 0
-    if args.names and args.command not in ("reinstall", *FILE_COMMANDS):
+    if args.names and args.command not in ("reinstall", "save-profile", *FILE_COMMANDS):
         _error(f"unexpected arguments: {' '.join(args.names)} (only `adopt` and `reinstall` take any)")
         return 2
     if args.command == "cloud":
@@ -100,6 +113,8 @@ def main(argv: list[str] | None = None) -> int:
     except (ConfigError, UnsupportedSystem, ValueError) as exc:
         _error(str(exc))
         return 2
+    if args.command == "save-profile":
+        return _save_profile(ctx, args)
     if args.command == "setup":
         print("Saved profile.yaml. Preview with ./install.sh plan, apply with ./install.sh")
         return 0
@@ -223,7 +238,7 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     prof.add_argument(
         "--preset",
         metavar="NAME|FILE",
-        help="start from a preset in presets/ (or ~/.config/dotfiles/presets/, or a file); `none` clears it",
+        help="start from a preset in presets/ (or ~/.config/dotsmith/presets/, or a file); `none` clears it",
     )
     prof.add_argument("-y", "--yes", action="store_true", help="don't ask: use detected defaults")
     if "_ARGCOMPLETE" in os.environ:  # a shell asking for completions (argcomplete); exits
@@ -365,6 +380,8 @@ def _context(args: argparse.Namespace) -> Context:
         link.apply(parsed, args)  # flags typed on the command line win
         if parsed.settings:
             onboard.save_settings(_machine_dir() / "profile.yaml", parsed.settings)
+    for line in paths.migrate():
+        print(f"note: {line}")
     for name in _migrate_machine_files(config_path):
         print(f"note: moved {name} to {_machine_dir()}/ (this machine's files now live outside the repo)")
     overlay = _overlay_path(config_path)
@@ -384,7 +401,7 @@ def _context(args: argparse.Namespace) -> Context:
         facts=facts,
         repo=REPO,
         home=home,
-        state=State(home / ".local" / "state" / "dotfiles" / "state.json"),
+        state=State(paths.state_file()),
         run_id=datetime.now().strftime("%Y%m%d-%H%M%S"),
         pm=package_manager(facts),
     )
@@ -536,6 +553,23 @@ def _skill_command(args: argparse.Namespace) -> int:
             )
     for note in ctx.notes:
         print(f"note: {note}")
+    return 0
+
+
+def _save_profile(ctx: Context, args: argparse.Namespace) -> int:
+    """Keep this machine's answers in your fork as a preset, so a rebuilt machine can use them."""
+    name = args.names[0] if len(args.names) == 1 else ""
+    if not name:
+        _error("usage: dotsmith save-profile NAME")
+        return 2
+    try:
+        path = presets.save(REPO / "user" / "presets", name, ctx.config.profile, force=args.force)
+    except ConfigError as exc:
+        _error(str(exc))
+        return 2
+    print(
+        f"Saved {path.relative_to(REPO)}. Commit it with `dotsmith save`; on another machine: --preset {name}"
+    )
     return 0
 
 

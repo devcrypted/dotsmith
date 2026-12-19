@@ -1,4 +1,4 @@
-"""Generated env/PATH/alias/abbr snippets in ~/.config/dotfiles/."""
+"""Generated env/PATH/alias/abbr snippets in ~/.config/dotsmith/shell/."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ class ShellEnv(Task):
     summary = "Render `aliases`, `env`, `path` and `mask` into bash/zsh and fish snippets"
 
     def plan(self, ctx: Context) -> list[Change]:
-        directory = ctx.home / ".config" / "dotfiles"
+        directory = ctx.home / ".config" / "dotsmith" / "shell"
         changes = []
         for name, content in generated_files(ctx.config, ctx.home).items():
             path = directory / name

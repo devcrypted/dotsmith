@@ -361,6 +361,7 @@ def save(
             text = value
         lines.append(f"  {f'{key}: {text}':<16} # {COMMENTS[key]}\n")
     block = _settings_block(path)  # a setup link's settings survive a new save
+    path.parent.mkdir(parents=True, exist_ok=True)  # a fresh machine has no local folder yet (spec 0019)
     path.write_text("".join(lines) + block)
 
 

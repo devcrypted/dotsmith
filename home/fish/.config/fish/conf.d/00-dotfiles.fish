@@ -1,5 +1,5 @@
 # Env, PATH and abbreviations generated from config.yaml (see ./install.sh).
-for file in ~/.config/dotfiles/env.fish ~/.config/dotfiles/abbr.fish ~/.config/dotfiles/completion.fish
+for file in ~/.config/dotsmith/shell/env.fish ~/.config/dotsmith/shell/abbr.fish ~/.config/dotsmith/shell/completion.fish
     test -r $file; and source $file
 end
 

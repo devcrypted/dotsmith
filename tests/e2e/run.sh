@@ -25,8 +25,8 @@ mkdir -p ~/.config/git && echo "old git config" >~/.config/git/config
 ln -s /nonexistent ~/.zshrc
 
 ./install.sh --config "$cfg" plan >/dev/null # bootstraps python; plan is read-only
-# plan may save the onboarding answers (~/.config/dotfiles/profile.yaml), never change the system
-[[ ! -e ~/.config/dotfiles/aliases.sh && ! -e ~/.local/state/dotfiles && -L ~/.zshrc ]] || fail "plan modified the system"
+# plan may save the onboarding answers (~/.config/dotsmith/profile.yaml), never change the system
+[[ ! -e ~/.config/dotsmith/shell/aliases.sh && ! -e ~/.config/dotsmith/state && -L ~/.zshrc ]] || fail "plan modified the system"
 pass "plan is read-only"
 
 install
@@ -37,7 +37,7 @@ if ! [[ -x ~/.local/bin/dotsmith ]] || ! ~/.local/bin/dotsmith hardware >/dev/nu
 grep -q '"user layer"' <<<"$(~/.local/bin/dotsmith doctor --json || true)" || fail "dotsmith doctor"
 # The `dots` alias in a real interactive shell, and its completion files.
 bash -ic 'dots hardware' >/dev/null 2>&1 || fail "the dots alias doesn't run in bash"
-[[ -s ~/.config/dotfiles/completion.bash ]] || fail "no bash completion for dots"
+[[ -s ~/.config/dotsmith/shell/completion.bash ]] || fail "no bash completion for dots"
 pass "dotsmith is installed with uv; dots works with completion"
 
 install
@@ -45,7 +45,7 @@ expect '^No changes\. This machine matches the configuration\.$'
 pass "second run is a no-op"
 
 [[ "$(getent passwd "$(id -un)" | cut -d: -f7)" == */fish ]] || fail "login shell is not fish"
-backups=(~/.local/state/dotfiles/backups/*)
+backups=(~/.config/dotsmith/backups/*)
 [[ "$(cat "${backups[0]}/.config/git/config")" == "old git config" ]] ||
   fail "pre-existing git config was not backed up"
 [[ -L "${backups[0]}/.zshrc" && ! -L ~/.zshrc ]] || fail "symlinked .zshrc not replaced"
@@ -60,7 +60,7 @@ has sl figlet || fail "the selected persona's package and app are missing"
 unselected=bb
 command -v dpkg >/dev/null || unselected=cmatrix
 ! has "$unselected" || fail "an unselected persona's package was installed"
-grep -q 'alias demo=' ~/.config/dotfiles/aliases.sh || fail "persona alias not rendered"
+grep -q 'alias demo=' ~/.config/dotsmith/shell/aliases.sh || fail "persona alias not rendered"
 pass "shell, backups, rc blocks, git, vendor repo, apps by profile and persona"
 
 # Commit checks are installed and refuse a leaked token.
@@ -107,7 +107,7 @@ expect 'set login shell to zsh'
 expect 'remove zoxide'
 [[ "$(getent passwd "$(id -un)" | cut -d: -f7)" == */zsh ]] || fail "login shell is not zsh"
 ! grep -q zoxide ~/.config/mise/config.toml || fail "zoxide still configured"
-! grep -q 'alias g=' ~/.config/dotfiles/aliases.sh || fail "removed alias still rendered"
+! grep -q 'alias g=' ~/.config/dotsmith/shell/aliases.sh || fail "removed alias still rendered"
 install
 expect '^No changes\. This machine matches the configuration\.$'
 pass "config change applied exactly, then idempotent"
@@ -139,24 +139,24 @@ expect '^No changes\. This machine matches the configuration\.$'
 pass "adopt brings a new config under management"
 
 # A preset (here from the user's own folder): chosen by flag, kept in profile.yaml, applied by the plan.
-mkdir -p ~/.config/dotfiles/presets
-cat >~/.config/dotfiles/presets/e2e-other.yaml <<'YAML'
+mkdir -p ~/.config/dotsmith/presets
+cat >~/.config/dotsmith/presets/e2e-other.yaml <<'YAML'
 about: End-to-end preset
 profile: {role: server, personas: [other], docker: false, gpu: false, heavy: false}
 YAML
 ./install.sh --config "$cfg" plan --preset e2e-other -y | tee /tmp/out
-grep -q '^preset: e2e-other' ~/.config/dotfiles/profile.yaml || fail "the preset was not saved in profile.yaml"
-! grep -qE '^  (role|personas):' ~/.config/dotfiles/profile.yaml || fail "answers equal to the preset were saved too"
+grep -q '^preset: e2e-other' ~/.config/dotsmith/profile.yaml || fail "the preset was not saved in profile.yaml"
+! grep -qE '^  (role|personas):' ~/.config/dotsmith/profile.yaml || fail "answers equal to the preset were saved too"
 expect 'toilet|bb|cmatrix' # the preset's persona is now selected
 ./install.sh --config "$cfg" plan --preset none -y >/dev/null
-! grep -q '^preset:' ~/.config/dotfiles/profile.yaml || fail "--preset none did not clear the preset"
+! grep -q '^preset:' ~/.config/dotsmith/profile.yaml || fail "--preset none did not clear the preset"
 ./install.sh --config "$cfg" plan --preset nope -y >/tmp/out 2>&1 || true
 expect "no preset 'nope'"
 pass "presets: chosen by flag, saved as a name, cleared again"
 
 # A setup link (spec 0014): what the Worker injects as DOT_LINK is applied and kept.
 DOT_LINK='set.swap.enabled=0&set.snapshots.keep.weekly=3' ./install.sh --config "$cfg" plan -y >/tmp/out
-grep -q 'weekly: 3' ~/.config/dotfiles/profile.yaml || fail "the link's settings were not kept"
+grep -q 'weekly: 3' ~/.config/dotsmith/profile.yaml || fail "the link's settings were not kept"
 # shellcheck disable=SC2016 # a literal $(id): the hostile link under test
 if DOT_LINK='preset=$(id)' ./install.sh --config "$cfg" plan -y >/tmp/out 2>&1; then fail "a hostile link ran"; fi
 expect 'never has'
@@ -202,5 +202,24 @@ DOTFILES_DIR=/tmp/e2e-wheel-dots DOTFILES_REPO=file:///tmp/e2e-up.git dotsmith -
 for gone in web tests specs windows .github; do [[ ! -e /tmp/e2e-wheel-dots/$gone ]] || fail "the clone holds $gone/"; done
 [[ ! -e /tmp/e2e-wheel-dots/.git/shallow ]] || fail "the clone is shallow: update could not merge"
 pass "pypi: the wheel clones a sparse ~/.dotfiles on first use and plans from it"
+
+# One small local folder (spec 0019): the launcher remembered the repo; only known things live there.
+grep -q 'url: "file:///tmp/e2e-up.git"' ~/.config/dotsmith/source.yaml || fail "the chosen repo was not remembered"
+for entry in ~/.config/dotsmith/*; do
+  case "$(basename "$entry")" in profile.yaml | config.local.yaml | source.yaml | presets | state | backups | shell) ;; *) fail "unexpected in the local folder: $entry" ;; esac
+done
+[[ ! -e ~/.config/dotfiles && ! -e ~/.local/state/dotfiles ]] || fail "the old folders are still there"
+# The curl | bash route clones sparse too, and leaves a source.yaml for its machine.
+rm -rf /tmp/e2e-curl-dots /tmp/e2e-curl-home
+cat install.sh | DOTSMITH_HOME=/tmp/e2e-curl-home DOTFILES_DIR=/tmp/e2e-curl-dots DOTFILES_REPO=file:///tmp/e2e-up.git bash -s -- --config "$cfg" plan >/tmp/out 2>&1 || {
+  cat /tmp/out
+  fail "install.sh could not clone and plan"
+}
+[[ -d /tmp/e2e-curl-dots/dotkit && ! -e /tmp/e2e-curl-dots/web ]] || fail "install.sh did not clone sparse"
+grep -q 'url: "file:///tmp/e2e-up.git"' /tmp/e2e-curl-home/source.yaml || fail "install.sh did not remember the repo"
+# save-profile keeps this machine's answers in the fork; a rebuilt machine uses them with only its identity of its own.
+dotsmith --config "$cfg" save-profile e2e-laptop -y </dev/null | tee /tmp/out
+[[ -f /tmp/e2e-wheel-dots/user/presets/e2e-laptop.yaml ]] || fail "save-profile wrote no preset"
+pass "local folder: source remembered, only known files, curl route sparse, save-profile"
 
 echo "All end-to-end checks passed."

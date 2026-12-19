@@ -17,6 +17,28 @@ die() {
   exit 1
 }
 
+# Clone only what a machine needs (spec 0018): full history, files on demand, and the folders in
+# runtime-paths.txt checked out. Remember the repo for this machine (spec 0019).
+clone_sparse() {
+  git clone --filter=blob:none --sparse "$REPO_URL" "$CLONE_DIR"
+  git -C "$CLONE_DIR" sparse-checkout set dotkit
+  local folders=() line
+  while IFS= read -r line; do
+    line="${line%%#*}"
+    line="${line//[[:space:]]/}"
+    [[ -z "$line" ]] && continue
+    [[ "$line" =~ ^[A-Za-z0-9_][A-Za-z0-9._/-]*$ && "$line" != *..* ]] || die "runtime-paths.txt: '$line' is not a plain folder name"
+    folders+=("$line")
+  done <"$CLONE_DIR/runtime-paths.txt"
+  git -C "$CLONE_DIR" sparse-checkout set "${folders[@]}" dotkit user
+  local home_dir="${DOTSMITH_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/dotsmith}"
+  if [[ ! -e "$home_dir/source.yaml" ]]; then
+    mkdir -p "$home_dir"
+    printf '# Which dotfiles repo this machine uses (spec 0019). Never in git; no secrets here.\nurl: "%s"\n' "$REPO_URL" >"$home_dir/source.yaml"
+    [[ "$CLONE_DIR" == "$HOME/.dotfiles" ]] || printf 'path: "%s"\n' "$CLONE_DIR" >>"$home_dir/source.yaml"
+  fi
+}
+
 as_root() { if [[ $EUID -eq 0 ]]; then "$@"; else sudo "$@"; fi; }
 
 # Debian family (apt) or Fedora family (dnf); anything else is not supported.
@@ -75,7 +97,7 @@ main() {
       echo "Moving $OLD_CLONE_DIR to $CLONE_DIR (links are repaired by this run)"
       mv "$OLD_CLONE_DIR" "$CLONE_DIR"
     fi
-    [[ -d "$CLONE_DIR/.git" ]] || git clone "$REPO_URL" "$CLONE_DIR"
+    [[ -d "$CLONE_DIR/.git" ]] || clone_sparse
     repo="$CLONE_DIR"
   fi
 

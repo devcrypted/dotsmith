@@ -30,7 +30,7 @@ class Context:
 
     @property
     def backup_dir(self) -> Path:
-        return self.state.path.parent / "backups" / self.run_id
+        return self.state.path.parent.parent / "backups" / self.run_id
 
     def show(self, path: Path) -> str:
         return display(path, self.home)

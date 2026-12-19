@@ -7,7 +7,7 @@
     The first run asks a few questions about this machine (how hard to harden it: none,
     standard or aggressive; keep OneDrive? keep Xbox? taskbar on the left? and, for
     aggressive, which device services to keep) and saves the answers to
-    %ProgramData%\dotfiles\profile.json, so later runs don't ask. -Setup asks again.
+    %ProgramData%\dotsmith\profile.json, so later runs don't ask. -Setup asks again.
     Aggressive also removes every store app outside an allowlist, Edge, background
     services and startup apps, and sets Start/taskbar pins and Brave (windows\harden.ps1).
 
@@ -21,7 +21,7 @@
     sets it without asking. -Preset NAME (presets.json, generated from presets/) starts from
     a shared preset's personas; -Persona and a saved choice win over it. -ListPackages prints what a machine would get and exits.
 
-    Per-machine overrides (optional) go in %ProgramData%\dotfiles\config.json:
+    Per-machine overrides (optional) go in %ProgramData%\dotsmith\config.json:
       { "skipApps":   ["Docker.DockerDesktop"],      winget IDs (base or persona) to leave out
         "extraApps":  ["Spotify.Spotify"],           more winget IDs for this machine
         "hardenSkip": ["security", "edge"],          harden.ps1 sections to leave alone
@@ -94,7 +94,13 @@ if ($Link) {
 }
 $RepoUrl = 'https://github.com/devcrypted/dotsmith'
 $RawBase = 'https://raw.githubusercontent.com/devcrypted/dotsmith/main/windows'
-$StateDir = Join-Path $env:ProgramData 'dotfiles'
+$StateDir = [IO.Path]::Combine("$env:ProgramData", 'dotsmith')  # Combine: tests run on Linux, without ProgramData
+# One local folder (spec 0019): an install from before moves from %ProgramData%\dotfiles, once, never over an existing one.
+$OldStateDir = [IO.Path]::Combine("$env:ProgramData", 'dotfiles')
+if ((Test-Path -LiteralPath $OldStateDir) -and -not (Test-Path -LiteralPath $StateDir)) {
+    Move-Item -LiteralPath $OldStateDir -Destination $StateDir
+    Write-Host "note: moved $OldStateDir to $StateDir"
+}
 $ProfileFile = Join-Path $StateDir 'profile.json'
 $ConfigFile = Join-Path $StateDir 'config.json'
 $StateFile = Join-Path $StateDir 'state.json'

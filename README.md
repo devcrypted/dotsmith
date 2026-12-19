@@ -24,8 +24,10 @@ on [dot.kamal.sh](https://dot.kamal.sh); [USAGE.md](USAGE.md#presets) has the re
 AI assistants on the machine get a skill that makes their changes through it too:
 [USAGE.md](USAGE.md#ai-assistants).
 
-Or from PyPI, once `git` is installed: `uv tool install dotsmith`, then `dotsmith plan`. It offers
-to clone your dotfiles to `~/.dotfiles` (only the folders a machine needs) and carries on.
+Or from PyPI, once `git` is installed: `uv tool install dotsmith`, then `dotsmith plan`. It asks which
+repo this machine uses (your fork, a private repo, or a new private copy it makes with `gh`), clones it
+to `~/.dotfiles` (only the folders a machine needs) and remembers the choice. See
+[USAGE.md](USAGE.md#the-dots-command).
 
 To run it again later:
 

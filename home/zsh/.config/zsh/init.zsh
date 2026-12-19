@@ -35,7 +35,7 @@ autoload -Uz compinit
   fi
 }
 # Tab completion for dotsmith and its `dots` alias (written by ./install.sh; after compinit).
-[[ -r ~/.config/dotfiles/completion.zsh ]] && source ~/.config/dotfiles/completion.zsh
+[[ -r ~/.config/dotsmith/shell/completion.zsh ]] && source ~/.config/dotsmith/shell/completion.zsh
 
 source "$HOME/.config/shell/common.sh"
 

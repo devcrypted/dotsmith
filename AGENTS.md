@@ -13,7 +13,7 @@ run changes nothing.
 1. **Public repo: no personal data, no secrets.** Never write a name, email, phone,
    hostname, public IP, account/tenant ID, token, key or password into any tracked file,
    commit message or test. Personal values are asked by the installer and live only in
-   `~/.config/dotfiles/` (`profile.yaml`, `config.local.yaml`; Windows: `%ProgramData%\dotfiles\`),
+   `~/.config/dotsmith/` (`profile.yaml`, `config.local.yaml`; Windows: `%ProgramData%\dotsmith\`),
    never in the repo.
    Use `example.com` and `Ada Lovelace` style placeholders in tests and docs. Don't read
    or print `profile.yaml` or `config.local.yaml`. Never bypass the commit checks
@@ -38,7 +38,7 @@ run changes nothing.
 | Path | What |
 | --- | --- |
 | `config.yaml` | All data: packages, tools, personas, apps, aliases, settings. Every key is commented there. |
-| `~/.config/dotfiles/` | Per machine, never in git: `profile.yaml` (onboarding answers, git identity) and `config.local.yaml` (overrides, merged last). |
+| `~/.config/dotsmith/` | The one local folder, never in git, kept to the bare minimum (spec 0019): `profile.yaml` (answers, git identity), `config.local.yaml` (overrides, merged last), `source.yaml` (which fork this machine uses), `presets/`, `state/`, `backups/`, `shell/` (generated snippets). The fork clone (`~/.dotfiles`) is never inside it, and nothing shareable between machines belongs in it: that goes in the fork's `user/`. |
 | `user/` | The user's own layer in their fork (spec 0011): `config.yaml`, `modules/<module>/`, `presets/`. Upstream never ships a file there (CI checks). |
 | `cloud.yaml` | Overrides for Claude Code cloud VMs (`./install.sh cloud`; see `CLOUD.md`). |
 | `dotkit/config.py` | Typed schema, validation, `resolve()` (applies profile and personas). |

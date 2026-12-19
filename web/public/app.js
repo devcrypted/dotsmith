@@ -24,7 +24,7 @@ const HOWTO = {
   linux: [
     ["Preview.", "Tick Preview only: it lists every change and makes none."],
     ["Run it", "in a terminal as your normal user, not with sudo. It asks for your password when needed, then your git name and email."],
-    ["Rerun anytime.", "Your choices stay in ~/.config/dotfiles/profile.yaml, and a second run changes only what differs."],
+    ["Rerun anytime.", "Your choices stay in ~/.config/dotsmith/profile.yaml, and a second run changes only what differs."],
   ],
   windows: [
     ["Preview.", "Tick Preview only to list the packages without installing anything."],

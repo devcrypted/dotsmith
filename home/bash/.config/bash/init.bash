@@ -32,4 +32,4 @@ fi
 
 # Tab completion for dotsmith and its `dots` alias (written by ./install.sh).
 # shellcheck source=/dev/null
-if [[ -r ~/.config/dotfiles/completion.bash ]]; then . ~/.config/dotfiles/completion.bash; fi
+if [[ -r ~/.config/dotsmith/shell/completion.bash ]]; then . ~/.config/dotsmith/shell/completion.bash; fi

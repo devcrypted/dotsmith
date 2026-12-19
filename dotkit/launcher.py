@@ -10,22 +10,26 @@ install the `dots` task makes, it just runs the CLI. Standard library only until
 from __future__ import annotations
 
 import os
-import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-from . import sparse
+from . import paths, repo, sparse
 
 REPO = Path(__file__).resolve().parent.parent
-# https, git@host:path (ssh) or file:// (a local mirror, used by the tests); never ext:: or an option.
-URL_OK = re.compile(r"^(https://[^\s/]+/\S+|git@[A-Za-z0-9.-]+:\S+|file:///\S+)$")
+URL_OK = paths.URL_OK
 HELP = """\
-dotsmith (PyPI launcher): sets up your machine from your own dotfiles repo, ~/.dotfiles.
-There is none here yet. Run any command (for example `dotsmith plan`) and it offers to clone
-{url} there; `--yes` clones without asking and `--ref NAME` pins a tag or branch.
+dotsmith (PyPI launcher): sets up your machine from your own dotfiles repo (a fork of {url}).
+This machine has none yet. Run any command (for example `dotsmith plan`) and it asks which
+repo to use, then clones it to ~/.dotfiles. `--repo URL` names it, `--yes` clones without asking
+and `--ref NAME` pins a tag or branch. The choice is remembered in ~/.config/dotsmith/source.yaml.
 """
+CHOICES = """\
+Which dotfiles repo should this machine use?
+  1) one I already have (my fork, or a private repo): paste its URL
+  2) make my own private copy of {url} on GitHub (needs `gh auth login`)
+  3) the project's own repo, read-only (I can't save changes of my own)"""
 
 
 def packaged() -> bool:
@@ -74,10 +78,8 @@ def _error(message: str) -> int:
     return 2
 
 
-def clone_url() -> str:
-    """$DOTFILES_REPO, else the Source URL in the package metadata (pyproject.toml)."""
-    if "DOTFILES_REPO" in os.environ:
-        return os.environ["DOTFILES_REPO"]
+def project_url() -> str:
+    """The Source URL in the package metadata (pyproject.toml): the project's own repo."""
     for entry in _project_urls():
         label, _, url = entry.partition(",")
         if label.strip().lower() == "source":
@@ -85,56 +87,119 @@ def clone_url() -> str:
     return ""
 
 
+def known_url() -> str:
+    """The repo this machine was told to use: $DOTFILES_REPO, else ~/.config/dotsmith/source.yaml."""
+    return os.environ.get("DOTFILES_REPO") or paths.read_source().get("url", "")
+
+
 def _from_wheel(args: list[str]) -> int:
-    home = Path.home()
-    folder = Path(os.environ.get("DOTFILES_DIR") or home / ".dotfiles")
+    folder = paths.repo_dir()
     if (folder / "config.yaml").is_file():
         return _rerun(folder, args)
     if "_ARGCOMPLETE" in os.environ:  # tab completion must never start a clone
         return 0
     if {"-h", "--help", "--version"} & set(args):
-        print(HELP.format(url=clone_url() or "your dotfiles repo"), end="")
+        print(HELP.format(url=project_url() or "the dotsmith project"), end="")
         return 0
     if folder.exists() and any(folder.iterdir()):
         return _error(f"{folder} exists but is not a dotsmith checkout (no config.yaml); not cloning into it")
-
-    url = clone_url()
-    if not URL_OK.match(url):
-        return _error(f"{url!r} is not a clone URL dotsmith accepts (https://, git@host:path or file://)")
     if not shutil.which("git"):
         return _error("git is not installed: install it (apt install git / dnf install git) and rerun")
-    args, ref = _take_ref(args)
-    shown = str(folder).replace(str(home), "~", 1)
-    if not ({"-y", "--yes"} & set(args)):
+    args, ref = _take_flag(args, "--ref")
+    args, repo_url = _take_flag(args, "--repo")
+    url, create = repo_url or known_url(), False
+    shown = str(folder).replace(str(Path.home()), "~", 1)
+    if url:
+        if not URL_OK.match(url):
+            return _error(f"{url!r} is not a clone URL dotsmith accepts (https://, git@host:path or file://)")
+        if not ({"-y", "--yes"} & set(args)):
+            if not _terminal():
+                return _error(f"no dotfiles at {shown}: run `dotsmith --yes <command>` to clone {url} there")
+            if _ask(f"No dotfiles at {shown}. Clone {url} there? [Y/n]") not in ("", "y", "yes"):
+                return _error("nothing was cloned")
+    else:
         if not _terminal():
-            return _error(f"no dotfiles at {shown}: run `dotsmith --yes <command>` to clone {url} there")
-        if _ask(f"No dotfiles at {shown}. Clone {url} there? [Y/n]") not in ("", "y", "yes"):
-            return _error("nothing was cloned")
-    code = _clone(url, folder, ref)
-    return code if code else _rerun(folder, args)
+            return _error(
+                "no dotfiles repo is chosen for this machine: rerun with `dotsmith --repo URL <command>` "
+                "(your fork or private repo; add --yes to clone without asking)"
+            )
+        chosen = _choose()
+        if isinstance(chosen, int):
+            return chosen
+        url, create = chosen
+    if not URL_OK.match(url):
+        return _error(f"{url!r} is not a clone URL dotsmith accepts (https://, git@host:path or file://)")
+    code = _clone(url, folder, ref, partial=not create)
+    if code:
+        return code
+    if create:
+        code = _make_copy(folder, url)
+        if code:
+            shutil.rmtree(folder, ignore_errors=True)  # we just made it: a half-set-up clone would be reused
+            return code
+        url = repo._git(folder, "remote", "get-url", "origin").strip() or url
+    try:
+        paths.write_source(url, str(folder) if folder != Path.home() / ".dotfiles" else "")
+    except (ValueError, OSError) as exc:
+        print(f"warning: could not remember the repo ({exc})", file=sys.stderr)
+    return _rerun(folder, args)
 
 
-def _take_ref(args: list[str]) -> tuple[list[str], str]:
-    """`--ref NAME` is the launcher's own flag: take it out, the CLI doesn't know it."""
-    out, ref, i = [], "", 0
+def _choose() -> tuple[str, bool] | int:
+    """Ask which repo this machine uses. Returns (url, make_a_copy), or an exit code."""
+    project = project_url()
+    print(CHOICES.format(url=project or "the project"))
+    answer = _ask("Choose 1, 2 or 3:")
+    if answer == "1":
+        url = _ask("Repo URL (https://… or git@host:owner/name):").strip()
+        return (url, False) if url else _error("no URL given; nothing was cloned")
+    if answer in ("2", "3"):
+        if not project:
+            return _error("this install does not know the project's repo; use option 1 or `--repo URL`")
+        if answer == "3":
+            print("note: read-only. `dotsmith init --private` later makes your own copy.")
+            return project, False
+        if not shutil.which("gh"):
+            return _error("the GitHub CLI (gh) is not installed: install it, run `gh auth login`, and rerun")
+        return project, True
+    return _error("nothing was cloned")
+
+
+def _make_copy(folder: Path, upstream: str) -> int:
+    """Your own private GitHub copy of the project, as `origin` (the project stays `upstream`)."""
+    try:
+        repo.init(folder, upstream=upstream, private=True)
+    except repo.RepoError as exc:
+        return _error(f"{exc}. Run `gh auth login`, then `dotsmith init --private` in {folder}")
+    return 0
+
+
+def _take_flag(args: list[str], flag: str) -> tuple[list[str], str]:
+    """`--ref NAME` and `--repo URL` are the launcher's own: take them out, the CLI doesn't know them."""
+    out, value, i = [], "", 0
     while i < len(args):
-        if args[i] == "--ref" and i + 1 < len(args):
-            ref, i = args[i + 1], i + 2
-        elif args[i].startswith("--ref="):
-            ref, i = args[i].partition("=")[2], i + 1
+        if args[i] == flag and i + 1 < len(args):
+            value, i = args[i + 1], i + 2
+        elif args[i].startswith(flag + "="):
+            value, i = args[i].partition("=")[2], i + 1
         else:
             out.append(args[i])
             i += 1
-    return out, ref
+    return out, value
 
 
-def _clone(url: str, folder: Path, ref: str) -> int:
-    """A partial, sparse clone: full history (update merges need it), no file contents until
-    needed, and only the folders in runtime-paths.txt checked out. Never --depth."""
-    argv = ["git", "clone", "--filter=blob:none", "--sparse", *(["--branch", ref] if ref else []), "--"]
-    done = subprocess.run([*argv, url, str(folder)], check=False)
+def _clone(url: str, folder: Path, ref: str, partial: bool = True) -> int:
+    """A sparse clone: full history (update merges need it) and only the folders in
+    runtime-paths.txt checked out. Partial (no file contents until needed) unless the clone is about
+    to be pushed to a new repo, which needs every object. Never --depth."""
+    argv = ["git", "clone", *(["--filter=blob:none"] if partial else []), "--sparse"]
+    argv += [*(["--branch", ref] if ref else []), "--", url, str(folder)]
+    done = subprocess.run(argv, check=False)
     if done.returncode != 0:
-        return _error(f"git clone failed (exit {done.returncode}); nothing was set up")
+        return _error(
+            f"git clone failed (exit {done.returncode}); nothing was set up. For a private repo, run "
+            "`gh auth login` (or add an SSH key with `dotsmith ssh` once it is installed) and rerun"
+        )
     try:
         sparse.checkout(folder, ["dotkit"])  # enough to read the list
         sparse.apply(folder)

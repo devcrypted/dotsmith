@@ -2,7 +2,7 @@
 # Shared by bash and zsh (sourced from their init files). Keep this POSIX.
 # Fish has its equivalents in ~/.config/fish/conf.d/10-interactive.fish.
 
-_dotfiles="$HOME/.config/dotfiles"
+_dotfiles="$HOME/.config/dotsmith/shell"
 [ -r "$_dotfiles/env.sh" ] && . "$_dotfiles/env.sh"
 
 # Tool integrations. mise goes first: it puts the tools below on PATH.
@@ -56,7 +56,7 @@ up() {
 }
 
 # Run a command and mask sensitive values in its output (rules: `mask` in config.yaml).
-mask() { "$@" | sed -E -f "$HOME/.config/dotfiles/mask.sed"; }
+mask() { "$@" | sed -E -f "$HOME/.config/dotsmith/shell/mask.sed"; }
 
 # Aliases from config.yaml last, so they override the defaults above.
 [ -r "$_dotfiles/aliases.sh" ] && . "$_dotfiles/aliases.sh"

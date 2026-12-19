@@ -60,8 +60,8 @@ def test_installs_dotsmith_editable_from_this_repo(ctx):
 
 def test_nothing_to_do_when_installed_from_this_repo_with_completion(ctx):
     _installed(ctx, ctx.repo)
-    (ctx.home / ".config/dotfiles").mkdir(parents=True)
-    (ctx.home / ".config/dotfiles/completion.bash").write_text("bash completion\n")
+    (ctx.home / ".config/dotsmith/shell").mkdir(parents=True)
+    (ctx.home / ".config/dotsmith/shell/completion.bash").write_text("bash completion\n")
     assert Dots().plan(ctx) == []
 
 
@@ -70,7 +70,7 @@ def test_missing_or_stale_completion_is_written_for_each_installed_shell(ctx):
     [change] = Dots().plan(ctx)
     assert change.summary == "write tab completion for dotsmith and dots (bash)"
     change.apply()
-    assert (ctx.home / ".config/dotfiles/completion.bash").read_text() == "bash completion\n"
+    assert (ctx.home / ".config/dotsmith/shell/completion.bash").read_text() == "bash completion\n"
 
 
 def test_reinstalls_when_installed_from_another_clone(ctx):

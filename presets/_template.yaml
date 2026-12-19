@@ -1,5 +1,5 @@
 # Copy this file to presets/<name>.yaml (lowercase letters, digits, dashes), edit it, and open a
-# pull request. Or keep it private in ~/.config/dotfiles/presets/ (no pull request needed).
+# pull request. Or keep it private in ~/.config/dotsmith/presets/ (no pull request needed).
 # Use it with: ./install.sh --preset <name>      (or --preset ./path/to/file.yaml)
 #
 # A preset is a starting point. It sits on top of config.yaml and below this machine's own answers

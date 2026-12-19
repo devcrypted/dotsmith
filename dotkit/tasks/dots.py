@@ -54,7 +54,7 @@ def _tool_dir(uv: list[str]) -> Path:
 
 
 def _completion_file(ctx: Context, shell: str) -> Path:
-    return ctx.home / ".config" / "dotfiles" / f"completion.{shell}"
+    return ctx.home / ".config" / "dotsmith" / "shell" / f"completion.{shell}"
 
 
 def _read(path: Path) -> str:

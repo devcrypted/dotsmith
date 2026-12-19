@@ -8,7 +8,7 @@ stay. It holds no personal data: the git identity is asked on each machine.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, fields
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any
 
@@ -129,3 +129,26 @@ def saved(profile_path: Path) -> str:
 
 def profile_keys() -> frozenset[str]:
     return frozenset(f.name for f in fields(Profile))
+
+
+def save(folder: Path, name: str, profile: Profile, *, force: bool = False) -> Path:
+    """Write ``profile`` (the answers, nothing personal) as ``folder``/NAME.yaml, then read it back
+    with the same checks a shared preset passes. Refuses to replace a file unless ``force``."""
+    if not NAME.fullmatch(name):
+        raise ConfigError(f"the preset name {name!r} must be lowercase letters, digits and dashes")
+    path = folder / f"{name}.yaml"
+    if path.exists() and not force:
+        raise ConfigError(f"{path} exists; pass --force to replace it")
+    answers = {k: list(v) if isinstance(v, tuple) else v for k, v in asdict(profile).items()}
+    body = {
+        "about": f"My {name} setup (saved by `dotsmith save-profile`)",
+        "os": ["linux"],
+        "profile": answers,
+    }
+    folder.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        "# Saved from a machine's answers (spec 0019). Holds no personal data; use it with --preset "
+        f"{name}.\n" + yaml.safe_dump(body, sort_keys=False)
+    )
+    read(path)
+    return path

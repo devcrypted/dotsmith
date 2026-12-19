@@ -13,7 +13,7 @@ BeforeAll {
     function Get-Packages {
         param([hashtable]$Params = @{}, [hashtable]$Profile, [hashtable]$Config)
         $env:ProgramData = Join-Path $TestDrive ([guid]::NewGuid())
-        $dir = Join-Path $env:ProgramData 'dotfiles'
+        $dir = Join-Path $env:ProgramData 'dotsmith'
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         if ($Profile) { $Profile | ConvertTo-Json | Set-Content (Join-Path $dir 'profile.json') }
         if ($Config) { $Config | ConvertTo-Json | Set-Content (Join-Path $dir 'config.json') }
@@ -90,7 +90,7 @@ Describe 'package selection' {
 
     It 'never changes the machine: the profile file is not written' {
         Get-Packages -Params @{ Persona = 'node' } | Out-Null
-        Test-Path (Join-Path $env:ProgramData 'dotfiles' 'profile.json') | Should -BeFalse
+        Test-Path (Join-Path $env:ProgramData 'dotsmith' 'profile.json') | Should -BeFalse
     }
 }
 
@@ -99,7 +99,7 @@ Describe 'hardening level' {
         # -ListHarden prints what harden.ps1 would be called with, then exits.
         function Get-Harden([hashtable]$Profile) {
             $env:ProgramData = Join-Path $TestDrive ([guid]::NewGuid())
-            $dir = Join-Path $env:ProgramData 'dotfiles'
+            $dir = Join-Path $env:ProgramData 'dotsmith'
             New-Item -ItemType Directory -Force -Path $dir | Out-Null
             if ($Profile) { $Profile | ConvertTo-Json | Set-Content (Join-Path $dir 'profile.json') }
             return (& $script:Install -ListHarden -Yes | Out-String | ConvertFrom-Json)
@@ -123,7 +123,7 @@ Describe 'hardening level' {
 
     It 'never writes the profile' {
         Get-Harden | Out-Null
-        Test-Path (Join-Path $env:ProgramData 'dotfiles' 'profile.json') | Should -BeFalse
+        Test-Path (Join-Path $env:ProgramData 'dotsmith' 'profile.json') | Should -BeFalse
     }
 }
 
@@ -141,5 +141,23 @@ Describe 'setup links (spec 0014)' {
 
     It 'refuses a link with characters a setup link never has' {
         { Get-Packages -Params @{ Link = 'personas=$(whoami)' } } | Should -Throw '*never has*'
+    }
+}
+
+Describe 'one local folder (spec 0019)' {
+    It 'moves an old %ProgramData%\dotfiles to dotsmith once and never over an existing one' {
+        $env:ProgramData = Join-Path $TestDrive ([guid]::NewGuid())
+        $old = Join-Path $env:ProgramData 'dotfiles'
+        New-Item -ItemType Directory -Force -Path $old | Out-Null
+        '{"role":"server"}' | Set-Content (Join-Path $old 'profile.json')
+        & $script:Install -ListPackages | Out-Null
+        Test-Path (Join-Path $env:ProgramData 'dotsmith' 'profile.json') | Should -BeTrue
+        Test-Path $old | Should -BeFalse
+        # a second old folder must not replace the new one
+        New-Item -ItemType Directory -Force -Path $old | Out-Null
+        '{"role":"desktop"}' | Set-Content (Join-Path $old 'profile.json')
+        & $script:Install -ListPackages | Out-Null
+        (Get-Content (Join-Path $env:ProgramData 'dotsmith' 'profile.json') -Raw) | Should -Match 'server'
+        Test-Path $old | Should -BeTrue
     }
 }

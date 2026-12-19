@@ -68,7 +68,7 @@ cd ~/dotfiles && ./install.sh plan && ./install.sh
 ```
 
 Existing files that would be replaced are moved to
-`~/.local/state/dotfiles/backups/<run>/`, not deleted. Things that need a reboot
+`~/.config/dotsmith/backups/<run>/`, not deleted. Things that need a reboot
 or re-login (NVIDIA driver, docker group, login shell) are listed at the end.
 
 ## What is *not* tracked here, by design
@@ -78,7 +78,7 @@ or re-login (NVIDIA driver, docker group, login shell) are listed at the end.
 | Secrets: SSH keys, tokens, `~/.config/gh/hosts.yml`, cloud credentials | Only on the machine | Public repo. Re-authenticate on a new machine (`gh auth login`, `az login`, …). |
 | Lines tools append to `~/.bashrc`, `~/.zshrc`, `~/.config/fish/config.fish`, `~/.gitconfig` | Only on the machine | These files are deliberately local. If a line matters everywhere, move it into the repo (an `env:`/`path:` entry or `home/<shell>/`). |
 | Tool caches and state (`~/.cache`, `~/.local/share`, history files) | Only on the machine | Regenerated automatically. |
-| Installer bookkeeping | `~/.local/state/dotfiles/state.json` | Records what this machine has applied. |
+| Installer bookkeeping | `~/.config/dotsmith/state/state.json` | Records what this machine has applied. |
 
 ## Staying in sync
 
@@ -190,7 +190,7 @@ Verify vendor URLs before adding them: a repo's signing-key file name can differ
 
 A preset is data only: `presets/<name>.yaml`, name in lowercase letters, digits and dashes. Copy
 `presets/_template.yaml`, edit it, and open a pull request (or keep it private in
-`~/.config/dotfiles/presets/`). It holds an `about` line, `os`, the install answers under `profile`
+`~/.config/dotsmith/presets/`). It holds an `about` line, `os`, the install answers under `profile`
 (`role`, `personas`, `docker`, `gpu`, `heavy`, `skip_apps`, ...), what Windows uses under
 `windows.personas`, and any `config.yaml` key with the same shape (`packages`, `aliases`, ...).
 Not allowed, because they are personal or security-sensitive: `user`, `sudo_nopasswd`,

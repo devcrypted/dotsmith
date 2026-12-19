@@ -1,3 +1,3 @@
 function mask --description 'Run a command and mask sensitive values in its output'
-    $argv | sed -E -f ~/.config/dotfiles/mask.sed
+    $argv | sed -E -f ~/.config/dotsmith/shell/mask.sed
 end

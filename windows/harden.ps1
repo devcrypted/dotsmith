@@ -51,7 +51,7 @@
     .\windows\harden.ps1 -Skip onedrive,xbox -TaskbarLeft
     .\windows\harden.ps1 -Only privacy,start,taskbar
     .\windows\harden.ps1 -Level aggressive -Keep bluetooth,hello -DryRun
-    .\windows\harden.ps1 -Restore C:\ProgramData\dotfiles\harden-undo-20261030-101500.json
+    .\windows\harden.ps1 -Restore C:\ProgramData\dotsmith\harden-undo-20261030-101500.json
 #>
 # PSScriptAnalyzer: deliberate style in this script (see .pre-commit-config.yaml).
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPositionalParameters', '', Justification = 'C, Set-Reg and Remove-Appx are this script''s own terse helpers')]
@@ -85,7 +85,13 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $RawBase = 'https://raw.githubusercontent.com/devcrypted/dotsmith/main/windows'
-$StateDir = [IO.Path]::Combine("$env:ProgramData", 'dotfiles')  # Combine: tests run on Linux, without ProgramData
+$StateDir = [IO.Path]::Combine("$env:ProgramData", 'dotsmith')  # Combine: tests run on Linux, without ProgramData
+# One local folder (spec 0019): an install from before moves from %ProgramData%\dotfiles, once, never over an existing one.
+$OldStateDir = [IO.Path]::Combine("$env:ProgramData", 'dotfiles')
+if ((Test-Path -LiteralPath $OldStateDir) -and -not (Test-Path -LiteralPath $StateDir)) {
+    Move-Item -LiteralPath $OldStateDir -Destination $StateDir
+    Write-Host "note: moved $OldStateDir to $StateDir"
+}
 $script:Undo = New-Object System.Collections.Generic.List[object]
 $script:Changes = 0
 $script:Notes = New-Object System.Collections.Generic.List[string]
