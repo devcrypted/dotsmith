@@ -1,0 +1,39 @@
+# Generated from .github/scopes.toml: python tools/scopes.py codeowners > .github/CODEOWNERS
+# Do not edit; tests/repo/ fails when this file and the map disagree.
+
+# dotsmith: Linux CLI and engine
+/dotsmith/ @devcrypted
+/install.sh @devcrypted
+# windows: Windows installer (PowerShell)
+/windows/ @devcrypted
+# web: Website and install-URL worker
+/web/ @devcrypted
+# tools: Maintainer and CI tooling
+/tools/ @devcrypted
+# config: Everything a machine gets that is not code
+/config/ @devcrypted
+# user: The owner's own layer (same shape as config/)
+/user/ @devcrypted
+# tests: Tests, mirroring the source tree
+/tests/ @devcrypted
+# docs: Documentation and specs
+/docs/ @devcrypted
+/README.md @devcrypted
+# agents: Rules, hooks and skills for AI agents
+/.claude/ @devcrypted
+/AGENTS.md @devcrypted
+/CLAUDE.md @devcrypted
+# repo: CI, packaging and repo-wide tool settings
+/.github/ @devcrypted
+/.vscode/ @devcrypted
+/.dockerignore @devcrypted
+/.editorconfig @devcrypted
+/.gitignore @devcrypted
+/.gitleaks.toml @devcrypted
+/.gitleaksignore @devcrypted
+/.markdownlint.yaml @devcrypted
+/.pre-commit-config.yaml @devcrypted
+/.shellcheckrc @devcrypted
+/LICENSE @devcrypted
+/pyproject.toml @devcrypted
+/uv.lock @devcrypted
