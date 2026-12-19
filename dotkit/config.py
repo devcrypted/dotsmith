@@ -32,6 +32,7 @@ _REPO_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 Condition = Literal["desktop", "server", "heavy", "docker", "gpu", "persona"]
 Family = Literal["debian", "fedora"]  # package-manager families: apt and dnf
 WindowManager = Literal["none", "sway"]  # spec 0016
+KeySource = Literal["ask", "existing", "generate"]  # spec 0017
 HardenLevel = Literal["none", "standard", "aggressive"]  # not "off": YAML reads that as false
 HardenSection = Literal[
     "debloat", "telemetry", "services", "firewall", "kernel", "updates", "desktop", "cleanup"
@@ -260,7 +261,12 @@ class Harden:
 
 @dataclass(frozen=True)
 class Ssh:
-    generate_key: bool = True
+    """How `dotsmith ssh` and the `ssh` task get a key (spec 0017)."""
+
+    key_source: KeySource = "ask"  # ask: prompt; existing: install the user's own; generate: make a new one
+    key_name: str = "id_ed25519"  # the file under ~/.ssh
+    comment: str = ""  # the key's comment; empty: the git email, else user@dotfiles
+    deprecated: bool = False  # set by load() when the old `generate_key` was used; never in a file
 
 
 @dataclass(frozen=True)
@@ -409,8 +415,11 @@ def load(
                 layer.pop("preset", None)  # which preset: the CLI reads it, it isn't config
             data = merge(data, layer)
             sources.append(extra.name)
+    legacy = _migrate_ssh(data)
     try:
         config = _convert(Config, data, "")
+        if legacy:
+            config = replace(config, ssh=replace(config.ssh, deprecated=True))
         _check(config, home_dir)
         if preset is not None:
             _check_preset_answers(preset, config)
@@ -641,6 +650,19 @@ def merge(base: dict[str, Any], overlay: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _migrate_ssh(data: dict[str, Any]) -> bool:
+    """Spec 0017: `ssh.generate_key` became `ssh.key_source`. `true` meant "make a key if there
+    is none", which must never override an existing one, so it loads as `ask`; `false` loads as
+    `existing`. An explicit `key_source` wins. True when the old key was found."""
+    ssh = data.get("ssh")
+    if not isinstance(ssh, dict) or "generate_key" not in ssh:
+        return False
+    old = ssh.pop("generate_key")
+    if isinstance(old, bool):
+        ssh.setdefault("key_source", "ask" if old else "existing")
+    return True
+
+
 def _read(path: Path) -> dict[str, Any]:
     try:
         data = yaml.safe_load(path.read_text())
@@ -799,6 +821,8 @@ def _check(config: Config, home_dir: Path | None) -> None:
     if shells.default not in shells.install:
         raise ConfigError(f"shells.default: {shells.default!r} must also be in shells.install")
 
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", config.ssh.key_name):
+        raise ConfigError(f"ssh.key_name: {config.ssh.key_name!r} must be a plain file name (no folders)")
     _check_modules("modules", config.modules, home_dir)
     seed_dir = home_dir.parent / "seed" if home_dir is not None else None
     _check_seeds("seeds", config.seeds, seed_dir)

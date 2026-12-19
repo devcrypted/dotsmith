@@ -27,6 +27,7 @@ from . import (
     rules,
     skills,
     software,
+    sshkey,
     system,
 )
 from .adopt import AdoptError, adopt
@@ -43,7 +44,7 @@ REPO = Path(__file__).resolve().parent.parent
 COMMANDS = (
     *("apply", "plan", "status", "upgrade", "reinstall", "setup", "cloud", "adopt", "catalog", "hardware"),
     *("init", "update", "check", "save", "doctor"),
-    *("which", "edit", "release", "scan", "search", "add", "remove", "completion", "skill"),
+    *("which", "edit", "release", "scan", "search", "add", "remove", "completion", "skill", "ssh"),
 )
 FILE_COMMANDS = ("adopt", "which", "edit", "release", "scan", "search", "add", "remove")
 REPO_COMMANDS = ("init", "update", "check", "save", "doctor")
@@ -63,6 +64,8 @@ def main(argv: list[str] | None = None) -> int:
         return _file_command(args)
     if args.command == "skill":
         return _skill_command(args)
+    if args.command == "ssh":
+        return _ssh_command(args)
     if args.command == "completion":
         try:
             print(completion.script(args.names[0] if args.names else ""), end="")
@@ -154,6 +157,15 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     once.add_argument("--once-only", action="store_true", help="run only one-time tasks")
     p.add_argument("--rerun", type=_csv, default=[], metavar="TASK,..", help="run one-time tasks again")
     p.add_argument("-v", "--verbose", action="store_true", help="show every command and its output")
+    ssh = p.add_argument_group("ssh: put your SSH key in place (dotsmith ssh [setup|status], spec 0017)")
+    ssh.add_argument("--existing", action="store_true", help="ssh: install the key you already have")
+    ssh.add_argument("--generate", action="store_true", help="ssh: make a new key")
+    ssh.add_argument("--from-file", type=Path, metavar="PATH", help="ssh: read your private key from a file")
+    ssh.add_argument("--from-stdin", action="store_true", help="ssh: read your private key from stdin")
+    ssh.add_argument("--from-bitwarden", metavar="ITEM", help="ssh: read an SSH-key item with the bw CLI")
+    ssh.add_argument("--force", action="store_true", help="ssh: replace a key that exists (backed up first)")
+    ssh.add_argument("--dry-run", action="store_true", help="ssh: list what would happen, change nothing")
+    ssh.add_argument("--allow-master", action="store_true", help="ssh: allow your main key on WSL")
     prof = p.add_argument_group("machine profile (saved to profile.yaml; asked on the first run)")
     prof.add_argument("--role", choices=("desktop", "server"), help="server: CLI only, no GUI apps or fonts")
     prof.add_argument(
@@ -458,6 +470,44 @@ def _print_file_result(command: str, result: dict) -> None:
         print(f"{result['name']}: {result['how']}")
 
 
+def _ssh_command(args: argparse.Namespace) -> int:
+    """dotsmith ssh [setup|status] (spec 0017)."""
+    action = args.names[0] if args.names else "setup"
+    if action not in ("setup", "status") or len(args.names) > 1:
+        _error(
+            "usage: dotsmith ssh [setup|status] "
+            "[--from-file PATH | --from-stdin | --from-bitwarden ITEM | --generate]"
+        )
+        return 2
+    if args.existing and args.generate:
+        _error("--existing and --generate can't be used together")
+        return 2
+    try:
+        ctx = _context(args)
+    except ConfigError as exc:
+        _error(str(exc))
+        return 1
+    con = sshkey.TerminalConsole()
+    if action == "status":
+        code = sshkey.status(ctx, con)
+    else:
+        opts = sshkey.Options(
+            source="generate" if args.generate else "existing" if args.existing else None,
+            from_file=args.from_file,
+            from_bitwarden=args.from_bitwarden,
+            from_stdin=args.from_stdin,
+            force=args.force,
+            dry_run=args.dry_run,
+            allow_master=args.allow_master,
+        )
+        code = sshkey.setup(ctx, opts, con)
+    for note in ctx.notes:
+        print(f"note: {note}")
+    if not args.dry_run:
+        ctx.state.save()
+    return code
+
+
 def _skill_command(args: argparse.Namespace) -> int:
     """dotsmith skill [status|install|remove] (spec 0012)."""
     action = args.names[0] if args.names else "status"
@@ -617,8 +667,9 @@ def _profile(
         return replace(config, profile=profile)
     if not (fresh or given or switched or args.command == "setup"):
         return config
-    if fresh and args.command == "status":
-        print(f"note: no {path.name} yet; showing detected defaults (./install.sh setup to choose)")
+    if fresh and args.command in ("status", "ssh"):  # read-only for the profile: the questions stay unasked
+        if args.command == "status":
+            print(f"note: no {path.name} yet; showing detected defaults (./install.sh setup to choose)")
         return replace(
             config, profile=onboard.onboard(config, facts, given=given, tty=None, answered=answered)
         )

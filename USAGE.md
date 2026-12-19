@@ -179,7 +179,7 @@ shells: {default: bash}          # keep bash as the login shell
 tools: {atuin: null}             # don't install atuin here
 upgrade: false                   # no full upgrade (apt or dnf) on the first run
 swap: {enabled: false}           # don't create a swap file (or: {size: 8G})
-ssh: {generate_key: false}
+ssh: {key_source: existing}
 harden: {skip: [firewall]}       # Mint: leave ufw alone
 ```
 
@@ -219,11 +219,43 @@ level with `./install.sh setup`, or skip sections everywhere with `harden.skip` 
 **[CLOUD.md](CLOUD.md)** walks through each field of the environment dialog: network
 access, network secrets, environment variables and the two-line setup script.
 
+## SSH keys
+
+`dotsmith ssh` puts your SSH key in place on a new machine: the right folder and permissions
+(`~/.ssh` 700, key 600, `.pub` 644), a passphrase, and a marked block in `~/.ssh/config` with
+`AddKeysToAgent yes`. It never overwrites a key that exists (it reports it and exits 0; `--force`
+backs the old files up with a timestamp first).
+
+```bash
+dotsmith ssh                                  # asks: use an existing key, or generate a new one
+dotsmith ssh --from-file ~/old/id_ed25519     # your existing key, from a file
+cat key | dotsmith ssh --from-stdin           # ... from stdin
+dotsmith ssh --from-bitwarden "My SSH key"    # ... from an SSH-key item (bw CLI, BW_SESSION)
+dotsmith ssh --generate                       # a new ed25519 key (asks for a passphrase)
+dotsmith ssh status                           # key present, encrypted, permissions, agent
+dotsmith ssh --dry-run --from-file key        # list the steps, change nothing
+```
+
+Which source is used: a flag, then `ssh.key_source` in `config.yaml` (`ask`, `existing` or
+`generate`, default `ask`), then the question. `apply` never generates a key unless
+`key_source` is `generate`. The private key is held in memory and written only to its final
+path; it is never printed or put in a temp file. If it has no passphrase you are offered one
+(`ssh-keygen -p`). Nothing is uploaded: add the public key to GitHub yourself or with
+`gh ssh-key add`. An agent that already runs (the system one, gnome-keyring) is used and none
+is started.
+
+Exit codes: 0 done or nothing to do, 1 `status` found a problem, 2 usage or no terminal,
+3 Bitwarden unavailable or locked, 4 key invalid or the wrong kind of item. On WSL (a Windows
+machine) your main key needs `--allow-master`; `--generate` makes a separate one. On Windows,
+[`windows/ssh.ps1`](windows/ssh.ps1) generates a separate GitHub-only key by default and
+refuses the main key unless `-FromFile` comes with `-AllowMaster` (owner-only permissions with
+`icacls`, the OpenSSH agent service started, `-DryRun` to preview).
+
 ## Windows
 
 `windows/install.ps1` installs the apps in [`windows/packages.json`](windows/packages.json),
 sets up WSL with Ubuntu 24.04, and debloats and hardens Windows with
-[`windows/harden.ps1`](windows/harden.ps1).
+[`windows/harden.ps1`](windows/harden.ps1). SSH keys: [`windows/ssh.ps1`](windows/ssh.ps1) (see [SSH keys](#ssh-keys)).
 
 The first run asks how hard to debloat and harden (`none`, `standard` or `aggressive`),
 whether to keep OneDrive, keep Xbox and move the taskbar left, and on `aggressive` which

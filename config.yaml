@@ -545,7 +545,14 @@ rules:
   harden: {requires: {distro: [linuxmint], virt: [none, vm]}}
   cinnamon: {requires: {distro: [linuxmint], role: [desktop]}}
 ssh:
-  generate_key: true # ~/.ssh/id_ed25519 if missing
+  # How a key gets onto this machine (spec 0017; the command is `dotsmith ssh`):
+  #   ask       the command asks: use your existing key, or generate a new one (default)
+  #   existing  install the key you already have (--from-file, --from-stdin, --from-bitwarden)
+  #   generate  make a new key (also lets `apply` make one when none exists)
+  # `apply` never makes a key unless this is `generate`, and never touches one that exists.
+  key_source: ask
+  key_name: id_ed25519 # the file under ~/.ssh
+  comment: "" # the key's comment; empty: your git email, else user@dotfiles
 sudo_nopasswd: false # true: sudo never asks for a password (set it per machine in config.local.yaml)
 pre_commit: true # install this repo's commit and push checks (secrets, PII, lint)
 # blocked_words: [...]       # words commits may never contain; set in config.local.yaml
