@@ -216,5 +216,7 @@ def _rerun(folder: Path, args: list[str]) -> int:
     env["PYTHONPATH"] = os.pathsep.join(
         [str(folder), *([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])]
     )
-    _exec([sys.executable, "-m", "dotkit", *args], env)
+    _exec(
+        [sys.executable, "-P", "-m", "dotkit", *args], env
+    )  # -P: never import dotkit from the current folder
     return 0  # not reached: exec replaces this process

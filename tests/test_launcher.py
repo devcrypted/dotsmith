@@ -107,12 +107,18 @@ def test_the_repo_is_dotfiles_dir_then_the_default_and_is_re_run_with_its_own_co
     default = _fake_repo(machine.home / ".dotfiles")
     assert launcher.main(["plan", "-y"]) == 0
     argv, env = machine.calls[-1]
-    assert argv[1:] == ["-m", "dotkit", "plan", "-y"]
+    assert argv[1:] == ["-P", "-m", "dotkit", "plan", "-y"]
     assert env["PYTHONPATH"].split(os.pathsep)[0] == str(default)
     other = _fake_repo(machine.home / "elsewhere")
     monkeypatch.setenv("DOTFILES_DIR", str(other))
     launcher.main(["status"])
     assert machine.calls[-1][1]["PYTHONPATH"].split(os.pathsep)[0] == str(other)
+
+
+def test_the_current_folder_is_never_searched_for_dotkit(machine):
+    _fake_repo(machine.home / ".dotfiles")
+    launcher.main(["plan"])
+    assert "-P" in machine.calls[-1][0]  # python -P: a ./dotkit/ in the folder you stand in is not imported
 
 
 def test_a_repo_without_dotkit_is_an_error_not_a_wrong_run(machine, capsys):
@@ -151,7 +157,13 @@ def test_yes_clones_without_asking_and_re_runs(machine, upstream, monkeypatch):
     assert launcher.main(["plan", "--yes"]) == 0
     clone = machine.home / ".dotfiles"
     assert (clone / "config.yaml").exists()
-    assert machine.calls[-1][0][1:] == ["-m", "dotkit", "plan", "--yes"]  # --yes still goes on to the CLI
+    assert machine.calls[-1][0][1:] == [
+        "-P",
+        "-m",
+        "dotkit",
+        "plan",
+        "--yes",
+    ]  # --yes still goes on to the CLI
     assert machine.calls[-1][1]["PYTHONPATH"].split(os.pathsep)[0] == str(clone)
 
 
