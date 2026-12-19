@@ -78,6 +78,7 @@ runtime = true
 
 [[scope]]
 id = "user"
+optional = true # upstream ships nothing here (CI checks); a fork or clone fills it
 title = "The owner's own layer (same shape as config/)"
 kind = "data"
 gate = "free"
