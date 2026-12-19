@@ -21,6 +21,8 @@ jobs:
       - name: pre-commit (secrets, PII, lint, format, tests)
         uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
         with: {extra_args: --all-files}
+      - name: Website tests (the configurator page's logic and the Worker; Node ships on the runner)
+        run: node --test web/public/*.test.mjs web/worker.test.mjs
       - name: Upstream ships nothing under user/ (spec 0011; forks keep their own files there)
         if: github.repository == 'devcrypted/dotsmith'
         run: test -z "$(git ls-files user/)" || { git ls-files user/; echo "user/ belongs to forks"; exit 1; }

@@ -162,4 +162,25 @@ if DOT_LINK='preset=$(id)' ./install.sh --config "$cfg" plan -y >/tmp/out 2>&1; 
 expect 'never has'
 pass "setup links: applied, kept, and hostile ones refused"
 
+# The SSH key (spec 0017): apply never makes one on its own; `ssh` installs an existing key safely.
+[[ ! -e ~/.ssh/id_ed25519 ]] || fail "apply generated a key although ssh.key_source is ask"
+if ./install.sh --config "$cfg" ssh </dev/null >/tmp/out 2>&1; then fail "ssh guessed without a terminal"; fi
+expect 'no terminal'
+[[ ! -e ~/.ssh/id_ed25519 ]] || fail "ssh wrote a key without being told which"
+mkdir -p /tmp/e2e-key && ssh-keygen -q -t ed25519 -N "" -C e2e -f /tmp/e2e-key/mine
+./install.sh --config "$cfg" ssh --from-file /tmp/e2e-key/mine </dev/null | tee /tmp/out
+[[ "$(sha256sum </tmp/e2e-key/mine)" == "$(sha256sum <~/.ssh/id_ed25519)" ]] || fail "the existing key was not installed as it was"
+[[ "$(stat -c %a ~/.ssh)/$(stat -c %a ~/.ssh/id_ed25519)/$(stat -c %a ~/.ssh/id_ed25519.pub)" == 700/600/644 ]] ||
+  fail "ssh permissions are not 700/600/644"
+grep -q '# >>> dotsmith ssh >>>' ~/.ssh/config || fail "the ssh config block is missing"
+ssh-keygen -y -P "" -f ~/.ssh/id_ed25519 >/dev/null || fail "the installed key is not valid"
+before=$(sha256sum ~/.ssh/id_ed25519)
+./install.sh --config "$cfg" ssh --from-file /tmp/e2e-key/mine </dev/null | tee /tmp/out
+expect 'already exists'
+[[ "$(sha256sum ~/.ssh/id_ed25519)" == "$before" ]] || fail "a second ssh run changed the key"
+./install.sh --config "$cfg" ssh status </dev/null >/tmp/out 2>&1 || true # 1: no passphrase, no agent in a container
+expect 'permissions: ok'
+rm -rf /tmp/e2e-key
+pass "ssh: apply makes no key, an existing one is installed with 700/600/644 and never overwritten"
+
 echo "All end-to-end checks passed."
