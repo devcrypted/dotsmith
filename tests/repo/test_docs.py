@@ -9,6 +9,7 @@ import pytest
 
 CAPS = {"AGENTS.md": 120, "docs/architecture.md": 200}
 ROOTS = ("dotsmith", "windows", "web", "tools", "config", "tests", "docs", ".github", ".claude")
+LOCAL = {".claude/active-spec"}  # per-checkout state: named in docs, never committed
 SKIP = ("docs/specs/0", "config/modules/", "config/desktop/", "user/", "node_modules/")
 LINK = re.compile(r"(?<!\!)\[[^\]]*\]\(([^)\s]+)\)")
 TICKED = re.compile(r"`([^`\n]+)`")
@@ -54,7 +55,7 @@ def test_every_repo_path_a_doc_names_exists(repo, files):
             solid = re.split(r"[<*{\[]", token)[0]
             if solid != token:  # a placeholder: only the folder before it has to exist
                 solid = solid.rpartition("/")[0]
-            if solid.startswith("user/") or not solid.rstrip("/"):
+            if solid.startswith("user/") or token in LOCAL or not solid.rstrip("/"):
                 continue
             if not (repo / solid.rstrip("/")).exists() and not (repo / solid).exists():
                 bad.append(f"{rel}: `{token}`")
