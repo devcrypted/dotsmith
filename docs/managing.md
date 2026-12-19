@@ -6,7 +6,7 @@ configured). Then commit. A new machine is just `git clone` + `./install.sh`.
 
 ## Your own layer
 
-Keep your changes in `user/` and use `dots` ([USAGE.md](USAGE.md#the-dots-command)): it is how a
+Keep your changes in `user/` and use `dots` ([docs/usage.md](usage.md#the-dots-command)): it is how a
 fork stays mergeable with this project. Maintainers change the shared files directly;
 `dots adopt --upstream PATH` brings a file into the shared `home/`.
 
@@ -21,17 +21,17 @@ fork stays mergeable with this project. Maintainers change the shared files dire
 | Update everything | `./install.sh upgrade` | Pulls this repo, applies it, then upgrades apt packages, mise tools, flatpaks and .debs. |
 | Repair a broken install | `./install.sh reinstall <name>…` | Names from `apps`, `tools`, a persona's tools, or `packages`. |
 | Install from a vendor's apt or dnf repo | `apt_repos:` / `dnf_repos:` in `config.yaml` | Key URL, repo URL and the packages it provides. See the comment in `config.yaml`. |
-| Keep a tool's config file | `./install.sh adopt ~/.config/<tool>` | Moves it into `home/<tool>/`, links it back and enables the module. |
+| Keep a tool's config file | `./install.sh adopt ~/.config/<tool>` | Moves it into `config/modules/<tool>/`, links it back and enables the module. |
 | Edit a managed config file | Edit it in place (`~/.config/...`) | It's a symlink into the repo, so the change shows up in `git status`. |
 | Add an alias, env var or PATH entry | `aliases:` / `env:` / `path:` in `config.yaml` | Applies to bash, zsh and fish. |
-| Add a shell function or setting | `home/shell/.config/shell/common.sh` (bash+zsh), `home/fish/.config/fish/` (fish) | A shell-specific setting goes in `home/<shell>/`. |
+| Add a shell function or setting | `config/modules/shell/.config/shell/common.sh` (bash+zsh), `config/modules/fish/.config/fish/` (fish) | A shell-specific setting goes in `config/modules/<shell>/`. |
 | Change the login shell or prompt | `shells.default`, `prompt` in `config.yaml` | |
-| Change what this machine is (desktop/server, personas, GPU, Docker, heavy apps) or its git identity | `./install.sh setup` | Rewrites `profile.yaml` (gitignored). |
+| Change what this machine is (desktop or server, personas, GPU, Docker, heavy apps) or its git identity | `./install.sh setup` | Rewrites `profile.yaml` (gitignored). |
 | Change something on one machine only | `config.local.yaml` (gitignored) | Merged over `config.yaml`; `key: null` removes a key. |
-| Add a Windows app | `windows/packages.json` (every machine) or `windows/personas.json` (one kind of work) | Then rerun `windows/install.ps1`; `-ListPackages` previews. Store-only apps aren't used (a test checks). A package is in one place, never both (a test checks). |
-| Keep a Cinnamon desktop change (Linux Mint) | `scripts/mint/cinnamon-capture.sh` | Saves settings into `desktop/cinnamon/`; Spices applets and themes go in `cinnamon:` in `config.yaml`. |
-| Remove a preinstalled app or harden something | `scripts/mint/harden.sh`, `windows/harden.ps1` | Lists at the top of each script. `./install.sh` (the `harden` task) and `windows/install.ps1` run them again when the script changes. |
-| Automate something none of the above covers | A new task in `dotkit/tasks/` | See [Adding a task](#adding-a-task). |
+| Add a Windows app | `config/windows/packages.json` (every machine) or `config/windows/personas.json` (one kind of work) | Then rerun `windows/install.ps1`; `-ListPackages` previews. Store-only apps aren't used (a test checks). A package is in one place, never both (a test checks). |
+| Keep a Cinnamon desktop change (Linux Mint) | `dotsmith/scripts/mint/cinnamon-capture.sh` | Saves settings into `config/desktop/cinnamon/`; Spices applets and themes go in `cinnamon:` in `config.yaml`. |
+| Remove a preinstalled app or harden something | `dotsmith/scripts/mint/harden.sh`, `windows/harden.ps1` | Lists at the top of each script. `./install.sh` (the `harden` task) and `windows/install.ps1` run them again when the script changes. |
+| Automate something none of the above covers | A new task in `dotsmith/tasks/` | See [Adding a task](#adding-a-task). |
 
 After any change: `./install.sh plan` to preview, `./install.sh` to apply, then commit.
 
@@ -47,7 +47,7 @@ After any change: `./install.sh plan` to preview, `./install.sh` to apply, then 
    ```bash
    ./install.sh adopt ~/.config/<tool>          # or a single file
    ./install.sh adopt ~/.<tool>rc --module <tool>   # outside ~/.config: name the module
-   git add home/<tool> config.yaml && git commit -m "Add <tool> config"
+   git add config/modules/<tool> config.yaml && git commit -m "Add <tool> config"
    ```
 
    `adopt` warns when a file looks like it contains credentials. Keep those out
@@ -57,7 +57,7 @@ After any change: `./install.sh plan` to preview, `./install.sh` to apply, then 
    repo copy through the symlink, so commit when happy.
 
 5. **Retire it.** Remove it from `tools:` / `modules:` and run `./install.sh`.
-   Its links are removed and its mise install is deleted. Delete `home/<tool>/` and
+   Its links are removed and its mise install is deleted. Delete `config/modules/<tool>/` and
    commit if you don't want it back.
 
 ## A new machine
@@ -76,7 +76,7 @@ or re-login (NVIDIA driver, docker group, login shell) are listed at the end.
 | What | Where it lives | Why |
 | --- | --- | --- |
 | Secrets: SSH keys, tokens, `~/.config/gh/hosts.yml`, cloud credentials | Only on the machine | Public repo. Re-authenticate on a new machine (`gh auth login`, `az login`, …). |
-| Lines tools append to `~/.bashrc`, `~/.zshrc`, `~/.config/fish/config.fish`, `~/.gitconfig` | Only on the machine | These files are deliberately local. If a line matters everywhere, move it into the repo (an `env:`/`path:` entry or `home/<shell>/`). |
+| Lines tools append to `~/.bashrc`, `~/.zshrc`, `~/.config/fish/config.fish`, `~/.gitconfig` | Only on the machine | These files are deliberately local. If a line matters everywhere, move it into the repo (an `env:`/`path:` entry or `config/modules/<shell>/`). |
 | Tool caches and state (`~/.cache`, `~/.local/share`, history files) | Only on the machine | Regenerated automatically. |
 | Installer bookkeeping | `~/.config/dotsmith/state/state.json` | Records what this machine has applied. |
 
@@ -101,7 +101,7 @@ phone numbers, hostnames, public IPs, account or tenant IDs, tokens, keys or pas
 - Every commit, commit message and push is scanned by gitleaks (default secret rules
   plus the PII rules in `.gitleaks.toml`), a forbidden-files check and your
   `blocked_words`; CI repeats it over the whole history. See
-  [FEATURES.md](FEATURES.md#commit-checks-pre-commit-configyaml).
+  [docs/features.md](features.md#commit-checks-pre-commit-configyaml).
 - Put your own name, employer and client names in `blocked_words` in
   `config.local.yaml`: no pattern can recognise a bare name, that list can.
 - On GitHub, keep **Secret scanning** and **Push protection** turned on (Settings →
@@ -123,7 +123,7 @@ Every app names one of the nine `categories`, and joins a `bundles` entry when i
 ready-made set (otherwise people add it by name). A config without `bundles` installs every app
 that fits the machine.
 
-**`when`** decides which machines get it, from the [machine profile](FEATURES.md#machine-profile):
+**`when`** decides which machines get it, from the [machine profile](features.md#machine-profile):
 
 | Condition | Holds when |
 | --- | --- |
@@ -157,7 +157,7 @@ are uninstalled; apt packages, flatpaks and debs stay until you remove them by h
 ## Compatibility rules
 
 An app that can't work everywhere says so in `config.yaml`, and the installer and the website
-both respect it ([how it works](FEATURES.md#hardware-and-compatibility)):
+both respect it ([how it works](features.md#hardware-and-compatibility)):
 
 ```yaml
 apps:
@@ -169,11 +169,11 @@ apps:
 ```
 
 Facts: `arch`, `virt`, `gpu`, `hybrid`, `laptop`, `secure_boot`, `family`, `distro`, `role`;
-their values and wording are in `dotkit/rules.py` (`LABELS`). Built-in options (Docker,
+their values and wording are in `dotsmith/core/rules.py` (`LABELS`). Built-in options (Docker,
 NVIDIA, CUDA, the container toolkit, hardening, Cinnamon) have theirs under `rules:`. When
 adding an app, check which CPU architectures its source publishes (Flathub lists them per
 app); x86-64 only means `requires: {arch: [amd64]}`. A new rule case belongs in
-`tests/rules_cases.json`, which both implementations run.
+`tests/fixtures/rules_cases.json`, which both implementations run.
 
 ## Debian family and Fedora
 
@@ -183,13 +183,13 @@ reported at the end of a run). An app needs a source for each family it should r
 `apt`/`dnf`, repo and download sources belong to one family each, while `flatpak`, `script`
 and `mise` work on both. An app that can't run on one family says so with `only: [debian]` (or
 `fedora`); a test fails for an app that has neither a source nor an `only` limit.
-`seed/<name>/` copies first-run files (Brave's settings) only where none exist, via `seed:` on the app.
+`config/seed/<name>/` copies first-run files (Brave's settings) only where none exist, via `seed:` on the app.
 Verify vendor URLs before adding them: a repo's signing-key file name can differ per release.
 
 ## Adding a preset
 
-A preset is data only: `presets/<name>.yaml`, name in lowercase letters, digits and dashes. Copy
-`presets/_template.yaml`, edit it, and open a pull request (or keep it private in
+A preset is data only: `config/presets/<name>.yaml`, name in lowercase letters, digits and dashes. Copy
+`config/presets/_template.yaml`, edit it, and open a pull request (or keep it private in
 `~/.config/dotsmith/presets/`). It holds an `about` line, `os`, the install answers under `profile`
 (`role`, `personas`, `docker`, `gpu`, `heavy`, `skip_apps`, ...), what Windows uses under
 `windows.personas`, and any `config.yaml` key with the same shape (`packages`, `aliases`, ...).
@@ -197,7 +197,7 @@ Not allowed, because they are personal or security-sensitive: `user`, `sudo_nopa
 `blocked_words`, `upgrade`, `swap`, `ssh`, `pre_commit`. Tests check every file in `presets/`:
 valid keys, existing apps and personas, resolves on Debian and Fedora, no personal data.
 After a change run `./install.sh catalog > web/public/catalog.json` and
-`./install.sh catalog windows-presets > windows/presets.json`; a test fails when they are stale.
+`./install.sh catalog windows-presets > config/windows/presets.json`; a test fails when they are stale.
 
 ## Adding a persona
 
@@ -211,7 +211,7 @@ personas:
     packages: [pkg-config]       # apt, first choice
     tools: {rust: latest}        # mise
     apps: [some-app]             # entries in `apps` with `persona` in their `when`
-    modules: [cargo]             # home/<module>/ to link
+    modules: [cargo]             # config/modules/<module>/ to link
     aliases: {c: cargo}
 ```
 
@@ -224,21 +224,23 @@ personas in its profile: `./install.sh setup` or `--persona rust,node`.
 For setup the config keys can't express (a desktop setting, an installer script, a
 service), add a task:
 
-1. Create `dotkit/tasks/<name>.py` with a `Task` subclass (`dotkit/tasks/ssh.py` is a
+1. Create `dotsmith/tasks/<name>.py` with a `Task` subclass (`dotsmith/tasks/ssh.py` is a
    small example). `plan()` returns the changes still needed and must not modify
    anything. Set `once = True` for one-time setup.
-2. Register it in `TASKS` in `dotkit/tasks/__init__.py` (the order is the run order).
-3. Add a config key in `dotkit/config.py` if it needs one, and document it in
+2. Register it in `TASKS` in `dotsmith/tasks/__init__.py` (the order is the run order).
+3. Add a config key in `dotsmith/core/config.py` if it needs one, and document it in
    `config.yaml`.
-4. Add a row to [FEATURES.md](FEATURES.md). A test fails until you do.
+4. Add a row to [docs/features.md](features.md). A test fails until you do.
 5. Run the tests (see [Development](#development)).
 
 ## Releasing
 
-`dotsmith` is on PyPI as a thin launcher (spec 0018): the wheel holds only `dotkit/`, and the first
-run clones your repo to `~/.dotfiles` (partial and sparse: only the folders in
-[`runtime-paths.txt`](runtime-paths.txt), never `web/`, `tests/` or `specs/`). Put a new folder a
-user needs into that file; `dotsmith update` then checks it out.
+`dotsmith` is on PyPI as a thin launcher (spec 0018): the wheel holds only `dotsmith/`, and the first
+run clones your repo to `~/.dotfiles` (partial and sparse: only the folders in `RUNTIME` in
+[`dotsmith/host/sparse.py`](../dotsmith/host/sparse.py), never `web/`, `tests/` or `docs/`). A new
+folder a user needs goes into `RUNTIME` and into a scope with `runtime = true` in
+[`.github/scopes.toml`](../.github/scopes.toml) (a test keeps the two equal); `install.sh` then checks
+it out on every machine.
 
 To release: raise `version` in `pyproject.toml`, commit, then `git tag vX.Y.Z && git push --tags`.
 `deploy.yaml` checks the tag equals the version and waits for your approval before publishing to PyPI. No token exists anywhere: PyPI trusts the workflow (Trusted Publishing).
@@ -252,13 +254,13 @@ One-time setup, by the owner (needs your PyPI account):
 
 ## Development
 
-Changes follow three rules, spelled out for AI agents in [AGENTS.md](AGENTS.md):
+Changes follow three rules, spelled out for AI agents in [AGENTS.md](../AGENTS.md):
 
 - **Spec first.** Anything beyond a data edit starts as a short spec in `specs/`
-  (template: [specs/README.md](specs/README.md)), agreed before code is written.
+  (template: [docs/specs/README.md](specs/README.md)), agreed before code is written.
 - **Test first.** Write the failing test, then the code that passes it.
 - **Data apart from logic, each fact once.** What to install lives in `config.yaml`;
-  `dotkit/` only knows how. Nothing is stated in two places.
+  `dotsmith/` only knows how. Nothing is stated in two places.
 
 ```bash
 python3 -m pytest                                        # unit tests (pytest + PyYAML)

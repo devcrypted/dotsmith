@@ -1,6 +1,6 @@
 # Usage
 
-Everything beyond the quick start in the [README](README.md).
+Everything beyond the quick start in the [README](../README.md).
 
 ## Linux / WSL
 
@@ -30,7 +30,7 @@ curl -fsSL https://dot.kamal.sh | bash -s -- --role server --persona node,ai -y
 
 ### Presets
 
-A preset is a ready-made starting profile in `presets/<name>.yaml`: the shipped ones are `kamal`
+A preset is a ready-made starting profile in `config/presets/<name>.yaml`: the shipped ones are `kamal`
 (the owner's own), `minimal-server`, `fullstack-developer`, `ai-engineer` and `devops-engineer`. On
 a first run with a terminal the installer lists them next to *Customize*; after you pick one it asks
 only what the preset leaves open, then your git name and email, then "Change anything?".
@@ -48,7 +48,7 @@ A preset sits between `config.yaml` and your own answers: `config.yaml` < preset
 from it, so improving a preset (`git pull`) reaches your machine and your own choices are never
 overwritten. Private presets go in `~/.config/dotsmith/presets/`. On Windows:
 `windows\install.ps1 -Preset fullstack-developer` (its personas; `-Persona` still wins). To write
-or share one, see [MANAGING.md](MANAGING.md#adding-a-preset).
+or share one, see [docs/managing.md](managing.md#adding-a-preset).
 
 ### Setup links
 
@@ -100,7 +100,7 @@ editor, terminal tools); personas add what the machine is for, and they combine.
 
 Change them later with `./install.sh setup` or `--persona a,b` (`--persona none` for the
 base only). Dropping a persona uninstalls its mise tools. To add or edit one, see
-[MANAGING.md](MANAGING.md#adding-a-persona).
+[docs/managing.md](managing.md#adding-a-persona).
 
 Run it as your normal user, not with `sudo`. It asks for your password when it
 needs root, and a run with nothing to change never asks.
@@ -120,7 +120,7 @@ needs root, and a run with nothing to change never asks.
 | `./install.sh --once-only` | Only the one-time tasks |
 | `./install.sh --rerun nvidia,upgrade` | Run one-time tasks again |
 | `./install.sh --only links,mise` / `--skip docker` | Pick tasks |
-| `./install.sh cloud` | Set up a Claude Code cloud VM ([CLOUD.md](CLOUD.md)) |
+| `./install.sh cloud` | Set up a Claude Code cloud VM ([docs/cloud.md](cloud.md)) |
 | `./install.sh adopt ~/.config/<tool>` | Move a tool's config into the repo and link it back |
 | `./install.sh -v` | Print each command and its output |
 
@@ -137,7 +137,7 @@ made with `gh` (after `gh auth login`), or the project's own repo, read-only. It
 partial and sparse, and runs the repo's own code. The choice is saved per machine in
 `~/.config/dotsmith/source.yaml`, so the next machine can use a different repo. `--repo URL` names it
 without asking, `--yes` skips the question and `--ref v1.2.0` pins a tag. Details:
-[MANAGING.md](MANAGING.md#releasing).
+[docs/managing.md](managing.md#releasing).
 
 Two places, never mixed. Your **fork** (`~/.dotfiles`, git) holds everything you want on every machine:
 `user/config.yaml` (apps, aliases, modules) and `user/presets/`. `~/.config/dotsmith/` holds only what
@@ -170,7 +170,7 @@ On Linux, `aliases: {dots: null}` does the same.
 ## AI assistants
 
 Claude Code, Codex, Cursor, OpenCode, GitHub Copilot, Gemini CLI and other assistants that read
-[Agent Skills](https://agentskills.io) get the **dotsmith skill** (`skills/dotsmith/SKILL.md`): when
+[Agent Skills](https://agentskills.io) get the **dotsmith skill** (`config/skills/dotsmith/SKILL.md`): when
 you ask one to install something, change a setting ("show line numbers in vim") or fix a dotfile,
 it makes the change through `dotsmith` in `~/.dotfiles`, checks it for secrets, commits it, and
 asks before pushing. When a change fixes a real bug or adds something many users would want, it
@@ -183,7 +183,7 @@ skills live: `ai_tools` in config.yaml.
 ## Making it yours
 
 Fork, edit `config.yaml` (every key is commented) and rerun. The full workflow for
-adding tools and config files is in [MANAGING.md](MANAGING.md).
+adding tools and config files is in [docs/managing.md](managing.md).
 
 `profile.yaml` holds this machine's answers to the setup questions. Everything else in
 `config.yaml` applies to every machine, but nothing is forced: any key can be changed
@@ -217,7 +217,7 @@ gestures and Nemo settings (see `cinnamon:` in `config.yaml`). Other distros and
 desktops, and servers, skip it. After changing the desktop through System Settings:
 
 ```bash
-scripts/mint/cinnamon-capture.sh   # saves it into desktop/cinnamon/; review with git diff
+dotsmith/scripts/mint/cinnamon-capture.sh   # saves it into config/desktop/cinnamon/; review with git diff
 ```
 
 On Mint, `./install.sh` also debloats and hardens the machine (the `harden` task) at
@@ -227,12 +227,12 @@ it), purges crash reporters, turns on the firewall, applies kernel and network s
 hardening, hardens sshd, and cleans caches, old configs and logs. `./install.sh plan`
 lists every change first; take a Timeshift snapshot before the first run. Change the
 level with `./install.sh setup`, or skip sections everywhere with `harden.skip` in
-`config.yaml`. The script also works on its own: `scripts/mint/harden.sh --help`.
+`config.yaml`. The script also works on its own: `dotsmith/scripts/mint/harden.sh --help`.
 
 ## Claude Code cloud environments
 
-`./install.sh cloud` sets up a Claude Code cloud VM from [`cloud.yaml`](cloud.yaml).
-**[CLOUD.md](CLOUD.md)** walks through each field of the environment dialog: network
+`./install.sh cloud` sets up a Claude Code cloud VM from [`config/cloud.yaml`](../config/cloud.yaml).
+**[docs/cloud.md](cloud.md)** walks through each field of the environment dialog: network
 access, network secrets, environment variables and the two-line setup script.
 
 ## SSH keys
@@ -263,15 +263,15 @@ is started.
 Exit codes: 0 done or nothing to do, 1 `status` found a problem, 2 usage or no terminal,
 3 Bitwarden unavailable or locked, 4 key invalid or the wrong kind of item. On WSL (a Windows
 machine) your main key needs `--allow-master`; `--generate` makes a separate one. On Windows,
-[`windows/ssh.ps1`](windows/ssh.ps1) generates a separate GitHub-only key by default and
+[`windows/ssh.ps1`](../windows/ssh.ps1) generates a separate GitHub-only key by default and
 refuses the main key unless `-FromFile` comes with `-AllowMaster` (owner-only permissions with
 `icacls`, the OpenSSH agent service started, `-DryRun` to preview).
 
 ## Windows
 
-`windows/install.ps1` installs the apps in [`windows/packages.json`](windows/packages.json),
+`windows/install.ps1` installs the apps in [`config/windows/packages.json`](../config/windows/packages.json),
 sets up WSL with Ubuntu 24.04, and debloats and hardens Windows with
-[`windows/harden.ps1`](windows/harden.ps1). SSH keys: [`windows/ssh.ps1`](windows/ssh.ps1) (see [SSH keys](#ssh-keys)).
+[`windows/harden.ps1`](../windows/harden.ps1). SSH keys: [`windows/ssh.ps1`](../windows/ssh.ps1) (see [SSH keys](#ssh-keys)).
 
 The first run asks how hard to debloat and harden (`none`, `standard` or `aggressive`),
 whether to keep OneDrive, keep Xbox and move the taskbar left, and on `aggressive` which
@@ -287,7 +287,7 @@ The answers are saved in `%ProgramData%\dotsmith\profile.json`, so reruns don't 
   always on, power saving for Wi-Fi, PCIe and USB, adaptive brightness. The values are
   in `harden.json` `power`.
 - `aggressive` also removes every store and inbox app outside the allowlist in
-  [`windows/harden.json`](windows/harden.json) (the Store too; this can't be undone with
+  [`config/windows/harden.json`](../config/windows/harden.json) (the Store too; this can't be undone with
   `-Restore`), uninstalls Edge (WebView2 stays), sets unused services to manual or
   disabled, turns off startup apps and background store apps, pins Explorer, Terminal,
   Brave and VS Code, applies Brave's debloat policies and makes Brave the default browser.
@@ -297,14 +297,14 @@ change (`-RerunHarden` forces it). Run it as the user whose desktop you want cha
 per-user settings go to the account that runs it.
 
 The installer also links the same configs as on Linux (nvim, starship, lazygit, git) and
-the Windows ones in `windows/home/` (a PowerShell profile with the shell aliases and
+the Windows ones in `config/windows/home/` (a PowerShell profile with the shell aliases and
 starship/zoxide, the Nerd Font in Windows Terminal); files it replaces are kept as `.bak`.
 `-SkipApps`, `-SkipConfigs`, `-SkipWsl` and `-SkipHarden` leave a part out. Then open
 Ubuntu and follow the Linux steps above.
 
 Pick what the machine is for with personas (the same names as on Linux, plus the
 Windows-only `devops`: Go, Ruby, Vagrant, Pulumi, Podman). `packages.json` is the base
-every machine gets; each persona in [`personas.json`](windows/personas.json) adds its own
+every machine gets; each persona in [`personas.json`](../config/windows/personas.json) adds its own
 packages. The answer is asked once and saved in `profile.json`:
 
 ```powershell

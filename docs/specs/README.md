@@ -8,7 +8,7 @@ Name: `NNNN-<slug>.md`, numbered in order. Template:
 ```markdown
 # NNNN: Title
 
-Status: draft | approved | done
+Status: draft | approved | done | superseded
 
 ## Why
 
@@ -32,6 +32,8 @@ machines it doesn't apply to, and how to switch it off per machine.
 What this deliberately leaves alone.
 
 ## Docs to update
+
+- `docs/<file>.md`: one backticked repo path per line, edited before any code (the edit hook and CI check it)
 ```
 
 Specs never contain personal data, hostnames or secrets.

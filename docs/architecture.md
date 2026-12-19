@@ -23,7 +23,7 @@ and `tools/` (maintenance). A fact lives in exactly one place; everything else l
 | `tests` | `tests/` | quality | spec | `tests/repo/` | `tests:` |
 | `docs` | `docs/`, `README.md` | knowledge | free | `tests/repo/` | `docs:` |
 | `agents` | `.claude/`, `AGENTS.md`, `CLAUDE.md` | agents | spec | `tests/repo/` | `agents:` |
-| `repo` | `.github/`, tool dotfiles, `pyproject.toml`, `uv.lock`, `LICENSE` | repo | spec | `tests/repo/` | `repo:` |
+| `repo` | `.github/`, `.vscode/`, `.dockerignore`, `.editorconfig`, `.gitignore`, `.gitleaks.toml`, `.gitleaksignore`, `.markdownlint.yaml`, `.pre-commit-config.yaml`, `.shellcheckrc`, `pyproject.toml`, `uv.lock`, `LICENSE` | repo | spec | `tests/repo/` | `repo:` |
 
 Gate: `free` edit directly. `spec` needs an approved spec and the docs it lists changed first.
 `tdd` is `spec` plus a failing test under the scope's test folder before the code.
@@ -53,18 +53,18 @@ A package may import only packages to its left. `tests/repo/` checks every impor
 
 ## `config/`: data
 
-| Folder | What | Reached by |
+| Path | What | Reached by |
 | --- | --- | --- |
-| `config.yaml` | Every package, tool, persona, app, alias, setting; every key commented | `layout.config_file` |
-| `cloud.yaml` | Overrides for Claude Code cloud VMs | `layout.cloud_file` |
-| `presets/` | Shareable base profiles; the website and Windows presets are generated from them | `layout.presets_dir` |
-| `modules/<name>/` | Files symlinked into `$HOME` (was `home/`) | `layout.modules_dir` |
-| `seed/<name>/` | Files copied into `$HOME` only where absent | `layout.seeds_dir` |
-| `skills/` | Agent Skills shipped to users' AI tools (not `.claude/skills`, which is for this repo) | `layout.skills_dir` |
-| `etc/` | System files installed under `/etc` | `layout.etc_dir` |
-| `desktop/cinnamon/` | Saved Mint desktop look | `layout.cinnamon_dir` |
-| `data/` | Generated reference data (`nvidia-gpus.json`) | `layout.data_dir` |
-| `windows/` | Windows data: `packages.json`, `personas.json`, `harden.json`, generated `presets.json`, `home/` | `layout.windows_data_dir` |
+| `config/config.yaml` | Every package, tool, persona, app, alias, setting; every key commented | `layout.config_file` |
+| `config/cloud.yaml` | Overrides for Claude Code cloud VMs | `layout.cloud_file` |
+| `config/presets/` | Shareable base profiles; the website and Windows presets are generated from them | `layout.presets_dir` |
+| `config/modules/<name>/` | Files symlinked into `$HOME` (was `home/`) | `layout.modules_dir` |
+| `config/seed/<name>/` | Files copied into `$HOME` only where absent | `layout.seeds_dir` |
+| `config/skills/` | Agent Skills shipped to users' AI tools (not `.claude/skills`, which is for this repo) | `layout.skills_dir` |
+| `config/etc/` | System files installed under `/etc` | `layout.etc_dir` |
+| `config/desktop/cinnamon/` | Saved Mint desktop look | `layout.cinnamon_dir` |
+| `config/data/` | Generated reference data (`nvidia-gpus.json`) | `layout.data_dir` |
+| `config/windows/` | Windows data: `packages.json`, `personas.json`, `harden.json`, generated `presets.json`, `home/` | `layout.windows_data_dir` |
 
 `user/` has the same shape (`config.yaml`, `modules/`, `presets/`, `skills/`), merged over `config/`.
 Upstream never ships a file in it (CI checks); personal values live only in `~/.config/dotsmith/`.

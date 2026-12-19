@@ -154,10 +154,22 @@ Manual after merge: rerun `~/.dotfiles/install.sh` on each machine (relinks `$HO
    `pyproject.toml`'s**, so a renamed entry point repairs itself.
 6. **`install.sh` re-applies the sparse folder list on an existing clone**, so a pulled layout change
    needs no manual `git sparse-checkout`.
+7. **Two pre-0011 compatibility paths are removed** because they assumed the old root layout:
+   `_migrate_machine_files` (moving `profile.yaml` from beside the repo's config into the machine
+   folder) and the legacy fallback in `commands/hooks.py`. A machine old enough to need them runs the
+   previous release once first.
 8. **`layout` lives in `host/`, not `core/`.** `host/hardware.py` reads the GPU table from the repo, and
    `host/` is the lowest layer, so the module that knows where files are must be at or below it.
 9. **`windows/install.ps1` finds data at `config/windows/` and code at `windows/`** through one
    repo-relative lookup, locally or from the raw GitHub URL.
+10. **`layout` is the only place a repo path is spelled** (`tests/repo/` parses every module and fails
+    on a literal `repo / "x"` join, a `__file__` lookup or a whole-string `config.yaml` outside it).
+    Helpers take the repo as an argument, so tests build a throwaway repo with the same functions.
+11. **btrfs units' backup suffix** is `.dotsmith-old` and the unit names `dotfiles-btrfs-*` stay as
+    installed; the source folder is `config/etc/systemd/system/`.
+12. **Tests import shared helpers from the top-level `tests/conftest.py`** (`FIXTURES`, `FACTS`, `write`,
+    the `repo` fixture for CLI runs); pytest runs with `--import-mode=importlib` so the governance
+    folder's own `conftest.py` does not shadow it.
 
 ## Open points to verify while building
 

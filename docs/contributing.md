@@ -1,14 +1,30 @@
-# Testing
+# Contributing and testing
+
+The order of work, the scopes and who owns them are in [architecture.md](architecture.md); the rules
+for agents and people are in [AGENTS.md](../AGENTS.md). In short: spec, docs, failing test, code,
+verify, and one scope per commit.
+
+## Commit hooks
+
+Install them once with `pre-commit install --install-hooks && pre-commit install --hook-type commit-msg`.
+The `commit-msg` hook (`tools/check_commit_msg.py`) wants `scope: summary` where `scope` is a commit
+prefix from [`.github/scopes.toml`](../.github/scopes.toml), and every staged file in that one scope
+(its tests may come along). A mechanical move across scopes says so in a trailer:
+`Scopes: all - <reason>`. CI runs `tools/docs_first.py` on every push: a change in a `spec` or `tdd`
+scope needs the docs its spec lists, and a `tdd` scope needs a changed test; waive with
+`Docs-Impact: none - <reason>` or `Tests-Impact: none - <reason>`.
+
+## Tests
 
 `python3 -m pytest -q` and `pre-commit run --all-files` run everything automatically (see
-[AGENTS.md](AGENTS.md#checks-all-must-pass-before-a-commit)). They cover:
+[AGENTS.md](../AGENTS.md#checks-all-must-pass-before-a-commit)). They cover:
 
-- **Hardware detection** against recorded systems (`tests/test_hardware.py`): NVIDIA
+- **Hardware detection** against recorded systems (`tests/dotsmith/**/test_hardware.py`): NVIDIA
   current, Pascal and Kepler, AMD, Intel, a hybrid laptop, a VM with and without a passed-through
   GPU, WSL, a container and ARM64.
-- **Compatibility rules**: every case in `tests/rules_cases.json` runs in pytest and in the
+- **Compatibility rules**: every case in `tests/fixtures/rules_cases.json` runs in pytest and in the
   website's `node --test`, so the installer and the page always agree.
-- **Every hardware type × every distro** (`tests/test_hardware_matrix.py`): with a profile that
+- **Every hardware type × every distro** (`tests/dotsmith/**/test_hardware_matrix.py`): with a profile that
   asks for everything, nothing the rules forbid is kept, and every drop is explained.
 - **Full installs** in containers for Ubuntu 24.04/26.04, Debian 12/13 and Fedora 42/43 (CI e2e).
 

@@ -7,7 +7,7 @@ what that VM can reach and what runs before Claude starts. This page fills in ea
 field of the environment dialog so every session starts with these dotfiles.
 
 `./install.sh cloud` does the machine side. It links `config.local.yaml` to
-[`cloud.yaml`](cloud.yaml) and applies, so the VM gets bash, the
+[`config/cloud.yaml`](../config/cloud.yaml) and applies, so the VM gets bash, the
 aliases, and the `node` and `k8s` personas' mise tools: node (LTS), pnpm, the Supabase
 CLI, wrangler, kubectl, kind, helm and terraform, plus [rtk](#token-savings). Commits
 use the git identity the cloud session provides (none is stored in this repo). It skips:
@@ -17,7 +17,7 @@ use the git identity the cloud session provides (none is stored in this repo). I
 - What Claude doesn't use: other shells, the prompt, fonts and the full upgrade.
 - The `git` module, whose credential helper would replace the cloud's GitHub proxy.
 
-It takes about a minute. To change what the VM gets, edit `cloud.yaml`.
+It takes about a minute. To change what the VM gets, edit `config/cloud.yaml`.
 
 ## Opening the dialog
 
@@ -122,7 +122,7 @@ BASH_MAX_TIMEOUT_MS=600000
 
 | Variable | Why |
 | --- | --- |
-| `CLAUDE_ENV_FILE` | Runs [claude-env.sh](home/cloud/.config/shell/claude-env.sh) before every command, which puts the mise tools on PATH. Claude's Bash tool keeps aliases from `~/.bashrc` but not PATH changes |
+| `CLAUDE_ENV_FILE` | Runs [claude-env.sh](../config/modules/cloud/.config/shell/claude-env.sh) before every command, which puts the mise tools on PATH. Claude's Bash tool keeps aliases from `~/.bashrc` but not PATH changes |
 | `BASH_DEFAULT_TIMEOUT_MS` | Lets commands run for 10 minutes by default instead of 2 (terraform, kind, builds) |
 | `BASH_MAX_TIMEOUT_MS` | The longest timeout Claude may ask for |
 
@@ -184,7 +184,7 @@ The script runs again when you edit it or the network settings, and when the sna
 expires after about seven days. **Pushing to this repo doesn't trigger a rerun.** To
 pick up changes right away, edit a line of the script, for example a comment.
 
-To add a package for every session, put it in `cloud.yaml` (`packages:` or `tools:`),
+To add a package for every session, put it in `config/cloud.yaml` (`packages:` or `tools:`),
 not in the script. That keeps the script at two commands.
 
 ## In your project repo
@@ -242,7 +242,7 @@ Keep the 5-minute budget in mind: the full Supabase stack is several gigabytes.
 
 Three things keep sessions cheap:
 
-- **`~/.claude/CLAUDE.md`** on the VM ([source](home/cloud/.claude/CLAUDE.md)) asks
+- **`~/.claude/CLAUDE.md`** on the VM ([source](../config/modules/cloud/.claude/CLAUDE.md)) asks
   Claude to search before reading, cap noisy output and keep replies short. It's loaded
   into every session, so it stays a few lines long.
 - **[rtk](https://github.com/rtk-ai/rtk)** shortens the output of common commands
