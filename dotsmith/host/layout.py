@@ -22,6 +22,14 @@ USER_FOLDERS = ("modules", "presets")  # what `dotsmith init` creates in the use
 # --- code ------------------------------------------------------------------------------------------
 
 
+def git_dir(repo: Path) -> Path:
+    return repo / ".git"
+
+
+def git_hooks_dir(repo: Path) -> Path:
+    return git_dir(repo) / "hooks"
+
+
 def code_dir(repo: Path) -> Path:
     return repo / CODE
 

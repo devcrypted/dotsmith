@@ -144,7 +144,9 @@ def test_the_gitleaks_user_hook_scans_the_user_folder():
     import yaml
 
     hooks = [
-        h for r in yaml.safe_load(Path(".pre-commit-config.yaml").read_text())["repos"] for h in r["hooks"]
+        h
+        for r in yaml.safe_load((layout.REPO / ".pre-commit-config.yaml").read_text())["repos"]
+        for h in r["hooks"]
     ]
     [user] = [h for h in hooks if h.get("alias") == "gitleaks-user"]
     assert (

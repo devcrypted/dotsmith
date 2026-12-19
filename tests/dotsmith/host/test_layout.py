@@ -35,6 +35,8 @@ PATHS = {
     "user_presets": "user/presets",
     "user_skills": "user/skills",
     "pyproject": "pyproject.toml",
+    "git_dir": ".git",
+    "git_hooks_dir": ".git/hooks",
 }
 
 
@@ -48,7 +50,9 @@ def test_repo_is_the_folder_that_holds_the_code():
     assert layout.entry_point(layout.REPO).is_file()
 
 
-SHIPPED = sorted(n for n in PATHS if not n.startswith("user_") and n != "user_dir")
+SHIPPED = sorted(
+    n for n in PATHS if not n.startswith(("user_", "git_")) and n != "user_dir"
+)  # a clone has .git, a wheel does not
 
 
 @pytest.mark.parametrize("name", SHIPPED)

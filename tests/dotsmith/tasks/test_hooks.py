@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 from conftest import write
 
 from dotsmith.commands.hooks import find_blocked
@@ -44,7 +42,7 @@ def test_hooks_task_installs_until_hook_present(make_ctx, monkeypatch):
 def test_hook_types_match_the_pre_commit_config():
     import yaml
 
-    config = yaml.safe_load(Path(".pre-commit-config.yaml").read_text())
+    config = yaml.safe_load((layout.REPO / ".pre-commit-config.yaml").read_text())
     assert tuple(config["default_install_hook_types"]) == HOOK_TYPES
     assert config["default_stages"] == ["pre-commit"]  # only secret checks opt in to other stages
     late = {
@@ -53,7 +51,7 @@ def test_hook_types_match_the_pre_commit_config():
         for hook in repo["hooks"]
         if set(hook.get("stages", [])) & {"commit-msg", "pre-push"}
     }
-    assert late == {"gitleaks-message", "gitleaks-push", "blocked-words"}
+    assert late == {"gitleaks-message", "gitleaks-push", "blocked-words", "commit-message-scope"}
 
 
 def test_public_config_does_not_grant_passwordless_sudo():

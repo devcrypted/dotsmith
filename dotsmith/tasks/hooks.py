@@ -12,6 +12,7 @@ import shutil
 from functools import partial
 from pathlib import Path
 
+from dotsmith.host import layout
 from dotsmith.host.system import run
 
 from .base import Change, Context, Task
@@ -27,7 +28,7 @@ class Hooks(Task):
     summary = "Install this repo's commit and push checks (secrets, PII, blocked words, lint, tests)"
 
     def enabled(self, ctx: Context) -> bool:
-        return ctx.config.pre_commit and (ctx.repo / ".git").is_dir()
+        return ctx.config.pre_commit and layout.git_dir(ctx.repo).is_dir()
 
     def packages(self, ctx: Context) -> list[str]:
         return ["git"]
@@ -42,7 +43,7 @@ class Hooks(Task):
                 return []
             argv = [*uv, "tool", "install", "pre-commit"]
             changes.append(Change("install pre-commit (uv tool install)", partial(run, argv)))
-        hooks = [ctx.repo / ".git" / "hooks" / name for name in HOOK_TYPES]
+        hooks = [layout.git_hooks_dir(ctx.repo) / name for name in HOOK_TYPES]
         if not all(_working(h) for h in hooks):
             summary = "install the repo's commit checks (first run downloads them)"
             changes.append(Change(summary, partial(_install_hooks, ctx)))

@@ -84,10 +84,10 @@ def _read(path: Path) -> str:
         return ""
 
 
-def _display_controllers(root: Path) -> list[tuple[str, str, bool]]:
+def _display_controllers(sysroot: Path) -> list[tuple[str, str, bool]]:
     """(vendor, device, drives the display) for each PCI display controller."""
     found = []
-    pci = root / "sys/bus/pci/devices"
+    pci = sysroot / "sys/bus/pci/devices"
     for dev in sorted(pci.iterdir()) if pci.is_dir() else []:
         if _read(dev / "class").startswith("0x03"):
             vendor = VENDORS.get(_read(dev / "vendor").lower(), "other")
@@ -95,28 +95,32 @@ def _display_controllers(root: Path) -> list[tuple[str, str, bool]]:
     return found
 
 
-def _virt(root: Path, detected: str) -> str:
-    if "microsoft" in _read(root / "proc/sys/kernel/osrelease").lower():
+def _virt(sysroot: Path, detected: str) -> str:
+    if "microsoft" in _read(sysroot / "proc/sys/kernel/osrelease").lower():
         return "wsl"
-    if (root / ".dockerenv").exists() or (root / "run/.containerenv").exists() or detected in CONTAINER_VIRT:
+    if (
+        (sysroot / ".dockerenv").exists()
+        or (sysroot / "run/.containerenv").exists()
+        or detected in CONTAINER_VIRT
+    ):
         return "container"
     return "none" if detected in ("", "none") else "vm"
 
 
 def detect_hardware(
-    root: Path = Path("/"),
+    sysroot: Path = Path("/"),
     *,
     virt: Callable[[], str],
     machine: Callable[[], str] = platform.machine,
     root_fs: Callable[[], str] = lambda: "",
 ) -> Hardware:
-    gpus = _display_controllers(root)
+    gpus = _display_controllers(sysroot)
     vendors = [v for v, _, _ in gpus]
     nvidia = next((d for v, d, _ in gpus if v == "nvidia"), "")
-    kind = _virt(root, virt().strip())
+    kind = _virt(sysroot, virt().strip())
     if nvidia:
         gpu = classify_nvidia(nvidia)
-    elif kind == "wsl" and (root / "usr/lib/wsl/lib/nvidia-smi").exists():
+    elif kind == "wsl" and (sysroot / "usr/lib/wsl/lib/nvidia-smi").exists():
         gpu = "nvidia"  # WSL exposes no PCI devices; the Windows driver is the proof
     elif "amd" in vendors:
         gpu = "amd"
@@ -126,16 +130,16 @@ def detect_hardware(
         gpu = "none"
     # Hybrid: NVIDIA renders, but another GPU drives the display (Optimus laptops).
     hybrid = bool(nvidia) and any(v != "nvidia" and boots for v, _, boots in gpus)
-    efi = root / EFI_SECURE_BOOT
+    efi = sysroot / EFI_SECURE_BOOT
     secure_boot = efi.exists() and efi.read_bytes()[-1:] == b"\x01"
-    meminfo = _read(root / "proc/meminfo").split()
+    meminfo = _read(sysroot / "proc/meminfo").split()
     ram_kb = int(meminfo[1]) if len(meminfo) > 1 and meminfo[1].isdigit() else 0
     return Hardware(
         arch=ARCHES.get(machine(), machine()),
         virt=kind,
         gpu=gpu,
         hybrid=hybrid,
-        laptop=_read(root / "sys/class/dmi/id/chassis_type") in LAPTOP_CHASSIS,
+        laptop=_read(sysroot / "sys/class/dmi/id/chassis_type") in LAPTOP_CHASSIS,
         secure_boot=secure_boot,
         ram_gb=math.ceil(ram_kb / 1024 / 1024),  # MemTotal is a little below the installed RAM
         root_fs=root_fs(),
