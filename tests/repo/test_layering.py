@@ -12,12 +12,12 @@ ORDER = ("host", "core", "pkg", "tasks", "commands", "cli")  # a package may imp
 BOOTSTRAP = (
     "dotsmith/cli/launcher.py",
     "dotsmith/core/paths.py",
-    "dotsmith/core/layout.py",
+    "dotsmith/host/layout.py",
     "dotsmith/host/sparse.py",
     "dotsmith/commands/repo.py",
 )
 REPO_NAMES = {"REPO", "repo", "root", "upstream", "clone", "checkout"}  # names that hold a repo root
-PATH_NAMES = {"config.yaml", "cloud.yaml", "runtime-paths.txt", "pyproject.toml"}
+PATH_NAMES = {"config.yaml", "cloud.yaml", "pyproject.toml"}
 
 
 def _sources(repo: Path) -> list[Path]:
@@ -113,7 +113,7 @@ def test_bootstrap_modules_import_only_the_standard_library_at_module_level(repo
 def test_only_layout_knows_where_the_repo_is(repo):
     bad = []
     for path in _sources(repo):
-        if path.relative_to(repo).as_posix() == "dotsmith/core/layout.py":
+        if path.relative_to(repo).as_posix() == "dotsmith/host/layout.py":
             continue
         tree = ast.parse(path.read_text())
         for node in ast.walk(tree):
@@ -150,7 +150,7 @@ def _is_literal_join(node: ast.AST) -> bool:
 def test_no_module_but_layout_joins_a_repo_path_by_literal(repo):
     bad = []
     for path in _sources(repo):
-        if path.relative_to(repo).as_posix() == "dotsmith/core/layout.py":
+        if path.relative_to(repo).as_posix() == "dotsmith/host/layout.py":
             continue
         for node in ast.walk(ast.parse(path.read_text())):
             if _is_literal_join(node):

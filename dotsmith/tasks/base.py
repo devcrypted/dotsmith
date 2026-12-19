@@ -8,11 +8,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
 
-from ..config import Config, Package
-from ..fsops import display
-from ..pm import PackageManager
-from ..state import State
-from ..system import Facts
+from dotsmith.core.config import Config, Package
+from dotsmith.core.state import State
+from dotsmith.host.fsops import display
+from dotsmith.host.system import Facts
+from dotsmith.pkg.pm import PackageManager
 
 
 @dataclass

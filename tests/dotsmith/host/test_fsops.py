@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dotkit.fsops import BLOCK_END, BLOCK_START, upsert_block, write_if_changed
+from dotsmith.host.fsops import BLOCK_END, BLOCK_START, upsert_block, write_if_changed
 
 
 def test_block_appended_to_existing_text_once():

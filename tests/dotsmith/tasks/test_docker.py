@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import pytest
 
-from dotkit.apt import Apt
-from dotkit.config import Config, Docker
-from dotkit.tasks import docker
-from dotkit.tasks.docker import Docker as DockerTask
+from dotsmith.core.config import Config, Docker
+from dotsmith.pkg.apt import Apt
+from dotsmith.tasks import docker
+from dotsmith.tasks.docker import Docker as DockerTask
 
 
 @pytest.fixture
@@ -55,7 +55,7 @@ def _fedora(make_ctx, monkeypatch, *, systemd=True):
 
     from conftest import FACTS
 
-    from dotkit.dnf import Dnf
+    from dotsmith.pkg.dnf import Dnf
 
     facts = replace(FACTS, distro="fedora", distro_id="fedora", codename="", version="43", family="fedora")
     log = []

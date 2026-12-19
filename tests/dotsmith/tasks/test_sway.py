@@ -7,19 +7,20 @@ import re
 import shutil
 import subprocess
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
 from conftest import FACTS
 
-from dotkit import catalog, link, onboard
-from dotkit.config import Config, ConfigError, Named, Profile, Sway, load, resolve
-from dotkit.onboard import Hardware
-from dotkit.tasks import TASKS
-from dotkit.tasks.links import desired_links
-from dotkit.tasks.sway import Sway as SwayTask
+from dotsmith.commands import onboard
+from dotsmith.commands.onboard import Hardware
+from dotsmith.core import catalog, link
+from dotsmith.core.config import Config, ConfigError, Named, Profile, Sway, load, resolve
+from dotsmith.host import layout
+from dotsmith.tasks import TASKS
+from dotsmith.tasks.links import desired_links
+from dotsmith.tasks.sway import Sway as SwayTask
 
-REPO = Path(__file__).resolve().parent.parent
+REPO = layout.REPO
 DESKTOP = Hardware(ram_gb=16, cpus=8, desktop=True, gpu="")
 SERVER = Hardware(ram_gb=2, cpus=2, desktop=False, gpu="")
 SWAY = Sway(enabled=True, packages=("sway", Named(apt="foot", dnf="foot-terminfo")))
@@ -93,7 +94,7 @@ def test_the_task_runs_on_enabled_desktops_only(make_ctx):
 
 
 def test_the_task_asks_the_packages_step_for_this_families_names(make_ctx):
-    from dotkit.config import names_for
+    from dotsmith.core.config import names_for
 
     ctx = make_ctx(_config())
     assert names_for(SwayTask().packages(ctx), "debian") == ["sway", "foot"]
@@ -105,7 +106,7 @@ def test_the_task_asks_the_packages_step_for_this_families_names(make_ctx):
 def test_nothing_is_planned_twice_once_the_packages_are_there(make_ctx):
     ctx = make_ctx(_config())
     ctx.pm.missing = lambda names: []  # type: ignore[method-assign]
-    from dotkit.tasks.packages import Packages
+    from dotsmith.tasks.packages import Packages
 
     assert Packages().plan(ctx) == []
 
@@ -114,17 +115,17 @@ def test_nothing_is_planned_twice_once_the_packages_are_there(make_ctx):
 
 
 def test_the_shipped_config_defines_sway_packages_and_logic_names_none():
-    config = load(REPO / "config.yaml", home_dir=REPO / "home")
+    config = load(layout.config_file(REPO), repo=REPO)
     assert config.sway.enabled and {"sway", "waybar", "wofi", "swaylock", "swayidle", "mako-notifier"} & {
         p if isinstance(p, str) else p.apt for p in config.sway.packages
     }
-    code = "\n".join(p.read_text() for p in (REPO / "dotkit").rglob("*.py"))
+    code = "\n".join(p.read_text() for p in (layout.code_dir(REPO)).rglob("*.py"))
     assert not re.search(r"waybar|swayidle|swaylock|\bwofi\b", code)
 
 
 def test_the_sway_module_links_into_config(make_ctx):
     ctx = make_ctx(_config())
-    shutil.copytree(REPO / "home" / "sway", ctx.repo / "home" / "sway")
+    shutil.copytree(layout.modules_dir(REPO) / "sway", layout.modules_dir(ctx.repo) / "sway")
     targets = {str(t.relative_to(ctx.home)) for t in desired_links(ctx)}
     for name in (
         ".config/sway/config",
@@ -137,7 +138,7 @@ def test_the_sway_module_links_into_config(make_ctx):
 
 
 def test_the_sway_config_is_valid():
-    path = REPO / "home/sway/.config/sway/config"
+    path = layout.modules_dir(REPO) / "sway/.config/sway/config"
     text = path.read_text()
     assert re.search(r"^set \$mod Mod4$", text, re.M)  # Super is the modifier
     for needed in ("bindsym $mod+Return exec", "bindsym $mod+Shift+e", "bar {", "swayidle"):
@@ -148,6 +149,6 @@ def test_the_sway_config_is_valid():
 
 
 def test_no_personal_data_in_the_sway_files():
-    for path in (REPO / "home/sway").rglob("*"):
+    for path in (layout.modules_dir(REPO) / "sway").rglob("*"):
         if path.is_file():
             assert not re.search(r"[\w.]+@[\w-]+\.\w+", path.read_text()), path

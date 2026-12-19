@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import sys
 
-from dotkit import progress, system
-from dotkit.apt import apt_status
-from dotkit.progress import Progress
+from dotsmith.host import progress, system
+from dotsmith.host.progress import Progress
+from dotsmith.pkg.apt import apt_status
 
 
 def test_apt_status_lines_become_percentages():

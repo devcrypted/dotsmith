@@ -13,8 +13,9 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from ..config import App, Deb, Rpm, Script
-from ..system import CommandError, fetch, output, run
+from dotsmith.core.config import App, Deb, Rpm, Script
+from dotsmith.host.system import CommandError, fetch, output, run
+
 from .base import Change, Context, Task
 
 FLATHUB = "https://dl.flathub.org/repo/flathub.flatpakrepo"

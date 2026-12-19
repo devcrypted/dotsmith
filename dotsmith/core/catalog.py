@@ -1,4 +1,4 @@
-"""The choices the web configurator offers, read from config.yaml and windows/personas.json.
+"""The choices the web configurator offers, read from config.yaml and config/windows/personas.json.
 
 Output only: nothing here changes a machine. It is committed as web/public/catalog.json
 and a test keeps the two in step.
@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import get_args
+
+from dotsmith.host import layout
 
 from . import link, presets, rules
 from .config import App, ConfigError, HardenLevel, Profile, WindowManager, load, names_for
@@ -22,8 +24,8 @@ def _families(app: App) -> list[str]:
 
 
 def build(repo: Path) -> dict[str, object]:
-    config = load(repo / "config.yaml", home_dir=repo / "home")
-    windows = json.loads((repo / "windows" / "personas.json").read_text())
+    config = load(layout.config_file(repo), repo=repo)
+    windows = json.loads(layout.windows_data(repo, "personas.json").read_text())
     return {
         "linux": {
             "harden": list(get_args(HardenLevel)),
@@ -60,7 +62,7 @@ def build(repo: Path) -> dict[str, object]:
                 "profile": p.profile,
                 "windows": list(p.windows_personas),
             }
-            for name, p in presets.available([repo / "presets"]).items()
+            for name, p in presets.available([layout.presets_dir(repo)]).items()
         },
     }
 
@@ -77,10 +79,10 @@ def _rule(item: object) -> dict[str, object]:
 
 
 def windows_presets(repo: Path) -> dict[str, object]:
-    """What windows/install.ps1 -Preset reads: the presets that support Windows, with their personas."""
+    """What the Windows installer's -Preset reads: the presets that support Windows, with their personas."""
     return {
         name: {"about": p.about, "personas": list(p.windows_personas)}
-        for name, p in presets.available([repo / "presets"], "windows").items()
+        for name, p in presets.available([layout.presets_dir(repo)], "windows").items()
     }
 
 

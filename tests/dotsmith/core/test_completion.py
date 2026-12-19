@@ -7,26 +7,26 @@ import shutil
 import subprocess
 import sys
 import tomllib
-from pathlib import Path
 
 import pytest
 
-from dotkit.completion import script
+from dotsmith.core.completion import script
+from dotsmith.host import layout
 
-REPO = Path(__file__).resolve().parent.parent
+REPO = layout.REPO
 
 
 def test_the_package_and_command_are_dotsmith_with_completion_support():
-    project = tomllib.loads((REPO / "pyproject.toml").read_text())["project"]
+    project = tomllib.loads((layout.pyproject(REPO)).read_text())["project"]
     assert project["name"] == "dotsmith"
-    assert project["scripts"] == {"dotsmith": "dotkit.launcher:main"}
+    assert project["scripts"] == {"dotsmith": "dotsmith.cli.launcher:main"}
     assert "argcomplete>=3.9.1" in project["dependencies"]
 
 
 def test_dots_is_an_alias_in_config():
-    from dotkit.config import load
+    from dotsmith.core.config import load
 
-    assert load(REPO / "config.yaml", home_dir=REPO / "home").aliases["dots"] == "dotsmith"
+    assert load(layout.config_file(REPO), repo=REPO).aliases["dots"] == "dotsmith"
 
 
 @pytest.mark.parametrize(
@@ -57,7 +57,7 @@ def test_real_bash_completes_dots_pl_to_plan(tmp_path):
     bindir = tmp_path / "bin"
     bindir.mkdir()
     exe = bindir / "dotsmith"
-    exe.write_text(f'#!/bin/sh\nPYTHONPATH="{REPO}" exec "{sys.executable}" -m dotkit "$@"\n')
+    exe.write_text(f'#!/bin/sh\nPYTHONPATH="{REPO}" exec "{sys.executable}" -m dotsmith "$@"\n')
     exe.chmod(0o755)
     completion = tmp_path / "completion.bash"
     completion.write_text(script("bash"))
@@ -72,9 +72,9 @@ def test_real_bash_completes_dots_pl_to_plan(tmp_path):
 
 
 def test_each_shell_loads_its_completion_file():
-    bash = (REPO / "home/bash/.config/bash/init.bash").read_text()
-    zsh = (REPO / "home/zsh/.config/zsh/init.zsh").read_text()
-    fish = (REPO / "home/fish/.config/fish/conf.d/00-dotfiles.fish").read_text()
+    bash = (layout.modules_dir(REPO) / "bash/.config/bash/init.bash").read_text()
+    zsh = (layout.modules_dir(REPO) / "zsh/.config/zsh/init.zsh").read_text()
+    fish = (layout.modules_dir(REPO) / "fish/.config/fish/conf.d/00-dotfiles.fish").read_text()
     assert "completion.bash" in bash and "completion.fish" in fish
     # zsh registers completion with compdef, which exists only after compinit.
     assert zsh.index("completion.zsh") > zsh.rindex("compinit")

@@ -45,12 +45,12 @@ Rules of the layout: data only in `config/` and `user/`; code only in `dotsmith/
 the test for `X/a/b.py` lives in `tests/X/a/`; no `.py` in `config/`, no `.ps1` outside `windows/`.
 Python layering is `host` ← `core` ← `pkg` ← `tasks` ← `commands` ← `cli` (a package may import only
 packages to its left), and an import against that direction is a failure. The bootstrap modules
-(`cli/launcher`, `core/paths`, `core/layout`, `host/sparse`, `commands/repo`) import only the standard
+(`cli/launcher`, `core/paths`, `host/layout`, `host/sparse`, `commands/repo`) import only the standard
 library, because they run before anything is installed.
 
-### `core/layout.py`
+### `host/layout.py`
 
-The only module that writes a repo path (`config/config.yaml`, `config/modules`, …). Everything else
+The lowest layer (amendment 8). The only module that writes a repo path (`config/config.yaml`, `config/modules`, …). Everything else
 asks it. Replaces the hard-coded joins in `cli`, `hooks`, `launcher`, `catalog`, `config`, `files`,
 `skills`, `software`, `adopt`, `hardware` and the `tasks/` modules.
 
@@ -113,7 +113,7 @@ Manual after merge: rerun `~/.dotfiles/install.sh` on each machine (relinks `$HO
 - [ ] `install.sh` on an existing sparse clone re-applies the runtime folder list before running.
 - [ ] `windows/install.ps1 -ListPackages` still lists the same packages (data read from `config/windows/`).
 - [ ] An import against the layering direction fails a test; the stdlib-only modules import nothing else.
-- [ ] No module outside `core/layout.py` joins a repo path by literal (`"home"`, `"seed"`, `"presets"`, `"config.yaml"`, …).
+- [ ] No module outside `host/layout.py` joins a repo path by literal (`"home"`, `"seed"`, `"presets"`, `"config.yaml"`, …).
 - [ ] `dotsmith plan` and `apply` give the same results as before on the e2e images; links in `$HOME` point into `config/modules/`.
 - [ ] `sparse` checkout of `dotsmith config user` is enough to run `dotsmith plan`.
 - [ ] Every doc link and every path named in a doc exists (test).
@@ -154,7 +154,9 @@ Manual after merge: rerun `~/.dotfiles/install.sh` on each machine (relinks `$HO
    `pyproject.toml`'s**, so a renamed entry point repairs itself.
 6. **`install.sh` re-applies the sparse folder list on an existing clone**, so a pulled layout change
    needs no manual `git sparse-checkout`.
-7. **`windows/install.ps1` finds data at `config/windows/` and code at `windows/`** through one
+8. **`layout` lives in `host/`, not `core/`.** `host/hardware.py` reads the GPU table from the repo, and
+   `host/` is the lowest layer, so the module that knows where files are must be at or below it.
+9. **`windows/install.ps1` finds data at `config/windows/` and code at `windows/`** through one
    repo-relative lookup, locally or from the raw GitHub URL.
 
 ## Open points to verify while building

@@ -5,11 +5,11 @@ from dataclasses import replace
 import pytest
 from conftest import FACTS
 
-from dotkit import system
-from dotkit.config import Config, Swap
-from dotkit.tasks import swap
-from dotkit.tasks.swap import Swap as SwapTask
-from dotkit.tasks.swap import swap_gb
+from dotsmith.core.config import Config, Swap
+from dotsmith.host import system
+from dotsmith.tasks import swap
+from dotsmith.tasks.swap import Swap as SwapTask
+from dotsmith.tasks.swap import swap_gb
 
 GIB = 1024**3
 

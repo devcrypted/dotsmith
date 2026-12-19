@@ -3,8 +3,8 @@ from __future__ import annotations
 import pytest
 from conftest import FACTS
 
-from dotkit import apt
-from dotkit.apt import Apt, dearmor
+from dotsmith.pkg import apt
+from dotsmith.pkg.apt import Apt, dearmor
 
 ARMORED = b"""-----BEGIN PGP PUBLIC KEY BLOCK-----
 Comment: test
@@ -91,7 +91,7 @@ def test_drop_duplicates_removes_only_ours(sources, monkeypatch):
 def test_remove_uninstalls_packages(monkeypatch):
     from conftest import FACTS
 
-    from dotkit.apt import Apt
+    from dotsmith.pkg.apt import Apt
 
     calls = []
     monkeypatch.setattr(apt, "run", lambda argv, **kw: calls.append(list(argv)))

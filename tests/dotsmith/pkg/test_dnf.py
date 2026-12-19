@@ -7,9 +7,9 @@ from dataclasses import replace
 import pytest
 from conftest import FACTS
 
-from dotkit import dnf
-from dotkit.config import DnfRepo
-from dotkit.dnf import Dnf
+from dotsmith.core.config import DnfRepo
+from dotsmith.pkg import dnf
+from dotsmith.pkg.dnf import Dnf
 
 FEDORA = replace(FACTS, distro="fedora", distro_id="fedora", codename="", version="43", family="fedora")
 

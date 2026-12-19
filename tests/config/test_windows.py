@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
 
 import yaml
 
-WINDOWS = Path("windows")
+from dotsmith.host import layout
+
+WINDOWS = layout.windows_data_dir(layout.REPO)
 # Personas that only make sense on Windows.
 WINDOWS_ONLY = {"devops"}
 
@@ -37,7 +38,7 @@ def test_a_package_is_either_in_the_base_or_in_a_persona():
 
 
 def test_personas_shared_with_linux_have_the_same_names():
-    linux = set(yaml.safe_load(Path("config.yaml").read_text())["personas"])
+    linux = set(yaml.safe_load(layout.config_file(layout.REPO).read_text())["personas"])
     windows = set(_personas())
     assert linux - windows == set(), "a Linux persona is missing on Windows"
     assert windows - linux == WINDOWS_ONLY
@@ -62,7 +63,7 @@ def test_aggressive_hardening_keeps_what_windows_and_winget_need():
 
 
 def test_the_powershell_profile_has_every_shell_alias():
-    aliases = yaml.safe_load(Path("config.yaml").read_text())["aliases"]
+    aliases = yaml.safe_load(layout.config_file(layout.REPO).read_text())["aliases"]
     profile = (WINDOWS / "home" / "powershell" / "profile.ps1").read_text()
     for name in aliases:
         defined = rf"^(?:function|Set-Alias) {re.escape(name)}\b"

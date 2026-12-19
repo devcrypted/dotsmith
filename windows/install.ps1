@@ -11,14 +11,14 @@
     Aggressive also removes every store app outside an allowlist, Edge, background
     services and startup apps, and sets Start/taskbar pins and Brave (windows\harden.ps1).
 
-    Configs: links the shared nvim, starship, lazygit and git configs from home\ and the
-    Windows ones from windows\home\ (PowerShell profile, Windows Terminal font) into place,
+    Configs: links the shared nvim, starship, lazygit and git configs from config\modules\ and the
+    Windows ones from config\windows\home\ (PowerShell profile, Windows Terminal font) into place,
     backing up what was there as .bak. -SkipConfigs or "skipConfigs": true turns it off.
 
-    Personas are named toolsets (windows\personas.json: node, python, k8s, ai, azure,
-    devops). packages.json is installed everywhere; each selected persona adds its
+    Personas are named toolsets (config\windows\personas.json: node, python, k8s, ai, azure,
+    devops). config\windows\packages.json is installed everywhere; each selected persona adds its
     packages. The selection is asked once and saved with the other answers; -Persona
-    sets it without asking. -Preset NAME (presets.json, generated from presets/) starts from
+    sets it without asking. -Preset NAME (config\windows\presets.json, generated from config\presets\) starts from
     a shared preset's personas; -Persona and a saved choice win over it. -ListPackages prints what a machine would get and exits.
 
     Per-machine overrides (optional) go in %ProgramData%\dotsmith\config.json:
@@ -45,7 +45,7 @@
 [CmdletBinding()]
 param(
     # winget export/import format; edit it to change the base app list.
-    [string]$PackagesFile = $(if ($PSScriptRoot) { Join-Path $PSScriptRoot 'packages.json' } else { '' }),
+    [string]$PackagesFile = $(if ($PSScriptRoot) { [IO.Path]::Combine($PSScriptRoot, '..', 'config', 'windows', 'packages.json') } else { '' }),
     [string]$Distro = 'Ubuntu-24.04',
     [switch]$SkipApps,
     [switch]$SkipWsl,
@@ -75,7 +75,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if ($Link) {
-    # The same check as the website's Worker and dotkit/link.py: nothing else reaches this script.
+    # The same check as the website's Worker and dotsmith/core/link.py: nothing else reaches this script.
     if ($Link.Length -gt 2048 -or $Link -notmatch '^[A-Za-z0-9.,=&+\-_]*$') {
         throw 'dot.kamal.sh: this link has characters a setup link never has; nothing was run'
     }
@@ -93,7 +93,7 @@ if ($Link) {
     }
 }
 $RepoUrl = 'https://github.com/devcrypted/dotsmith'
-$RawBase = 'https://raw.githubusercontent.com/devcrypted/dotsmith/main/windows'
+$RawBase = 'https://raw.githubusercontent.com/devcrypted/dotsmith/main'
 $StateDir = [IO.Path]::Combine("$env:ProgramData", 'dotsmith')  # Combine: tests run on Linux, without ProgramData
 # One local folder (spec 0019): an install from before moves from %ProgramData%\dotfiles, once, never over an existing one.
 $OldStateDir = [IO.Path]::Combine("$env:ProgramData", 'dotfiles')
@@ -113,11 +113,15 @@ if (-not $listOnly) {
     }
 }
 
-# Use the file next to this script, or download it when piped through `iex`.
-function Get-RepoFile([string]$Name) {
-    if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot $Name))) { return Join-Path $PSScriptRoot $Name }
-    $path = Join-Path $env:TEMP "dotfiles-$Name"
-    Invoke-WebRequest "$RawBase/$Name" -OutFile $path -UseBasicParsing
+# A file of this repo by its path from the repo root (forward slashes): the checkout this script
+# sits in (windows\ is one level below the root), or a download when piped through `iex`.
+function Get-RepoFile([string]$Relative) {
+    if ($PSScriptRoot) {
+        $local = Join-Path (Join-Path $PSScriptRoot '..') $Relative
+        if (Test-Path $local) { return (Resolve-Path $local).Path }
+    }
+    $path = Join-Path $env:TEMP ('dotfiles-' + (Split-Path -Leaf $Relative))
+    Invoke-WebRequest "$RawBase/$Relative" -OutFile $path -UseBasicParsing
     return $path
 }
 
@@ -208,13 +212,13 @@ $interactive = [Environment]::UserInteractive -and -not [Console]::IsInputRedire
 
 # Personas. Precedence: -Persona, then the saved answer, then (asked below) nothing. They
 # are kept apart from $answers: hardening's fingerprint must not change with them.
-$knownPersonas = Get-Content -Raw (Get-RepoFile 'personas.json') | ConvertFrom-Json
+$knownPersonas = Get-Content -Raw (Get-RepoFile 'config/windows/personas.json') | ConvertFrom-Json
 $personaNames = @($knownPersonas.PSObject.Properties.Name)
 $personasGiven = $PSBoundParameters.ContainsKey('Persona')
 $personasSaved = $saved -and ($saved.PSObject.Properties.Name -contains 'personas')
 # Presets: -Preset, else the saved one. Its personas are the default; a saved choice that
 # differs from it is kept in profile.json, so a later change to the preset still arrives.
-$knownPresets = Get-Content -Raw (Get-RepoFile 'presets.json') | ConvertFrom-Json
+$knownPresets = Get-Content -Raw (Get-RepoFile 'config/windows/presets.json') | ConvertFrom-Json
 $presetNames = @($knownPresets.PSObject.Properties.Name)
 $presetGiven = $PSBoundParameters.ContainsKey('Preset')
 $presetName = ''
@@ -294,7 +298,7 @@ if (-not $listOnly -and ($Setup -or $missing -or $personasGiven -or $presetGiven
 
 # --- Apps --------------------------------------------------------------------------
 if ($ListPackages) {
-    if (-not $PackagesFile) { $PackagesFile = Get-RepoFile 'packages.json' }
+    if (-not $PackagesFile) { $PackagesFile = Get-RepoFile 'config/windows/packages.json' }
     $list = Resolve-PackageList -List (Get-Content -Raw $PackagesFile | ConvertFrom-Json) -Selected $personas `
         -KnownPersonas $knownPersonas -Skip $skipIds -Extra $extraIds
     $list.Sources.Packages.PackageIdentifier | Select-Object -Unique
@@ -318,7 +322,7 @@ if (-not $SkipApps -and -not (Get-Command winget -ErrorAction SilentlyContinue))
     $SkipApps = $true
 }
 if (-not $SkipApps) {
-    if (-not $PackagesFile) { $PackagesFile = Get-RepoFile 'packages.json' }
+    if (-not $PackagesFile) { $PackagesFile = Get-RepoFile 'config/windows/packages.json' }
     if ($personas -or $skipIds -or $extraIds) {
         # Resolve the base list, personas and config.json into a copy for winget.
         $list = Resolve-PackageList -List (Get-Content -Raw $PackagesFile | ConvertFrom-Json) -Selected $personas `
@@ -353,9 +357,9 @@ function Install-ConfigLink([string]$Source, [string]$Target) {
 
 # The repo on disk: this script's checkout, or a clone when it was piped through iex.
 function Get-RepoRoot {
-    if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot '..\home'))) { return (Resolve-Path (Join-Path $PSScriptRoot '..')).Path }
+    if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot '..\config\modules'))) { return (Resolve-Path (Join-Path $PSScriptRoot '..')).Path }
     $root = Join-Path $env:USERPROFILE 'dotfiles'
-    if (Test-Path (Join-Path $root 'home')) { return $root }
+    if (Test-Path (Join-Path $root 'config\modules')) { return $root }
     # winget just installed git; this session's PATH predates it.
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return $null }
@@ -379,14 +383,14 @@ if (-not $SkipConfigs -and -not $local.skipConfigs) {
         $docs = [Environment]::GetFolderPath('MyDocuments')
         # repo path -> where the Windows build of the tool reads it
         $links = @(
-            @('home\nvim\.config\nvim', (Join-Path $env:LOCALAPPDATA 'nvim'))
-            @('home\starship\.config\starship.toml', (Join-Path $HOME '.config\starship.toml'))
-            @('home\lazygit\.config\lazygit\config.yml', (Join-Path $env:LOCALAPPDATA 'lazygit\config.yml'))
-            @('home\git\.config\git\config', (Join-Path $HOME '.config\git\config'))
-            @('home\git\.config\git\ignore', (Join-Path $HOME '.config\git\ignore'))
-            @('windows\home\terminal\dotfiles.json', (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows Terminal\Fragments\dotfiles\dotfiles.json'))
-            @('windows\home\powershell\profile.ps1', (Join-Path $docs 'PowerShell\Microsoft.PowerShell_profile.ps1'))
-            @('windows\home\powershell\profile.ps1', (Join-Path $docs 'WindowsPowerShell\Microsoft.PowerShell_profile.ps1'))
+            @('config\modules\nvim\.config\nvim', (Join-Path $env:LOCALAPPDATA 'nvim'))
+            @('config\modules\starship\.config\starship.toml', (Join-Path $HOME '.config\starship.toml'))
+            @('config\modules\lazygit\.config\lazygit\config.yml', (Join-Path $env:LOCALAPPDATA 'lazygit\config.yml'))
+            @('config\modules\git\.config\git\config', (Join-Path $HOME '.config\git\config'))
+            @('config\modules\git\.config\git\ignore', (Join-Path $HOME '.config\git\ignore'))
+            @('config\windows\home\terminal\dotfiles.json', (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows Terminal\Fragments\dotfiles\dotfiles.json'))
+            @('config\windows\home\powershell\profile.ps1', (Join-Path $docs 'PowerShell\Microsoft.PowerShell_profile.ps1'))
+            @('config\windows\home\powershell\profile.ps1', (Join-Path $docs 'WindowsPowerShell\Microsoft.PowerShell_profile.ps1'))
         )
         foreach ($link in $links) { Install-ConfigLink (Join-Path $repo $link[0]) $link[1] }
     }
@@ -412,8 +416,8 @@ if (-not $SkipWsl) {
 
 # --- Debloat and harden: once, then again when harden.ps1 or the answers change ----
 if (-not $SkipHarden -and $answers.hardenLevel -ne 'none') {
-    $script = Get-RepoFile 'harden.ps1'
-    $data = Get-RepoFile 'harden.json'
+    $script = Get-RepoFile 'windows/harden.ps1'
+    $data = Get-RepoFile 'config/windows/harden.json'
     $sha = [Security.Cryptography.SHA256]::Create()
     $settings = @{ answers = $answers; skip = $hardenSkip } | ConvertTo-Json -Compress -Depth 4
     $bytes = [IO.File]::ReadAllBytes($script) + [IO.File]::ReadAllBytes($data) + [Text.Encoding]::UTF8.GetBytes($settings)

@@ -2,32 +2,32 @@
 
 from __future__ import annotations
 
-from .apps import Apps
-from .base import Change, Context, Task
-from .btrfs import Btrfs
-from .cinnamon import Cinnamon
-from .cuda import Cuda
-from .docker import Docker
-from .dots import Dots
-from .fonts import Fonts
-from .git import Git
-from .harden import Harden
-from .hooks import Hooks
-from .links import Links
-from .mise import Mise
-from .nvidia import Nvidia
-from .packages import Packages
-from .repos import Repos
-from .seeds import Seeds
-from .shellenv import ShellEnv
-from .shells import Shells
-from .skill import Skill
-from .snapshots import Snapshots
-from .ssh import Ssh
-from .sudo import Sudo
-from .swap import Swap
-from .sway import Sway
-from .upgrade import Upgrade
+from dotsmith.tasks.apps import Apps
+from dotsmith.tasks.base import Change, Context, Task
+from dotsmith.tasks.btrfs import Btrfs
+from dotsmith.tasks.cinnamon import Cinnamon
+from dotsmith.tasks.cuda import Cuda
+from dotsmith.tasks.docker import Docker
+from dotsmith.tasks.dots import Dots
+from dotsmith.tasks.fonts import Fonts
+from dotsmith.tasks.git import Git
+from dotsmith.tasks.harden import Harden
+from dotsmith.tasks.hooks import Hooks
+from dotsmith.tasks.links import Links
+from dotsmith.tasks.mise import Mise
+from dotsmith.tasks.nvidia import Nvidia
+from dotsmith.tasks.packages import Packages
+from dotsmith.tasks.repos import Repos
+from dotsmith.tasks.seeds import Seeds
+from dotsmith.tasks.shellenv import ShellEnv
+from dotsmith.tasks.shells import Shells
+from dotsmith.tasks.skill import Skill
+from dotsmith.tasks.snapshots import Snapshots
+from dotsmith.tasks.ssh import Ssh
+from dotsmith.tasks.sudo import Sudo
+from dotsmith.tasks.swap import Swap
+from dotsmith.tasks.sway import Sway
+from dotsmith.tasks.upgrade import Upgrade
 
 TASKS: tuple[Task, ...] = (
     Swap(),  # first: small machines need it for the installs below

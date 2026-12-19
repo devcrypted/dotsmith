@@ -1,6 +1,6 @@
 # PowerShell profile for pwsh 7 and Windows PowerShell 5.1, linked by windows/install.ps1.
-# Mirrors home/shell/.config/shell/common.sh; the aliases match `aliases` in config.yaml
-# (tests/test_windows.py checks that).
+# Mirrors config/modules/shell/.config/shell/common.sh; the aliases match `aliases` in config.yaml
+# (tests/dotsmith/**/test_windows.py checks that).
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingCmdletAliases', '', Justification = 'Aliases are the point of a shell profile')]
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingInvokeExpression', '', Justification = 'starship and zoxide document init through Invoke-Expression')]
 param()

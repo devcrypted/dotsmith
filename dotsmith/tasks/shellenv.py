@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from functools import partial
 
-from ..fsops import write_if_changed
-from ..render import generated_files
+from dotsmith.core.render import generated_files
+from dotsmith.host.fsops import write_if_changed
+
 from .base import Change, Context, Task
 
 

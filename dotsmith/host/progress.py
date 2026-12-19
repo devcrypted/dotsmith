@@ -19,7 +19,7 @@ INDENT = "      "
 
 
 def enabled() -> bool:
-    from . import system  # late: system imports this module
+    from . import system
 
     return sys.stderr.isatty() and not system.verbose and os.environ.get("TERM") != "dumb"
 

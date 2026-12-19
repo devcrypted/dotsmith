@@ -3,14 +3,25 @@ from __future__ import annotations
 import io
 import re
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
 from conftest import FACTS
 
-from dotkit import onboard
-from dotkit.config import CUDA_PATH, App, AptRepo, Config, ConfigError, Docker, Nvidia, Profile, load, resolve
-from dotkit.onboard import Hardware
+from dotsmith.commands import onboard
+from dotsmith.commands.onboard import Hardware
+from dotsmith.core.config import (
+    CUDA_PATH,
+    App,
+    AptRepo,
+    Config,
+    ConfigError,
+    Docker,
+    Nvidia,
+    Profile,
+    load,
+    resolve,
+)
+from dotsmith.host import layout
 
 DESKTOP = Hardware(ram_gb=32, cpus=8, desktop=True, gpu="NVIDIA GeForce RTX 3060")
 SERVER = Hardware(ram_gb=2, cpus=2, desktop=False, gpu="")
@@ -103,7 +114,7 @@ def test_profile_file_sits_between_config_and_local_overlay(tmp_path):
 
 
 def test_full_example_resolves_for_desktop_and_server():
-    cfg = load(Path("config.yaml"))
+    cfg = load(layout.config_file(layout.REPO))
     desktop = _resolve(Profile(), config=cfg)
     server = _resolve(Profile(role="server", heavy=False, docker=False), config=cfg)
     assert {"brave", "vscode", "ghostty", "bitwarden", "whatsie"} <= desktop.apps.keys()
@@ -112,7 +123,7 @@ def test_full_example_resolves_for_desktop_and_server():
 
 
 def test_cloud_overlay_keeps_only_what_claude_uses():
-    cfg = load(Path("config.yaml"), Path("cloud.yaml"), home_dir=Path("home"))
+    cfg = load(layout.config_file(layout.REPO), layout.cloud_file(layout.REPO), repo=layout.REPO)
     assert cfg.profile == Profile(
         role="server", gpu=False, docker=False, heavy=False, personas=("node", "k8s")
     )
@@ -214,7 +225,7 @@ def test_missing_answers_get_the_detected_default_without_a_terminal():
 
 
 def test_unanswered_lists_keys_an_old_profile_lacks(tmp_path):
-    from dotkit.cli import _unanswered
+    from dotsmith.cli.main import _unanswered
 
     path = tmp_path / "profile.yaml"
     path.write_text("profile:\n  role: desktop\n  gpu: true\n  docker: true\n  heavy: true\n")
@@ -274,7 +285,7 @@ def test_skip_apps_round_trips_and_is_kept_by_a_flags_only_change(tmp_path):
 
 
 def test_skip_apps_is_not_a_missing_answer_for_an_old_profile(tmp_path):
-    from dotkit.cli import _profile_keys, _unanswered
+    from dotsmith.cli.main import _profile_keys, _unanswered
 
     path = tmp_path / "profile.yaml"
     path.write_text("profile:\n  role: server\n")
@@ -284,7 +295,7 @@ def test_skip_apps_is_not_a_missing_answer_for_an_old_profile(tmp_path):
 def test_the_ai_skill_question_is_asked_once_when_an_ai_tool_exists(tmp_path, monkeypatch):
     from dataclasses import replace as _replace
 
-    from dotkit.config import AiTool
+    from dotsmith.core.config import AiTool
 
     monkeypatch.setenv("HOME", str(tmp_path))
     tools = {"codex": AiTool(dirs=("~/.codex",), skills="~/.agents/skills")}
@@ -304,6 +315,6 @@ def test_the_ai_skill_question_is_asked_once_when_an_ai_tool_exists(tmp_path, mo
 
 
 def test_ai_skill_has_a_flag():
-    from dotkit import cli
+    from dotsmith.cli import main as cli
 
     assert cli._parse(["plan", "--no-ai-skill"]).ai_skill is False

@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import tomllib
-from pathlib import Path
 
 import pytest
 
-from dotkit.config import Config
-from dotkit.tasks import TASKS, dots
-from dotkit.tasks.dots import Dots
+from dotsmith.core.config import Config
+from dotsmith.host import layout
+from dotsmith.tasks import TASKS, dots
+from dotsmith.tasks.dots import Dots
 
 RECEIPT = """[tool]
 requirements = [{{ name = "dotsmith", editable = "{repo}" }}]
@@ -18,8 +18,8 @@ entrypoints = [{{ name = "dotsmith", install-path = "{bin}/dotsmith", from = "do
 
 
 def test_packaging_installs_the_dotsmith_command_with_current_dependencies():
-    project = tomllib.loads(Path("pyproject.toml").read_text())
-    assert project["project"]["scripts"] == {"dotsmith": "dotkit.launcher:main"}
+    project = tomllib.loads(layout.pyproject(layout.REPO).read_text())
+    assert project["project"]["scripts"] == {"dotsmith": "dotsmith.cli.launcher:main"}
     assert project["project"]["dependencies"] == ["pyyaml>=6.0.5", "argcomplete>=3.9.1"]
     assert project["build-system"]["build-backend"] == "uv_build"
 
@@ -86,3 +86,29 @@ def test_without_uv_it_says_so(ctx, monkeypatch):
 
 def test_can_be_switched_off(make_ctx):
     assert not Dots().enabled(make_ctx(Config(dots_command=False)))
+
+
+def _project(ctx, target="dotsmith.cli.launcher:main"):
+    layout.pyproject(ctx.repo).write_text(f'[project.scripts]\ndotsmith = "{target}"\n')
+
+
+def _script(ctx, module):
+    (ctx.bin_dir / "dotsmith").write_text(f"#!/x/python\nfrom {module} import main\nmain()\n")
+
+
+def test_reinstalls_when_the_command_runs_an_entry_point_the_repo_no_longer_has(ctx):
+    """After a layout change the editable install still points at the old module (spec 0020)."""
+    _installed(ctx, ctx.repo)
+    _project(ctx)
+    _script(ctx, "dotsmith.launcher")
+    install = Dots().plan(ctx)[0]
+    assert "install the dotsmith command" in install.summary
+
+
+def test_keeps_the_install_when_the_entry_point_is_current(ctx):
+    _installed(ctx, ctx.repo)
+    _project(ctx)
+    _script(ctx, "dotsmith.cli.launcher")
+    (ctx.home / ".config/dotsmith/shell").mkdir(parents=True)
+    (ctx.home / ".config/dotsmith/shell/completion.bash").write_text("bash completion\n")
+    assert Dots().plan(ctx) == []

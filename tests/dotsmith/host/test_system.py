@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from dotkit import system
-from dotkit.system import UnsupportedSystem, detect
+from dotsmith.host import system
+from dotsmith.host.system import UnsupportedSystem, detect
 
 
 def _detect(tmp_path, text: str):

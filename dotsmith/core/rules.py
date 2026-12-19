@@ -2,7 +2,7 @@
 
 A rule is data in config.yaml, on an app or persona, or under `rules:` for a built-in option.
 The same evaluation runs in the website (web/public/rules.js, from the labels exported in
-catalog.json); tests/rules_cases.json keeps the two identical.
+catalog.json); tests/fixtures/rules_cases.json keeps the two identical.
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """The `dotsmith` command from PyPI (spec 0018): a thin launcher.
 
-The wheel holds only the code. The data (config.yaml, home/, presets/, ...) lives in the user's
+The wheel holds only the code. The data (config/, user/) lives in the user's
 own repo, ~/.dotfiles, which is the single source of truth. So when this runs from a wheel it
 finds that repo (cloning it, sparse, on the first run) and re-runs the command with the repo's own
 code, which means code and data are always the same version. From a checkout, or the editable
@@ -15,9 +15,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import paths, repo, sparse
+from dotsmith.commands import repo
+from dotsmith.core import paths
+from dotsmith.host import layout, sparse
 
-REPO = Path(__file__).resolve().parent.parent
+REPO = layout.REPO
 URL_OK = paths.URL_OK
 HELP = """\
 dotsmith (PyPI launcher): sets up your machine from your own dotfiles repo (a fork of {url}).
@@ -33,14 +35,14 @@ Which dotfiles repo should this machine use?
 
 
 def packaged() -> bool:
-    """True when this code was installed as a wheel: no config.yaml beside the package."""
-    return not (REPO / "config.yaml").is_file()
+    """True when this code was installed as a wheel: no config/ beside the package."""
+    return not layout.config_file(REPO).is_file()
 
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not packaged():
-        from . import cli
+        from . import main as cli
 
         return cli.main(args)
     return _from_wheel(args)
@@ -94,7 +96,7 @@ def known_url() -> str:
 
 def _from_wheel(args: list[str]) -> int:
     folder = paths.repo_dir()
-    if (folder / "config.yaml").is_file():
+    if layout.config_file(folder).is_file():
         return _rerun(folder, args)
     if "_ARGCOMPLETE" in os.environ:  # tab completion must never start a clone
         return 0
@@ -102,7 +104,9 @@ def _from_wheel(args: list[str]) -> int:
         print(HELP.format(url=project_url() or "the dotsmith project"), end="")
         return 0
     if folder.exists() and any(folder.iterdir()):
-        return _error(f"{folder} exists but is not a dotsmith checkout (no config.yaml); not cloning into it")
+        return _error(
+            f"{folder} exists but is not a dotsmith checkout (no {layout.CONFIG}/); not cloning into it"
+        )
     if not shutil.which("git"):
         return _error("git is not installed: install it (apt install git / dnf install git) and rerun")
     args, ref = _take_flag(args, "--ref")
@@ -189,8 +193,8 @@ def _take_flag(args: list[str], flag: str) -> tuple[list[str], str]:
 
 
 def _clone(url: str, folder: Path, ref: str, partial: bool = True) -> int:
-    """A sparse clone: full history (update merges need it) and only the folders in
-    runtime-paths.txt checked out. Partial (no file contents until needed) unless the clone is about
+    """A sparse clone: full history (update merges need it) and only the runtime folders
+    (host/sparse.py) checked out. Partial (no file contents until needed) unless the clone is about
     to be pushed to a new repo, which needs every object. Never --depth."""
     argv = ["git", "clone", *(["--filter=blob:none"] if partial else []), "--sparse"]
     argv += [*(["--branch", ref] if ref else []), "--", url, str(folder)]
@@ -201,7 +205,6 @@ def _clone(url: str, folder: Path, ref: str, partial: bool = True) -> int:
             "`gh auth login` (or add an SSH key with `dotsmith ssh` once it is installed) and rerun"
         )
     try:
-        sparse.checkout(folder, ["dotkit"])  # enough to read the list
         sparse.apply(folder)
     except sparse.SparseError as exc:
         return _error(str(exc))
@@ -210,13 +213,17 @@ def _clone(url: str, folder: Path, ref: str, partial: bool = True) -> int:
 
 def _rerun(folder: Path, args: list[str]) -> int:
     """Hand over to the repo's own code, so the data and the code are one version."""
-    if not (folder / "dotkit" / "__init__.py").is_file():
-        return _error(f"{folder} has no dotkit/ checked out: run `git -C {folder} sparse-checkout reapply`")
+    if not layout.entry_point(folder).is_file():
+        return _error(
+            f"{folder} has no {layout.CODE}/ checked out: "
+            f"run `python3 -m {layout.CODE}.host.sparse {folder}` "
+            f"or `git -C {folder} sparse-checkout reapply`"
+        )
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(
         [str(folder), *([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])]
     )
     _exec(
-        [sys.executable, "-P", "-m", "dotkit", *args], env
-    )  # -P: never import dotkit from the current folder
+        [sys.executable, "-P", "-m", layout.CODE, *args], env
+    )  # -P: never import dotsmith from the current folder
     return 0  # not reached: exec replaces this process

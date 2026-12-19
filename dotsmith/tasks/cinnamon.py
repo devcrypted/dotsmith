@@ -1,9 +1,9 @@
 """Linux Mint Cinnamon look and feel: Spices applets and themes, applet settings, and the
-dconf settings saved in desktop/cinnamon/ by scripts/mint/cinnamon-capture.sh.
+dconf settings saved in config/desktop/cinnamon/ by dotsmith/scripts/mint/cinnamon-capture.sh.
 
 Only runs on a desktop profile, on Linux Mint, with Cinnamon installed: these settings
 mean nothing (or worse) to other desktops. It is a one-time task, so changes made later
-in System Settings are not reverted on the next run; editing desktop/cinnamon/ or the
+in System Settings are not reverted on the next run; editing config/desktop/cinnamon/ or the
 `cinnamon` config makes it apply again.
 """
 
@@ -18,8 +18,10 @@ from functools import partial
 from pathlib import Path
 from urllib.parse import quote
 
-from ..fsops import backup
-from ..system import fetch, output, run
+from dotsmith.host import layout
+from dotsmith.host.fsops import backup
+from dotsmith.host.system import fetch, output, run
+
 from .base import Change, Context, Task
 
 SPICES = "https://cinnamon-spices.linuxmint.com/files/{kind}/{name}.zip"
@@ -75,7 +77,7 @@ class Cinnamon(Task):
 
 
 def _settings_dir(ctx: Context) -> Path:
-    return ctx.repo / "desktop" / "cinnamon"
+    return layout.cinnamon_dir(ctx.repo)
 
 
 def _spice(kind: str, name: str, dest: Path) -> None:

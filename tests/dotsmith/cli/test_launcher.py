@@ -11,9 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from dotkit import launcher, paths, repo, sparse
+from dotsmith.cli import launcher
+from dotsmith.commands import repo
+from dotsmith.core import paths
+from dotsmith.host import layout, sparse
 
-REPO = Path(__file__).resolve().parent.parent
+REPO = layout.REPO
 GIT = ["git", "-c", "user.name=Ada Lovelace", "-c", "user.email=ada@example.com"]
 
 
@@ -27,15 +30,15 @@ def upstream(tmp_path) -> Path:
     """A local 'GitHub': what a user needs, what they don't, and two commits (tag v1, then more)."""
     up = tmp_path / "upstream"
     for name, text in {
-        "dotkit/__init__.py": "",
-        "config.yaml": "packages: []\n",
-        "runtime-paths.txt": "# what a user needs\ndotkit\nhome\nuser\n",
-        "home/git/.gitconfig": "[user]\n",
-        "home/v1.txt": "one\n",
-        "seed/s.txt": "seed\n",
+        "dotsmith/__init__.py": "",
+        "dotsmith/__main__.py": "",
+        "config/config.yaml": "packages: []\n",
+        "config/modules/git/.gitconfig": "[user]\n",
+        "config/modules/v1.txt": "one\n",
+        "config/seed/s.txt": "seed\n",
         "web/index.html": "<html>\n",
-        "tests/test_x.py": "x = 1\n",
-        "specs/0001.md": "# spec\n",
+        "tests/example.py": "x = 1\n",
+        "docs/specs/0001.md": "# spec\n",
         "windows/install.ps1": "x\n",
         "user/.gitkeep": "",
     }.items():
@@ -47,7 +50,7 @@ def upstream(tmp_path) -> Path:
     _git(up, "add", "-A")
     _git(up, "commit", "-q", "-m", "one")
     _git(up, "tag", "v1")
-    (up / "home/v2.txt").write_text("two\n")
+    (up / "config/modules/v2.txt").write_text("two\n")
     _git(up, "add", "-A")
     _git(up, "commit", "-q", "-m", "two")
     return up
@@ -55,7 +58,7 @@ def upstream(tmp_path) -> Path:
 
 @pytest.fixture
 def machine(tmp_path, monkeypatch):
-    """A machine with the wheel installed (no config.yaml beside the code) and no repo yet."""
+    """A machine with the wheel installed (no config/ beside the code) and no repo yet."""
     site = tmp_path / "site-packages"
     site.mkdir()
     home = tmp_path / "home"
@@ -82,24 +85,28 @@ def _clone_from(monkeypatch, upstream: Path) -> None:
 
 def test_a_checkout_runs_the_cli_directly(monkeypatch):
     seen = []
-    monkeypatch.setattr("dotkit.cli.main", lambda argv=None: seen.append(argv) or 7)
-    assert not launcher.packaged()  # the real repo has a config.yaml beside dotkit/
+    monkeypatch.setattr("dotsmith.cli.main.main", lambda argv=None: seen.append(argv) or 7)
+    assert not launcher.packaged()  # the real repo has config/ beside dotsmith/
     assert launcher.main(["plan", "-y"]) == 7 and seen == [["plan", "-y"]]
 
 
 def test_a_wheel_install_is_detected_by_the_missing_config(machine, tmp_path):
     assert launcher.packaged()
-    (launcher.REPO / "config.yaml").write_text("x: 1\n")
+    _write(layout.config_file(launcher.REPO), "x: 1\n")
     assert not launcher.packaged()
 
 
 # --- finding the repo -----------------------------------------------------------------------------
 
 
+def _write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
 def _fake_repo(path: Path) -> Path:
-    (path / "dotkit").mkdir(parents=True)
-    (path / "dotkit" / "__init__.py").write_text("")
-    (path / "config.yaml").write_text("x: 1\n")
+    _write(layout.entry_point(path), "")
+    _write(layout.config_file(path), "x: 1\n")
     return path
 
 
@@ -107,7 +114,7 @@ def test_the_repo_is_dotfiles_dir_then_the_default_and_is_re_run_with_its_own_co
     default = _fake_repo(machine.home / ".dotfiles")
     assert launcher.main(["plan", "-y"]) == 0
     argv, env = machine.calls[-1]
-    assert argv[1:] == ["-P", "-m", "dotkit", "plan", "-y"]
+    assert argv[1:] == ["-P", "-m", "dotsmith", "plan", "-y"]
     assert env["PYTHONPATH"].split(os.pathsep)[0] == str(default)
     other = _fake_repo(machine.home / "elsewhere")
     monkeypatch.setenv("DOTFILES_DIR", str(other))
@@ -115,18 +122,17 @@ def test_the_repo_is_dotfiles_dir_then_the_default_and_is_re_run_with_its_own_co
     assert machine.calls[-1][1]["PYTHONPATH"].split(os.pathsep)[0] == str(other)
 
 
-def test_the_current_folder_is_never_searched_for_dotkit(machine):
+def test_the_current_folder_is_never_searched_for_dotsmith(machine):
     _fake_repo(machine.home / ".dotfiles")
     launcher.main(["plan"])
-    assert "-P" in machine.calls[-1][0]  # python -P: a ./dotkit/ in the folder you stand in is not imported
+    assert "-P" in machine.calls[-1][0]  # python -P: a ./dotsmith/ in the folder you stand in is not imported
 
 
-def test_a_repo_without_dotkit_is_an_error_not_a_wrong_run(machine, capsys):
+def test_a_repo_without_the_code_is_an_error_not_a_wrong_run(machine, capsys):
     folder = machine.home / ".dotfiles"
-    folder.mkdir()
-    (folder / "config.yaml").write_text("x: 1\n")  # sparse checkout lost dotkit/
+    _write(layout.config_file(folder), "x: 1\n")  # sparse checkout lost dotsmith/
     assert launcher.main(["plan"]) == 2 and machine.calls == []
-    assert "no dotkit/" in capsys.readouterr().err
+    assert "no dotsmith/" in capsys.readouterr().err
 
 
 def test_an_existing_folder_that_is_not_a_checkout_is_not_cloned_into(machine, capsys):
@@ -156,11 +162,11 @@ def test_yes_clones_without_asking_and_re_runs(machine, upstream, monkeypatch):
     _clone_from(monkeypatch, upstream)
     assert launcher.main(["plan", "--yes"]) == 0
     clone = machine.home / ".dotfiles"
-    assert (clone / "config.yaml").exists()
+    assert layout.config_file(clone).exists()
     assert machine.calls[-1][0][1:] == [
         "-P",
         "-m",
-        "dotkit",
+        "dotsmith",
         "plan",
         "--yes",
     ]  # --yes still goes on to the CLI
@@ -176,16 +182,16 @@ def test_on_a_terminal_it_asks_and_a_no_clones_nothing(machine, upstream, monkey
     assert f"file://{upstream}" in asked[0] and "~/.dotfiles" in asked[0]
     assert not (machine.home / ".dotfiles").exists()
     monkeypatch.setattr(launcher, "_ask", lambda q: "")  # Enter = yes
-    assert launcher.main(["plan"]) == 0 and (machine.home / ".dotfiles/config.yaml").exists()
+    assert launcher.main(["plan"]) == 0 and layout.config_file(machine.home / ".dotfiles").exists()
 
 
 def test_the_clone_is_partial_and_sparse_and_keeps_history(machine, upstream, monkeypatch):
     _clone_from(monkeypatch, upstream)
     launcher.main(["plan", "--yes"])
     clone = machine.home / ".dotfiles"
-    for wanted in ("dotkit", "home", "user", "config.yaml", "runtime-paths.txt"):
+    for wanted in (layout.CODE, layout.CONFIG, layout.USER):
         assert (clone / wanted).exists(), wanted
-    for unwanted in ("web", "tests", "specs", "windows", "seed"):
+    for unwanted in ("web", "tests", "docs", "windows"):
         assert not (clone / unwanted).exists(), unwanted
     assert _git(clone, "config", "core.sparseCheckout").strip() == "true"
     assert _git(clone, "config", "remote.origin.partialclonefilter").strip() == "blob:none"
@@ -197,7 +203,9 @@ def test_ref_pins_a_tag_and_is_not_passed_on(machine, upstream, monkeypatch):
     _clone_from(monkeypatch, upstream)
     launcher.main(["plan", "--yes", "--ref", "v1"])
     clone = machine.home / ".dotfiles"
-    assert (clone / "home/v1.txt").exists() and not (clone / "home/v2.txt").exists()
+    assert (layout.modules_dir(clone) / "v1.txt").exists() and not (
+        layout.modules_dir(clone) / "v2.txt"
+    ).exists()
     assert "--ref" not in machine.calls[-1][0] and "v1" not in machine.calls[-1][0]
 
 
@@ -241,57 +249,27 @@ def test_other_urls_are_refused(machine, monkeypatch, bad, capsys):
 
 
 def test_the_default_url_matches_install_sh():
-    pyproject = (REPO / "pyproject.toml").read_text()
+    pyproject = layout.pyproject(REPO).read_text()
     source = re.search(r'^Source = "([^"]+)"', pyproject, re.M).group(1)
-    shell = re.search(r'REPO_URL="\$\{DOTFILES_REPO:-([^}]+)\}"', (REPO / "install.sh").read_text()).group(1)
+    shell = re.search(r'REPO_URL="\$\{DOTFILES_REPO:-([^}]+)\}"', layout.installer(REPO).read_text()).group(1)
     assert shell.removesuffix(".git") == source.removesuffix(".git")
 
 
-# --- which folders (runtime-paths.txt) -------------------------------------------------------------------
+# --- which folders ------------------------------------------------------------------------------------
 
 
-def test_the_list_is_read_with_comments_dropped_and_user_and_dotkit_always_in(tmp_path):
-    (tmp_path / "runtime-paths.txt").write_text("# c\n\nhome\n  presets  \nhome\n")
-    assert sparse.read(tmp_path) == ["home", "presets", "dotkit", "user"]
-
-
-@pytest.mark.parametrize("bad", ["../etc", "/etc", "-x", "a/../b", "a b", ".git/hooks"])
-def test_unsafe_entries_are_refused(tmp_path, bad):
-    (tmp_path / "runtime-paths.txt").write_text(f"home\n{bad}\n")
-    with pytest.raises(sparse.SparseError):
-        sparse.read(tmp_path)
-
-
-def test_a_missing_list_is_an_error(tmp_path):
-    with pytest.raises(sparse.SparseError, match=r"runtime-paths\.txt"):
-        sparse.read(tmp_path)
-
-
-def test_the_shipped_list_has_what_the_code_reads_and_nothing_a_user_does_not_need():
-    listed = set(sparse.read(REPO))
-    assert {"dotkit", "user", "home", "presets", "seed", "skills", "desktop", "scripts", "data"} <= listed
-    assert not {"web", "tests", "specs", "windows", ".github"} & listed
-    # Every folder the code reads from the repo is listed: scan for `repo / "folder"` and friends.
-    used = set()
-    for source in (REPO / "dotkit").rglob("*.py"):
-        text = source.read_text()
-        used |= set(re.findall(r'(?:REPO|\brepo|ctx\.repo|home_dir\.parent)\s*/\s*"([A-Za-z0-9_-]+)"', text))
-        used |= set(re.findall(r'__file__"?\)?\.resolve\(\)\.parent\.parent\s*/\s*"([A-Za-z0-9_-]+)', text))
-    folders = {name for name in used if (REPO / name).is_dir()}
-    assert folders - {"windows"} <= listed, (
-        folders - listed
-    )  # `windows` is only for `dotsmith catalog`, a maintainer's
-
-
-def test_update_applies_a_folder_that_upstream_added_to_the_list(machine, upstream, monkeypatch):
+def test_update_checks_out_what_upstream_added_inside_the_runtime_folders_and_nothing_else(
+    machine, upstream, monkeypatch
+):
     _clone_from(monkeypatch, upstream)
     launcher.main(["plan", "--yes"])
     clone = machine.home / ".dotfiles"
-    assert not (clone / "seed").exists()
-    (upstream / "runtime-paths.txt").write_text("dotkit\nhome\nseed\nuser\n")
-    _git(upstream, "commit", "-q", "-am", "a new folder")
+    _write(upstream / "config/seed/s2.txt", "again\n")
+    _write(upstream / "web/new.html", "<html>\n")
+    _git(upstream, "add", "-A")
+    _git(upstream, "commit", "-q", "-m", "more")
     assert repo.update(clone)["merged"] == 1
-    assert (clone / "seed/s.txt").exists() and not (clone / "web").exists()
+    assert (layout.seeds_dir(clone) / "s2.txt").exists() and not (clone / "web").exists()
 
 
 def test_a_user_commit_and_an_upstream_merge_both_work_in_a_sparse_clone(machine, upstream, monkeypatch):
@@ -300,21 +278,23 @@ def test_a_user_commit_and_an_upstream_merge_both_work_in_a_sparse_clone(machine
     clone = machine.home / ".dotfiles"
     _git(clone, "config", "user.name", "Ada Lovelace")  # a merge commit needs an identity
     _git(clone, "config", "user.email", "ada@example.com")
-    (clone / "user/config.yaml").write_text("aliases: {gs: git status}\n")
+    layout.user_config(clone).write_text("aliases: {gs: git status}\n")
     _git(clone, "add", "user")
     _git(clone, "commit", "-q", "-m", "mine")
-    (upstream / "home/v3.txt").write_text("three\n")
+    (layout.modules_dir(upstream) / "v3.txt").write_text("three\n")
     _git(upstream, "add", "-A")
     _git(upstream, "commit", "-q", "-m", "three")
     assert repo.update(clone)["merged"] == 1
-    assert (clone / "home/v3.txt").exists() and (clone / "user/config.yaml").read_text().startswith("aliases")
+    assert (layout.modules_dir(clone) / "v3.txt").exists()
+    assert layout.user_config(clone).read_text().startswith("aliases")
 
 
-def test_a_full_clone_is_left_alone_by_update(tmp_path, upstream):
+def test_a_full_clone_keeps_every_folder_after_update(tmp_path, upstream):
     full = tmp_path / "full"
     _git(tmp_path, "clone", "-q", str(upstream), str(full))
-    (upstream / "runtime-paths.txt").write_text("dotkit\nuser\n")
-    _git(upstream, "commit", "-q", "-am", "narrower")
+    _write(upstream / "config/new.txt", "x\n")
+    _git(upstream, "add", "-A")
+    _git(upstream, "commit", "-q", "-m", "more")
     repo.update(full)
     assert (full / "web/index.html").exists()  # not sparse: nothing hidden
 
@@ -362,7 +342,7 @@ def test_repo_flag_clones_it_remembers_it_and_is_not_passed_to_the_cli(machine, 
     import shutil
 
     shutil.rmtree(machine.home / ".dotfiles")  # a new clone on the same machine needs no flag now
-    assert launcher.main(["plan", "--yes"]) == 0 and (machine.home / ".dotfiles/config.yaml").exists()
+    assert launcher.main(["plan", "--yes"]) == 0 and layout.config_file(machine.home / ".dotfiles").exists()
 
 
 def test_two_machines_two_repos(machine, upstream, tmp_path, monkeypatch):
@@ -386,7 +366,7 @@ def test_on_a_terminal_option_1_takes_a_pasted_url(machine, upstream, monkeypatc
     assert launcher.main(["plan"]) == 0
     assert any("Repo URL" in q for q in asked)
     assert paths.read_source()["url"] == f"file://{upstream}"
-    assert (machine.home / ".dotfiles/config.yaml").exists()
+    assert layout.config_file(machine.home / ".dotfiles").exists()
 
 
 def test_option_3_uses_the_project_repo_read_only_and_says_so(machine, upstream, monkeypatch, capsys):
@@ -405,7 +385,7 @@ def test_option_2_makes_your_own_private_copy_and_remembers_that_one(machine, up
     assert _git(clone, "remote", "get-url", "origin").strip() == f"file://{fake_gh}"
     assert _git(clone, "remote", "get-url", "upstream").strip() == f"file://{upstream}"
     assert paths.read_source()["url"] == f"file://{fake_gh}"
-    assert (clone / "user/config.yaml").exists()
+    assert layout.user_config(clone).exists()
     assert not (clone / "web").exists() and sparse.is_sparse(clone)
     assert _git(fake_gh, "rev-list", "--count", "--all").strip() == "2"  # the whole history arrived
 

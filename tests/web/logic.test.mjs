@@ -5,9 +5,9 @@ import test from "node:test";
 import {
   appStatus, change, command, customized, defaults, fromPreset, fromQuery, optionStatus, presetsFor,
   restore, shareUrl, steps, summary, toggleApp, toggleSetting, toQuery,
-} from "./logic.js";
+} from "../../web/public/logic.js";
 
-const catalog = JSON.parse(readFileSync(new URL("./catalog.json", import.meta.url)));
+const catalog = JSON.parse(readFileSync(new URL("../../web/public/catalog.json", import.meta.url)));
 const on = (s) => appStatus(catalog, s).filter((a) => a.on).map((a) => a.name);
 const app = (s, name) => appStatus(catalog, s).find((a) => a.name === name);
 
@@ -145,9 +145,9 @@ test("a closed step's summary is one short line", () => {
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
 
 test("the page makes no outside requests and has no inline script or style (CSP: 'self' only)", () => {
-  const html = read("./index.html");
-  const css = read("./style.css");
-  const js = read("./app.js");
+  const html = read("../../web/public/index.html");
+  const css = read("../../web/public/style.css");
+  const js = read("../../web/public/app.js");
   assert.ok(!/<(script|link|img|iframe)[^>]+(src|href)=["']https?:/i.test(html), "no outside src/href on a loaded tag");
   assert.ok(!/url\(\s*["']?https?:/i.test(css) && !/@import/.test(css));
   assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(html) && !/<style/i.test(html) && !/\sstyle=/.test(html));
@@ -156,14 +156,14 @@ test("the page makes no outside requests and has no inline script or style (CSP:
 });
 
 test("the page has a no-JS fallback, both themes and reduced motion", () => {
-  assert.match(read("./index.html"), /<noscript>[\s\S]*curl -fsSL https:\/\/dot\.kamal\.sh \| bash/);
-  const css = read("./style.css");
+  assert.match(read("../../web/public/index.html"), /<noscript>[\s\S]*curl -fsSL https:\/\/dot\.kamal\.sh \| bash/);
+  const css = read("../../web/public/style.css");
   assert.match(css, /prefers-color-scheme: light/);
   assert.match(css, /prefers-reduced-motion: reduce/);
 });
 
 test("no click-only elements: every control is a native input or button", () => {
-  assert.ok(!/el\("(div|span|li)"[^)]*onclick/.test(read("./app.js")));
+  assert.ok(!/el\("(div|span|li)"[^)]*onclick/.test(read("../../web/public/app.js")));
 });
 
 test("the sway window manager (spec 0016): off by default, in the link and summary, unknown names dropped", () => {

@@ -7,8 +7,8 @@ import json
 
 import pytest
 
-from dotkit.output import Output, action_of
-from dotkit.tasks.base import Change
+from dotsmith.cli.output import Output, action_of
+from dotsmith.tasks.base import Change
 
 GREEN, YELLOW, RED, DIM, RESET = "\033[32m", "\033[33m", "\033[31m", "\033[2m", "\033[0m"
 

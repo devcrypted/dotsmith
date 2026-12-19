@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from pathlib import Path
 
-from .config import Config, DnfRepo
-from .system import Facts, install_file, output, run
+from dotsmith.core.config import Config, DnfRepo
+from dotsmith.host.system import Facts, install_file, output, run
 
 REPOS = Path("/etc/yum.repos.d")
 # `from_repo` values that mean "no repository will update this package".

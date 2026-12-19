@@ -58,7 +58,7 @@ def test_the_package_metadata_is_complete_and_has_no_person_in_it():
     assert data["name"] == "dotsmith" and data["readme"] == "README.md" and data["license"] == "MIT"
     assert set(data["urls"]) >= {"Source", "Issues"}
     assert "authors" not in data and "maintainers" not in data  # public repo: no names or emails
-    assert data["scripts"]["dotsmith"] == "dotkit.launcher:main"
+    assert data["scripts"]["dotsmith"] == "dotsmith.cli.launcher:main"
 
 
 @pytest.mark.skipif(shutil.which("uv") is None, reason="uv builds the wheel")
@@ -70,10 +70,14 @@ def test_the_wheel_and_sdist_hold_the_code_and_the_license_and_nothing_else(tmp_
         pytest.skip(f"uv could not build here (offline?): {done.stderr.strip()[-200:]}")
     wheel = next(tmp_path.glob("*.whl"))
     names = zipfile.ZipFile(wheel).namelist()
-    assert all(n.startswith(("dotkit/", "dotsmith-")) for n in names), names
-    assert "dotkit/launcher.py" in names and "dotkit/sparse.py" in names
+    assert all(n.startswith(("dotsmith/", "dotsmith-")) for n in names), names
+    assert "dotsmith/cli/launcher.py" in names and "dotsmith/host/sparse.py" in names
     assert any(n.endswith("licenses/LICENSE") for n in names)
-    assert not [n for n in names if n.startswith(("dotkit/../", "web/", "tests/", "specs/", "home/"))]
+    assert not [
+        n
+        for n in names
+        if n.startswith(("web/", "tests/", "docs/", "config/", "windows/", "tools/", "user/"))
+    ]
     meta = zipfile.ZipFile(wheel).read(next(n for n in names if n.endswith("METADATA"))).decode()
     assert "Project-URL: Source, https://github.com/devcrypted/dotsmith" in meta
     assert "Author" not in meta and not re.search(r"[\w.]+@[\w-]+\.\w+", meta.split("\n\n", 1)[0])

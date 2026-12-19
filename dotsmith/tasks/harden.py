@@ -1,4 +1,4 @@
-"""Linux Mint debloat and hardening, by running scripts/mint/harden.sh.
+"""Linux Mint debloat and hardening, by running dotsmith/scripts/mint/harden.sh.
 
 The machine profile's `harden` answer (standard | aggressive) turns it on; config.yaml's
 `harden.skip` leaves sections alone everywhere. One-time: it runs again when the
@@ -12,7 +12,9 @@ import re
 from functools import partial
 from pathlib import Path
 
-from ..system import output, run
+from dotsmith.host import layout
+from dotsmith.host.system import output, run
+
 from .base import Change, Context, Task
 
 _CHANGE = re.compile(r"^\s+~ (.*?)(?: \(preview\))?$")
@@ -47,13 +49,13 @@ class Harden(Task):
             return []
         shown = "; ".join(changes[:4]) + (f"; +{len(changes) - 4} more" if len(changes) > 4 else "")
         summary = f"debloat and harden ({len(changes)} changes: {shown})"
-        ctx.note("Every hardening change: scripts/mint/harden.sh --help. Reboot to load them all.")
+        ctx.note(f"Every hardening change: {_script(ctx).name} --help. Reboot to load them all.")
         # harden.sh runs sudo itself: get the password now, before the status line starts.
         return [Change(summary, partial(run, [*_argv(ctx), "--apply", "--yes"], calls_sudo=True))]
 
 
 def _script(ctx: Context) -> Path:
-    return ctx.repo / "scripts" / "mint" / "harden.sh"
+    return layout.harden_script(ctx.repo)
 
 
 def _argv(ctx: Context) -> list[str]:

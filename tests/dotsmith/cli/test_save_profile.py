@@ -8,9 +8,11 @@ import pytest
 import yaml
 from conftest import FACTS
 
-from dotkit import cli, onboard, presets
-from dotkit.config import ConfigError, Profile, User
-from dotkit.onboard import Hardware
+from dotsmith.cli import main as cli
+from dotsmith.commands import onboard
+from dotsmith.commands.onboard import Hardware
+from dotsmith.core import presets
+from dotsmith.core.config import ConfigError, Profile, User
 
 HW = Hardware(ram_gb=16, cpus=8, desktop=True, gpu="")
 CONFIG = """\

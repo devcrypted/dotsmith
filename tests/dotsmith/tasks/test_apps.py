@@ -5,13 +5,13 @@ from dataclasses import replace
 import pytest
 from conftest import FACTS, apply
 
-from dotkit.apt import Apt
-from dotkit.config import App, Config, Deb, Nvidia, Rpm, Script
-from dotkit.dnf import Dnf
-from dotkit.system import CommandError
-from dotkit.tasks import apps, cuda
-from dotkit.tasks.apps import Apps
-from dotkit.tasks.cuda import Cuda
+from dotsmith.core.config import App, Config, Deb, Nvidia, Rpm, Script
+from dotsmith.host.system import CommandError
+from dotsmith.pkg.apt import Apt
+from dotsmith.pkg.dnf import Dnf
+from dotsmith.tasks import apps, cuda
+from dotsmith.tasks.apps import Apps
+from dotsmith.tasks.cuda import Cuda
 
 APPS = {
     "bitwarden": App(flatpak="com.bitwarden.desktop"),
@@ -149,7 +149,7 @@ def test_nvcc_version_needs_an_nvcc_that_runs(monkeypatch, tmp_path):
     ],
 )
 def test_a_running_driver_counts_as_installed(make_ctx, tmp_path, monkeypatch, loaded, flavor, expected):
-    from dotkit.tasks import nvidia
+    from dotsmith.tasks import nvidia
 
     monkeypatch.setattr(Apt, "installed", staticmethod(lambda names: set()))
     version = tmp_path / "version"

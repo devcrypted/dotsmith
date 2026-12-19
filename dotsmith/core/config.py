@@ -15,8 +15,10 @@ from typing import Any, Literal, Union, get_args, get_origin, get_type_hints
 
 import yaml
 
+from dotsmith.host import layout
+from dotsmith.host.system import PACKAGE_MANAGERS
+
 from . import rules
-from .system import PACKAGE_MANAGERS
 
 Shell = Literal["fish", "zsh", "bash"]
 
@@ -122,8 +124,8 @@ class Profile:
     gpu: bool = True  # NVIDIA driver + CUDA, only when such a GPU is present
     docker: bool = True
     heavy: bool = True  # apps marked `when: [heavy]`
-    harden: HardenLevel = "none"  # scripts/mint/harden.sh; only asked on Linux Mint
-    cinnamon: bool = False  # apply desktop/cinnamon/; only asked on a Mint Cinnamon desktop
+    harden: HardenLevel = "none"  # dotsmith/scripts/mint/harden.sh; only asked on Linux Mint
+    cinnamon: bool = False  # apply config/desktop/cinnamon/; only asked on a Mint Cinnamon desktop
     wm: WindowManager = "none"  # tiling window manager to set up beside the desktop (spec 0016)
     personas: tuple[str, ...] = ()  # names from `personas`: what this machine is used for
     skip_apps: tuple[str, ...] = ()  # names from `apps` this machine doesn't want (not asked)
@@ -160,7 +162,7 @@ class Script:
 class Rule:
     """When an option fits a machine (spec 0010). Apps and personas carry the same fields."""
 
-    # Compatibility rules (spec 0010; dotkit/rules.py): facts it requires, options it needs
+    # Compatibility rules (spec 0010; dotsmith/core/rules.py): facts it requires, options it needs
     # switched on, options it can't run with, and soft minimums such as RAM.
     requires: dict[str, tuple[str, ...]] = field(default_factory=dict)
     needs: tuple[str, ...] = ()
@@ -178,9 +180,9 @@ class Persona:
     packages: tuple[Package, ...] = ()  # packages from the distro archive
     tools: dict[str, str] = field(default_factory=dict)  # mise tools
     apps: tuple[str, ...] = ()  # names from `apps` whose `when` lists `persona`
-    modules: tuple[str, ...] = ()  # home/<module>/ to link
+    modules: tuple[str, ...] = ()  # config/modules/<module>/ to link
     aliases: dict[str, str] = field(default_factory=dict)
-    # Compatibility rules (spec 0010; dotkit/rules.py): facts it requires, options it needs
+    # Compatibility rules (spec 0010; dotsmith/core/rules.py): facts it requires, options it needs
     # switched on, options it can't run with, and soft minimums such as RAM.
     requires: dict[str, tuple[str, ...]] = field(default_factory=dict)
     needs: tuple[str, ...] = ()
@@ -212,7 +214,7 @@ class App:
     script: Script | None = None
     mise: dict[str, str] = field(default_factory=dict)
     seed: str = ""  # a folder under seed/ copied into $HOME when this app is installed
-    # Compatibility rules (spec 0010; dotkit/rules.py): facts it requires, options it needs
+    # Compatibility rules (spec 0010; dotsmith/core/rules.py): facts it requires, options it needs
     # switched on, options it can't run with, and soft minimums such as RAM.
     requires: dict[str, tuple[str, ...]] = field(default_factory=dict)
     needs: tuple[str, ...] = ()
@@ -384,18 +386,17 @@ def load(
     base: Path,
     overlay: Path | None = None,
     *,
-    home_dir: Path | None = None,
+    repo: Path | None = None,
     profile: Path | None = None,
     preset: Any = None,
-    user: Path | None = None,
 ) -> Config:
     """Read ``base``, deep-merge ``preset``, ``profile`` and then ``overlay``, and validate
-    the result. Later layers win: config.yaml < preset < ``user`` (user/config.yaml) <
-    profile.yaml < the overlay.
+    the result. Later layers win: the base < preset < the user's layer (``config.yaml`` in the
+    repo's ``user/``) < profile.yaml < the overlay.
 
     ``preset`` is a ``presets.Preset`` (its ``overlay`` and ``profile`` are merged in).
-    ``home_dir`` is the repo's ``home/`` directory; when given, module names are
-    checked against it.
+    ``repo`` is the repo root; when given, the user's layer is read from it and module and seed
+    names are checked against its folders.
     """
     data = _read(base)
     sources = [base.name]
@@ -405,9 +406,10 @@ def load(
             layer["profile"] = dict(preset.profile)
         data = merge(data, layer)
         sources.append(f"preset {preset.name}")
-    if user is not None and user.exists():  # the user's own layer (spec 0011): user/config.yaml
+    user = layout.user_config(repo) if repo is not None else None
+    if user is not None and user.exists():  # the user's own layer (spec 0011)
         data = merge(data, _read(user))
-        sources.append("user/config.yaml")
+        sources.append(user.relative_to(repo).as_posix())
     for extra in (profile, overlay):
         if extra is not None and extra.exists():
             layer = _read(extra)
@@ -420,7 +422,7 @@ def load(
         config = _convert(Config, data, "")
         if legacy:
             config = replace(config, ssh=replace(config.ssh, deprecated=True))
-        _check(config, home_dir)
+        _check(config, repo)
         if preset is not None:
             _check_preset_answers(preset, config)
     except ConfigError as exc:
@@ -594,7 +596,7 @@ def resolve(config: Config, *, nvidia_gpu: bool, family: str = "debian") -> Conf
     modules, aliases, seeds = list(config.modules), {}, list(config.seeds)
     sway = config.sway.enabled and holds["desktop"] and profile.wm == "sway"
     if sway:
-        modules.append("sway")  # home/sway/: the window manager's config files
+        modules.append("sway")  # config/modules/sway/: the window manager's config files
     for persona in personas:
         packages += names_for(persona.packages, family)
         tools.update(persona.tools)
@@ -813,7 +815,7 @@ def _check_snapshots(snapshots: Snapshots) -> None:
             raise ConfigError(f"snapshots.exclude: {path!r} must be an absolute folder other than /")
 
 
-def _check(config: Config, home_dir: Path | None) -> None:
+def _check(config: Config, repo: Path | None) -> None:
     """Cross-field rules that the type system can't express."""
     shells = config.shells
     if not shells.install:
@@ -823,8 +825,8 @@ def _check(config: Config, home_dir: Path | None) -> None:
 
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", config.ssh.key_name):
         raise ConfigError(f"ssh.key_name: {config.ssh.key_name!r} must be a plain file name (no folders)")
-    _check_modules("modules", config.modules, home_dir)
-    seed_dir = home_dir.parent / "seed" if home_dir is not None else None
+    _check_modules("modules", config.modules, repo)
+    seed_dir = layout.seeds_dir(repo) if repo is not None else None
     _check_seeds("seeds", config.seeds, seed_dir)
     for name, app in config.apps.items():
         _check_seeds(f"apps.{name}.seed", (app.seed,) if app.seed else (), seed_dir)
@@ -839,10 +841,10 @@ def _check(config: Config, home_dir: Path | None) -> None:
             raise ConfigError(f"env: invalid variable name {name!r}")
     _check_packages("packages", config.packages)
     for kind, repos in (("apt_repos", config.apt_repos), ("dnf_repos", config.dnf_repos)):
-        for name, repo in repos.items():
+        for name, definition in repos.items():
             if not _REPO_NAME.match(name):
                 raise ConfigError(f"{kind}: invalid name {name!r} (use a-z, 0-9 and -)")
-            if not repo.packages:
+            if not definition.packages:
                 raise ConfigError(f"{kind}.{name}.packages: list at least one package")
 
     for name, app in config.apps.items():
@@ -853,13 +855,13 @@ def _check(config: Config, home_dir: Path | None) -> None:
             raise ConfigError(
                 f"{where}: give at least one of apt, apt_repo, dnf, dnf_repo, flatpak, deb, rpm, script, mise"
             )
-        for kind, repo, repos in (
+        for kind, definition, repos in (
             ("apt_repo", app.apt_repo, config.apt_repos),
             ("dnf_repo", app.dnf_repo, config.dnf_repos),
         ):
-            if repo and not repo.packages:
+            if definition and not definition.packages:
                 raise ConfigError(f"{where}.{kind}.packages: list at least one package")
-            if repo and name in repos:
+            if definition and name in repos:
                 raise ConfigError(
                     f"{where}: {kind.replace('_repo', '_repos')}.{name} already exists; rename one of them"
                 )
@@ -870,7 +872,7 @@ def _check(config: Config, home_dir: Path | None) -> None:
         if clash:
             raise ConfigError(f"{where}.mise: {', '.join(clash)} is also in tools; keep one")
 
-    _check_personas(config, home_dir)
+    _check_personas(config, repo)
 
 
 def _check_packages(where: str, packages: tuple[Package, ...]) -> None:
@@ -882,14 +884,16 @@ def _check_packages(where: str, packages: tuple[Package, ...]) -> None:
 def _check_seeds(where: str, seeds: tuple[str, ...], seed_dir: Path | None) -> None:
     for seed in seeds:
         if seed_dir is not None and not (seed_dir / seed).is_dir():
-            raise ConfigError(f"{where}: no such seed {seed!r} (expected a folder seed/{seed}/)")
+            raise ConfigError(
+                f"{where}: no such seed {seed!r} (expected a folder {layout.seeds_dir(Path())}/{seed}/)"
+            )
 
 
-def _check_modules(where: str, modules: tuple[str, ...], home_dir: Path | None) -> None:
+def _check_modules(where: str, modules: tuple[str, ...], repo: Path | None) -> None:
     for module in modules:
         if module in SHELL_MODULES:
             raise ConfigError(f"{where}: {module!r} is enabled automatically by shells.install; remove it")
-        roots = [home_dir, home_dir.parent / "user" / "modules"] if home_dir is not None else []
+        roots = [layout.modules_dir(repo), layout.user_modules(repo)] if repo is not None else []
         if roots and not any((root / module).is_dir() for root in roots):
             available = sorted(
                 {p.name for root in roots if root.is_dir() for p in root.iterdir() if p.is_dir()}
@@ -904,7 +908,7 @@ def _check_aliases(where: str, aliases: dict[str, str]) -> None:
             raise ConfigError(f"{where}: invalid alias name {name!r}")
 
 
-def _check_personas(config: Config, home_dir: Path | None) -> None:
+def _check_personas(config: Config, repo: Path | None) -> None:
     versions = {tool: ("tools", version) for tool, version in config.tools.items()}
     for name, persona in config.personas.items():
         where = f"personas.{name}"
@@ -918,7 +922,7 @@ def _check_personas(config: Config, home_dir: Path | None) -> None:
             if "persona" not in config.apps[app].when:
                 raise ConfigError(f"apps.{app}.when: add `persona` ({where} lists this app)")
         _check_packages(f"{where}.packages", persona.packages)
-        _check_modules(f"{where}.modules", persona.modules, home_dir)
+        _check_modules(f"{where}.modules", persona.modules, repo)
         _check_aliases(f"{where}.aliases", persona.aliases)
         # Personas combine, so a tool must have one version wherever it is named.
         for tool, version in persona.tools.items():

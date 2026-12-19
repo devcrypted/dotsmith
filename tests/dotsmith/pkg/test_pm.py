@@ -6,9 +6,9 @@ from dataclasses import replace
 
 from conftest import FACTS
 
-from dotkit.apt import Apt
-from dotkit.dnf import Dnf
-from dotkit.pm import package_manager
+from dotsmith.pkg.apt import Apt
+from dotsmith.pkg.dnf import Dnf
+from dotsmith.pkg.pm import package_manager
 
 FEDORA = replace(FACTS, distro="fedora", distro_id="fedora", codename="", version="43", family="fedora")
 

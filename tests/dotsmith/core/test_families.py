@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from dotkit.config import (
+from dotsmith.core.config import (
     App,
     AptRepo,
     Config,
@@ -22,6 +22,7 @@ from dotkit.config import (
     load,
     resolve,
 )
+from dotsmith.host import layout
 
 
 def _load(tmp_path: Path, text: str) -> Config:
@@ -165,8 +166,8 @@ def test_an_rpm_download_is_declared_like_a_deb(tmp_path):
 
 
 def test_tasks_name_the_packages_each_family_calls_them(make_ctx):
-    from dotkit.config import names_for
-    from dotkit.tasks.ssh import Ssh
+    from dotsmith.core.config import names_for
+    from dotsmith.tasks.ssh import Ssh
 
     wanted = Ssh().packages(make_ctx())
     assert names_for(wanted, "debian") == ["openssh-client"]
@@ -174,9 +175,9 @@ def test_tasks_name_the_packages_each_family_calls_them(make_ctx):
 
 
 def test_the_packages_task_installs_each_tasks_names_for_this_family(make_ctx, monkeypatch):
-    from dotkit.dnf import Dnf
-    from dotkit.system import Facts
-    from dotkit.tasks.packages import Packages
+    from dotsmith.host.system import Facts
+    from dotsmith.pkg.dnf import Dnf
+    from dotsmith.tasks.packages import Packages
 
     fedora = replace(
         make_ctx().facts, distro="fedora", distro_id="fedora", codename="", version="43", family="fedora"
@@ -212,7 +213,7 @@ def test_the_other_familys_own_source_is_used_when_the_script_is_not_for_it():
 
 @pytest.mark.parametrize("family", ["debian", "fedora"])
 def test_every_app_in_config_yaml_installs_on_each_family_or_says_it_does_not(family):
-    config = load(Path("config.yaml"))
+    config = load(layout.config_file(layout.REPO))
     stuck = [
         name
         for name, app in config.apps.items()
@@ -223,7 +224,7 @@ def test_every_app_in_config_yaml_installs_on_each_family_or_says_it_does_not(fa
 
 @pytest.mark.parametrize("family", ["debian", "fedora"])
 def test_every_package_in_config_yaml_is_named_or_left_out_on_purpose_for_each_family(family):
-    config = load(Path("config.yaml"))
+    config = load(layout.config_file(layout.REPO))
     undecided = gaps(
         replace(config, profile=Profile(role="desktop", personas=tuple(config.personas))),
         family,

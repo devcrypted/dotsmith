@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+
 from tools import scopes
 
 KINDS = {"code", "data", "quality", "knowledge", "agents", "repo", "ops"}

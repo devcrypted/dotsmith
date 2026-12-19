@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from dotkit import repo as dotrepo
+from dotsmith.commands import repo as dotrepo
+from dotsmith.host import layout
 
 
 def git(cwd: Path, *argv: str) -> str:
@@ -24,9 +25,9 @@ def repos(tmp_path, monkeypatch):
     up = tmp_path / "upstream"
     up.mkdir()
     git(up, "init", "-q", "-b", "main")
-    (up / "config.yaml").write_text("upgrade: true\n")
-    (up / "home").mkdir()
-    (up / "home" / "README").write_text("generic\n")
+    layout.modules_dir(up).mkdir(parents=True)
+    layout.config_file(up).write_text("upgrade: true\n")
+    (layout.modules_dir(up) / "README").write_text("generic\n")
     git(up, "add", ".")
     git(up, "commit", "-qm", "upstream: first")
     mine = tmp_path / "mine"
@@ -37,7 +38,7 @@ def repos(tmp_path, monkeypatch):
 def test_init_creates_the_user_layer_and_names_the_upstream(repos):
     up, mine = repos
     result = dotrepo.init(mine, upstream=str(up))
-    assert (mine / "user" / "config.yaml").exists() and (mine / "user" / "modules").is_dir()
+    assert (layout.user_config(mine)).exists() and (layout.user_modules(mine)).is_dir()
     assert git(mine, "remote", "get-url", "upstream").strip() == str(up)
     assert result["private_copy"] is False  # origin is still the shared repo
 
@@ -56,32 +57,32 @@ def test_init_private_renames_origin_and_creates_a_private_copy_with_gh(repos, m
 def test_update_merges_upstream_into_a_copy_with_user_changes(repos):
     up, mine = repos
     dotrepo.init(mine, upstream=str(up))
-    (mine / "user" / "config.yaml").write_text("aliases: {hi: echo hi}\n")
+    (layout.user_config(mine)).write_text("aliases: {hi: echo hi}\n")
     git(mine, "add", "user")
     git(mine, "commit", "-qm", "mine: my alias")
-    (up / "config.yaml").write_text("upgrade: false\n")
+    (layout.config_file(up)).write_text("upgrade: false\n")
     git(up, "commit", "-qam", "upstream: a fix")
     result = dotrepo.update(mine)
     assert result["merged"] == 1
-    assert (mine / "config.yaml").read_text() == "upgrade: false\n"
-    assert (mine / "user" / "config.yaml").read_text() == "aliases: {hi: echo hi}\n"
+    assert (layout.config_file(mine)).read_text() == "upgrade: false\n"
+    assert (layout.user_config(mine)).read_text() == "aliases: {hi: echo hi}\n"
 
 
 def test_update_stops_on_local_edits_outside_user_and_loses_nothing(repos):
     up, mine = repos
     dotrepo.init(mine, upstream=str(up))
-    (mine / "home" / "README").write_text("edited in place\n")
-    with pytest.raises(dotrepo.RepoError, match=r"home/README.*dots edit"):
+    (layout.modules_dir(mine) / "README").write_text("edited in place\n")
+    with pytest.raises(dotrepo.RepoError, match=r"config/modules/README.*dots edit"):
         dotrepo.update(mine)
-    assert (mine / "home" / "README").read_text() == "edited in place\n"
+    assert (layout.modules_dir(mine) / "README").read_text() == "edited in place\n"
 
 
 def test_update_backs_out_of_a_conflict(repos):
     up, mine = repos
     dotrepo.init(mine, upstream=str(up))
-    (mine / "config.yaml").write_text("upgrade: mine\n")
+    (layout.config_file(mine)).write_text("upgrade: mine\n")
     git(mine, "commit", "-qam", "mine: edited upstream's file")
-    (up / "config.yaml").write_text("upgrade: theirs\n")
+    (layout.config_file(up)).write_text("upgrade: theirs\n")
     git(up, "commit", "-qam", "upstream: same line")
     with pytest.raises(dotrepo.RepoError, match=r"conflict.*config\.yaml"):
         dotrepo.update(mine)
@@ -92,13 +93,13 @@ def test_save_commits_only_the_user_layer_after_the_check(repos, monkeypatch):
     up, mine = repos
     dotrepo.init(mine, upstream=str(up))
     monkeypatch.setattr(dotrepo, "check", lambda repo, paths=None: {"ok": True, "findings": ""})
-    (mine / "user" / "config.yaml").write_text("aliases: {hi: echo hi}\n")
-    (mine / "home" / "README").write_text("edited in place\n")
+    (layout.user_config(mine)).write_text("aliases: {hi: echo hi}\n")
+    (layout.modules_dir(mine) / "README").write_text("edited in place\n")
     result = dotrepo.save(mine, message="My alias")
     assert result["committed"] == ["user/config.yaml"]
-    assert result["outside_user"] == ["home/README"]
+    assert result["outside_user"] == ["config/modules/README"]
     assert git(mine, "log", "-1", "--format=%s").strip() == "My alias"
-    assert "home/README" in git(mine, "status", "--porcelain")  # left for the user to decide
+    assert "config/modules/README" in git(mine, "status", "--porcelain")  # left for the user to decide
 
 
 def test_save_refuses_when_the_check_finds_secrets(repos, monkeypatch):
@@ -107,7 +108,7 @@ def test_save_refuses_when_the_check_finds_secrets(repos, monkeypatch):
     monkeypatch.setattr(
         dotrepo, "check", lambda repo, paths=None: {"ok": False, "findings": "token in user/x"}
     )
-    (mine / "user" / "x").write_text("x\n")
+    (layout.user_dir(mine) / "x").write_text("x\n")
     with pytest.raises(dotrepo.RepoError, match="token in user/x"):
         dotrepo.save(mine, message="x")
     assert "x" not in git(mine, "log", "--format=%s")
@@ -116,16 +117,16 @@ def test_save_refuses_when_the_check_finds_secrets(repos, monkeypatch):
 def test_save_never_pushes_to_the_shared_upstream(repos, monkeypatch):
     _up, mine = repos
     monkeypatch.setattr(dotrepo, "check", lambda repo, paths=None: {"ok": True, "findings": ""})
-    (mine / "user").mkdir()
-    (mine / "user" / "x").write_text("x\n")
+    (layout.user_dir(mine)).mkdir()
+    (layout.user_dir(mine) / "x").write_text("x\n")
     with pytest.raises(dotrepo.RepoError, match="dots init --private"):
         dotrepo.save(mine, message="x", push=True)
 
 
 def test_check_runs_the_secret_and_pii_hooks_on_the_user_files(repos, monkeypatch):
     _up, mine = repos
-    (mine / "user").mkdir()
-    (mine / "user" / "config.yaml").write_text("x: 1\n")
+    (layout.user_dir(mine)).mkdir()
+    (layout.user_config(mine)).write_text("x: 1\n")
     seen = []
 
     def fake(argv, cwd):

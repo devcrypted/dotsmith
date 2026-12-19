@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write data/nvidia-gpus.json from NVIDIA's supported-gpus.json (spec 0010).
+"""Write config/data/nvidia-gpus.json from NVIDIA's supported-gpus.json (spec 0010).
 
 NVIDIA ships the file with its driver, e.g. /usr/share/doc/nvidia-kernel-common-<ver>/
 supported-gpus.json on Ubuntu or the `supported-gpus/` folder of the .run installer.
@@ -7,7 +7,7 @@ Only the exceptions are kept: GPUs whose last driver is the 580 branch (`legacy`
 GPUs left on older branches (`unsupported`). Anything else, including IDs newer than the
 file, uses the current driver.
 
-    scripts/nvidia-gpu-table.py /path/to/supported-gpus.json > data/nvidia-gpus.json
+    tools/nvidia-gpu-table.py /path/to/supported-gpus.json > config/data/nvidia-gpus.json
 """
 
 import json

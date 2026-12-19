@@ -7,9 +7,9 @@ from dataclasses import replace
 import pytest
 from conftest import FACTS
 
-from dotkit.apt import Apt
-from dotkit.dnf import Dnf
-from dotkit.tasks import docker, mise, nvidia
+from dotsmith.pkg.apt import Apt
+from dotsmith.pkg.dnf import Dnf
+from dotsmith.tasks import docker, mise, nvidia
 
 FEDORA = replace(FACTS, distro="fedora", distro_id="fedora", codename="", version="43", family="fedora")
 KEYRING = "/etc/apt/keyrings"

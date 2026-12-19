@@ -10,9 +10,11 @@ from typing import Any
 
 import yaml
 
-from .paths import machine_dir
+from dotsmith.core.paths import machine_dir
+from dotsmith.host import layout
+from dotsmith.tasks.base import Context
+
 from .repo import USER_CONFIG
-from .tasks.base import Context
 
 LIMIT = 10  # results per source
 HELD_BACK = {
@@ -38,7 +40,7 @@ def _read(path: Path) -> dict[str, Any]:
 
 def _write_user(ctx: Context, data: dict[str, Any]) -> None:
     """user/config.yaml, keeping its leading comment block."""
-    path = ctx.repo / "user" / "config.yaml"
+    path = layout.user_config(ctx.repo)
     lines = path.read_text().splitlines(keepends=True) if path.exists() else USER_CONFIG.splitlines(True)
     header = "".join(line for line in _leading_comments(lines))
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -109,7 +111,7 @@ def search(ctx: Context, term: str) -> dict[str, Any]:
 
 def _held_back(ctx: Context, name: str) -> str | None:
     """Why a catalogue app isn't selected on this machine, or None when it is."""
-    from .config import Profile, _selected
+    from dotsmith.core.config import Profile, _selected
 
     if name in _selected(ctx.config, ctx.facts.nvidia_gpu)[5]:
         return None
@@ -142,7 +144,7 @@ def add(ctx: Context, name: str) -> dict[str, Any]:
             "name": name,
             "how": f"catalogue: {reason}" if reason else "catalogue: already on this machine",
         }
-    data = _read(ctx.repo / "user" / "config.yaml")
+    data = _read(layout.user_config(ctx.repo))
     if _mise_has(name):
         data.setdefault("tools", {})[name] = "latest"
         how = "tool: added to user/config.yaml (mise)"
@@ -160,7 +162,7 @@ def add(ctx: Context, name: str) -> dict[str, Any]:
 
 
 def remove(ctx: Context, name: str) -> dict[str, Any]:
-    data = _read(ctx.repo / "user" / "config.yaml")
+    data = _read(layout.user_config(ctx.repo))
     for section in ("tools", "apps"):
         if name in data.get(section, {}):
             del data[section][name]

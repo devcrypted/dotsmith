@@ -9,9 +9,10 @@ import pytest
 import yaml
 from conftest import write
 
-from dotkit import files, repo, software
-from dotkit.config import Config, Shells
-from dotkit.tasks.links import desired_links
+from dotsmith.commands import files, repo, software
+from dotsmith.core.config import Config, Shells
+from dotsmith.host import layout
+from dotsmith.tasks.links import desired_links
 
 
 def git(cwd, *argv):
@@ -27,7 +28,7 @@ def ctx(make_ctx, monkeypatch):
     monkeypatch.setattr(repo, "check", clean)
     monkeypatch.setattr(files, "check", clean)
     c = make_ctx(Config(shells=Shells(default="bash", install=("bash",)), modules=("ghostty",)))
-    write(c.repo / "home/ghostty/.config/ghostty/config.ghostty", "theme = Dracula\n")
+    write(layout.modules_dir(c.repo) / "ghostty/.config/ghostty/config.ghostty", "theme = Dracula\n")
     git(c.repo, "init", "-q", "-b", "main")
     git(c.repo, "add", ".")
     git(c.repo, "commit", "-qm", "upstream")
@@ -61,7 +62,9 @@ def test_use_a_different_ghostty_theme(ctx):
     mine = ctx.repo / edited["source"]
     mine.write_text("theme = Catppuccin Mocha\n")
     assert config.read_text() == "theme = Catppuccin Mocha\n"  # 3. applied through the link
-    assert (ctx.repo / "home/ghostty/.config/ghostty/config.ghostty").read_text() == "theme = Dracula\n"
+    assert (
+        layout.modules_dir(ctx.repo) / "ghostty/.config/ghostty/config.ghostty"
+    ).read_text() == "theme = Dracula\n"
     result = repo.save(ctx.repo, message="ghostty: Catppuccin Mocha")  # 4. only user/ is committed
     assert result["committed"] == ["user/modules/ghostty/.config/ghostty/config.ghostty"]
     _committed_and_not_pushed(ctx, "ghostty: Catppuccin Mocha")
@@ -70,6 +73,6 @@ def test_use_a_different_ghostty_theme(ctx):
 def test_install_a_tool(ctx, monkeypatch):
     monkeypatch.setattr(software, "_mise_has", lambda name: name == "ripgrep")
     software.add(ctx, "ripgrep")  # 2. software goes into the repo, not apt
-    assert yaml.safe_load((ctx.repo / "user/config.yaml").read_text())["tools"] == {"ripgrep": "latest"}
+    assert yaml.safe_load((layout.user_config(ctx.repo)).read_text())["tools"] == {"ripgrep": "latest"}
     repo.save(ctx.repo, message="add ripgrep")  # 4. save
     _committed_and_not_pushed(ctx, "add ripgrep")

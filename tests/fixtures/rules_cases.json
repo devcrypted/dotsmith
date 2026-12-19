@@ -1,5 +1,5 @@
 {
-  "about": "Shared compatibility-rule cases (spec 0010). tests/test_rules.py and web/public/rules.test.mjs both run every case, so the installer and the website always agree.",
+  "about": "Shared compatibility-rule cases (spec 0010). tests/dotsmith/core/test_rules.py and tests/web/rules.test.mjs both run every case, so the installer and the website always agree.",
   "cases": [
     {
       "name": "x86-only app on an ARM machine",

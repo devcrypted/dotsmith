@@ -15,7 +15,7 @@ const SCRIPTS = {
   windows: "/windows/install.ps1",
 };
 
-// A setup link (spec 0014): the same checks as dotkit/link.py, so nothing else reaches a shell.
+// A setup link (spec 0014): the same checks as dotsmith/core/link.py, so nothing else reaches a shell.
 const LINK_MAX = 2048;
 const LINK_SAFE = /^[A-Za-z0-9.,=&+\-_]*$/;
 const SCRIPT_HEADERS = {

@@ -192,14 +192,14 @@ rm -rf /tmp/e2e-dist /tmp/e2e-up.git /tmp/e2e-wheel-dots
 uv build --out-dir /tmp/e2e-dist . >/dev/null
 git clone -q --bare . /tmp/e2e-up.git && git -C /tmp/e2e-up.git config uploadpack.allowFilter true
 uv tool install --force /tmp/e2e-dist/*.whl >/dev/null
-[[ ! -e ~/.local/share/uv/tools/dotsmith/config.yaml ]] || fail "the wheel carries data it should not"
+[[ -z "$(find ~/.local/share/uv/tools/dotsmith -path '*/site-packages/config' -o -path '*/site-packages/user' 2>/dev/null)" ]] || fail "the wheel carries data it should not"
 if DOTFILES_DIR=/tmp/e2e-wheel-dots DOTFILES_REPO=file:///tmp/e2e-up.git dotsmith --config "$cfg" plan </dev/null >/tmp/out 2>&1; then
   fail "the launcher cloned without a terminal or --yes"
 fi
 [[ ! -e /tmp/e2e-wheel-dots ]] || fail "the launcher cloned without being allowed to"
 DOTFILES_DIR=/tmp/e2e-wheel-dots DOTFILES_REPO=file:///tmp/e2e-up.git dotsmith --config "$cfg" plan --yes </dev/null | tee /tmp/out
-[[ -f /tmp/e2e-wheel-dots/config.yaml && -f /tmp/e2e-wheel-dots/runtime-paths.txt && -d /tmp/e2e-wheel-dots/home ]] || fail "the clone lacks what a user needs"
-for gone in web tests specs windows .github; do [[ ! -e /tmp/e2e-wheel-dots/$gone ]] || fail "the clone holds $gone/"; done
+[[ -f /tmp/e2e-wheel-dots/config/config.yaml && -d /tmp/e2e-wheel-dots/config/modules && -f /tmp/e2e-wheel-dots/dotsmith/__main__.py ]] || fail "the clone lacks what a user needs"
+for gone in web tests docs windows tools .github; do [[ ! -e /tmp/e2e-wheel-dots/$gone ]] || fail "the clone holds $gone/"; done
 # CI checks out with --depth 1, so the mirror itself can be shallow: only a clone shallower than its source is wrong.
 [[ -e /tmp/e2e-up.git/shallow || ! -e /tmp/e2e-wheel-dots/.git/shallow ]] || fail "the clone is shallow: update could not merge"
 pass "pypi: the wheel clones a sparse ~/.dotfiles on first use and plans from it"
@@ -216,7 +216,7 @@ cat install.sh | DOTSMITH_HOME=/tmp/e2e-curl-home DOTFILES_DIR=/tmp/e2e-curl-dot
   cat /tmp/out
   fail "install.sh could not clone and plan"
 }
-[[ -d /tmp/e2e-curl-dots/dotkit && ! -e /tmp/e2e-curl-dots/web ]] || fail "install.sh did not clone sparse"
+[[ -d /tmp/e2e-curl-dots/dotsmith && ! -e /tmp/e2e-curl-dots/web ]] || fail "install.sh did not clone sparse"
 grep -q 'url: "file:///tmp/e2e-up.git"' /tmp/e2e-curl-home/source.yaml || fail "install.sh did not remember the repo"
 # save-profile keeps this machine's answers in the fork; a rebuilt machine uses them with only its identity of its own.
 dotsmith --config "$cfg" save-profile e2e-laptop -y </dev/null | tee /tmp/out

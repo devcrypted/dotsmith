@@ -37,18 +37,18 @@ A package may import only packages to its left. `tests/repo/` checks every impor
 
 | Package | Holds | Rule |
 | --- | --- | --- |
-| `host/` | `system`, `hardware`, `progress`, `fsops`, `sparse` | Talks to the OS: processes, files, detection. Knows nothing of config. |
-| `core/` | `layout`, `paths`, `rules`, `state`, `config`, `presets`, `link`, `render`, `completion`, `catalog` | The model: schema, rules, rendering. No installs. |
+| `host/` | `layout`, `system`, `hardware`, `progress`, `fsops`, `sparse` | The lowest layer: the machine, the filesystem, where the repo's files are. Knows nothing of config. |
+| `core/` | `paths`, `rules`, `state`, `config`, `presets`, `link`, `render`, `completion`, `catalog` | The model: schema, rules, rendering. No installs. |
 | `pkg/` | `pm`, `apt`, `dnf` | Package-manager backends; tasks use `ctx.pm`, never apt or dnf directly. |
 | `tasks/` | `base`, one file per task, `skill_links`, `ssh_key` | Plan, then apply. `__init__.py` holds the run order. |
 | `commands/` | `repo`, `files`, `adopt`, `software`, `reinstall`, `onboard`, `hooks` | What a subcommand does. |
 | `cli/` | `main`, `launcher`, `output` | Argument parsing, output, the PyPI entry point. |
 | `scripts/` | `mint/harden.sh`, `mint/cinnamon-capture.sh` | Shell code that runs on machines. |
 
-- `core/layout.py` is the only place a repo path is written (`config/config.yaml`, `config/modules`, …).
+- `host/layout.py` is the only place a repo path is written (`config/config.yaml`, `config/modules`, …).
   Everything else asks it. A literal repo path anywhere else fails `tests/repo/`.
 - Bootstrap modules import only the standard library (they run before anything is installed):
-  `cli/launcher`, `core/paths`, `core/layout`, `host/sparse`, `commands/repo`.
+  `cli/launcher`, `core/paths`, `host/layout`, `host/sparse`, `commands/repo`.
 - No package names, URLs or versions for user software in Python: that is data in `config/`.
 
 ## `config/`: data
@@ -96,7 +96,7 @@ scopes, layering, docs, hooks), `tests/e2e/` (Docker installs), `tests/fixtures/
 5. **Docs.** Edit every file the spec's *Docs to update* lists, in the tense of the finished work.
 6. **Tests.** Write the failing test in the scope's test folder; run it; see it fail.
 7. **Code.** Make it pass.
-8. **Check.** Run every check in `AGENTS.md`, set the spec `done`, one scope per commit, prefixed `scope:`.
+8. **Verify.** Run every check in `AGENTS.md`, set the spec `done`, one scope per commit, prefixed `scope:`.
 
 The `PreToolUse` hook (`.claude/hooks/guard.py`) refuses an edit that skips steps 4 to 6; CI repeats the
 check on every push (`tools/docs_first.py`), because a hook only sees an agent's own edit tools.

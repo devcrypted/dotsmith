@@ -6,7 +6,8 @@ import subprocess
 import tempfile
 from functools import partial
 
-from ..system import run
+from dotsmith.host.system import run
+
 from .base import Change, Context, Task
 
 DROP_IN = "/etc/sudoers.d/90-dotfiles"

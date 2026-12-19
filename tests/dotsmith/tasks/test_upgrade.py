@@ -7,12 +7,13 @@ import argparse
 import pytest
 from conftest import apply
 
-from dotkit import cli, reinstall
-from dotkit.apt import Apt, has_remote_source
-from dotkit.config import App, AptRepo, Config, ConfigError, Deb, Script
-from dotkit.tasks import Change, Task, apps, mise
-from dotkit.tasks.apps import Apps
-from dotkit.tasks.mise import Mise
+from dotsmith.cli import main as cli
+from dotsmith.commands import reinstall
+from dotsmith.core.config import App, AptRepo, Config, ConfigError, Deb, Script
+from dotsmith.pkg.apt import Apt, has_remote_source
+from dotsmith.tasks import Change, Task, apps, mise
+from dotsmith.tasks.apps import Apps
+from dotsmith.tasks.mise import Mise
 
 APPS = {
     "bitwarden": App(deb=Deb(package="bitwarden", url={"amd64": "https://x/bw.deb"})),
@@ -140,8 +141,8 @@ def test_reinstall_on_fedora_uses_the_dnf_sources_and_names_dnf(make_ctx):
 
     from conftest import FACTS
 
-    from dotkit.config import DnfRepo, Rpm
-    from dotkit.dnf import Dnf
+    from dotsmith.core.config import DnfRepo, Rpm
+    from dotsmith.pkg.dnf import Dnf
 
     fedora = replace(FACTS, distro="fedora", distro_id="fedora", codename="", version="43", family="fedora")
     config = Config(
@@ -164,8 +165,8 @@ def test_the_system_upgrade_names_the_machines_package_manager(make_ctx):
 
     from conftest import FACTS
 
-    from dotkit.dnf import Dnf
-    from dotkit.tasks.upgrade import Upgrade
+    from dotsmith.pkg.dnf import Dnf
+    from dotsmith.tasks.upgrade import Upgrade
 
     assert [c.summary for c in Upgrade().plan(make_ctx())] == ["apt full upgrade"]
     fedora = replace(FACTS, distro="fedora", distro_id="fedora", codename="", version="43", family="fedora")

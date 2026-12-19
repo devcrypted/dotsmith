@@ -3,13 +3,14 @@ from __future__ import annotations
 import pytest
 from conftest import write
 
-from dotkit.adopt import AdoptError, adopt
+from dotsmith.commands.adopt import AdoptError, adopt
+from dotsmith.host import layout
 
 
 @pytest.fixture
 def env(tmp_path):
     home, repo = tmp_path / "home", tmp_path / "repo"
-    config = write(repo / "config.yaml", "shells: {default: fish, install: [fish]}\nmodules: [git]\n")
+    config = write(layout.config_file(repo), "shells: {default: fish, install: [fish]}\nmodules: [git]\n")
     home.mkdir()
 
     def run(*paths, module=None):
@@ -25,7 +26,7 @@ def test_adopts_directory_links_back_and_enables_module(env):
     messages = run(".config/htop")
     for rel in (".config/htop/htoprc", ".config/htop/sub/extra"):
         assert (home / rel).is_symlink()
-        assert (home / rel).resolve() == repo / "home/htop" / rel
+        assert (home / rel).resolve() == layout.modules_dir(repo) / "htop" / rel
     assert "modules: [git, htop]" in config.read_text()
     assert messages[-1] == "next: git add home/htop config.yaml && git commit"
 
@@ -34,7 +35,7 @@ def test_single_file_in_config_uses_stem_as_module(env):
     home, repo, _, run = env
     write(home / ".config/starship.toml")
     run(".config/starship.toml")
-    assert (repo / "home/starship/.config/starship.toml").is_file()
+    assert (layout.modules_dir(repo) / "starship/.config/starship.toml").is_file()
 
 
 def test_home_dotfile_needs_explicit_module(env):
@@ -43,7 +44,7 @@ def test_home_dotfile_needs_explicit_module(env):
     with pytest.raises(AdoptError, match="pass --module"):
         run(".wgetrc")
     run(".wgetrc", module="wget")
-    assert (repo / "home/wget/.wgetrc").is_file()
+    assert (layout.modules_dir(repo) / "wget/.wgetrc").is_file()
 
 
 def test_shell_modules_are_not_added_to_config(env):
@@ -57,7 +58,7 @@ def test_nothing_moves_when_any_destination_exists(env):
     home, repo, _, run = env
     write(home / ".config/htop/a")
     write(home / ".config/htop/b")
-    write(repo / "home/htop/.config/htop/b")
+    write(layout.modules_dir(repo) / "htop/.config/htop/b")
     with pytest.raises(AdoptError, match="already in the repo"):
         run(".config/htop")
     assert not (home / ".config/htop/a").is_symlink()

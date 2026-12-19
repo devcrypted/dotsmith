@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from conftest import apply, write
 
-from dotkit.config import Config, Shells
-from dotkit.fsops import BLOCK_START
-from dotkit.tasks import shells
-from dotkit.tasks.shells import _rc_change
+from dotsmith.core.config import Config, Shells
+from dotsmith.host.fsops import BLOCK_START
+from dotsmith.tasks import shells
+from dotsmith.tasks.shells import _rc_change
 
 
 def _ctx(make_ctx):

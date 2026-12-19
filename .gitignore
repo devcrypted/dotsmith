@@ -12,6 +12,8 @@ config.local.ghostty
 *.kdbx
 .netrc
 .claude/settings.local.json
+# The spec the current work belongs to (spec 0020): one line, local to a checkout.
+.claude/active-spec
 # Written by Pester's CI mode
 testResults.xml
 __pycache__/

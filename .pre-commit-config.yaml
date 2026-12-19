@@ -53,7 +53,7 @@ repos:
         # Own venv: `python3` on PATH may be a mise/pyenv build without PyYAML.
         language: python
         additional_dependencies: [pyyaml]
-        entry: python -m dotkit.hooks
+        entry: python -m dotsmith.commands.hooks
         types: [text]
         stages: [pre-commit, commit-msg]
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -147,4 +147,4 @@ repos:
         additional_dependencies: [pytest, pyyaml, argcomplete]
         entry: python -m pytest -q
         pass_filenames: false
-        files: ^(dotkit/|tests/|home/|config\.yaml|cloud\.yaml|FEATURES\.md)
+        files: ^(dotsmith/|tests/|config/|docs/features\.md)

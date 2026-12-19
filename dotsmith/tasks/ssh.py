@@ -8,10 +8,11 @@ from __future__ import annotations
 
 from functools import partial
 
-from ..config import Named
-from ..sshkey import warn_deprecated
-from ..system import run
+from dotsmith.core.config import Named
+from dotsmith.host.system import run
+
 from .base import Change, Context, Task
+from .ssh_key import warn_deprecated
 
 
 class Ssh(Task):

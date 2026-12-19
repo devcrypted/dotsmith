@@ -6,8 +6,9 @@ import shutil
 import tomllib
 from functools import partial
 
-from ..config import AptRepo, DnfRepo
-from ..system import output, run
+from dotsmith.core.config import AptRepo, DnfRepo
+from dotsmith.host.system import output, run
+
 from .base import Change, Context, Task
 
 REPO = "mise"

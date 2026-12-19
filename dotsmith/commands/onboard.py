@@ -17,10 +17,11 @@ from typing import TextIO
 
 import yaml
 
-from . import skills, system
-from .config import Config, ConfigError, Profile, User
-from .presets import Preset
-from .system import Facts
+from dotsmith.core.config import Config, ConfigError, Profile, User
+from dotsmith.core.presets import Preset
+from dotsmith.host import system
+from dotsmith.host.system import Facts
+from dotsmith.tasks import skill_links
 
 HEADER = """\
 # This machine's answers to ./install.sh onboarding. Gitignored: each machine has its own,
@@ -32,8 +33,8 @@ COMMENTS = {
     "gpu": "NVIDIA driver + CUDA (only used when an NVIDIA GPU is present)",
     "docker": "Docker Engine",
     "heavy": "apps marked `when: [heavy]` in config.yaml",
-    "harden": "none | standard | aggressive: scripts/mint/harden.sh (Linux Mint only)",
-    "cinnamon": "apply the saved Cinnamon desktop look in desktop/cinnamon/",
+    "harden": "none | standard | aggressive: dotsmith/scripts/mint/harden.sh (Linux Mint only)",
+    "cinnamon": "apply the saved Cinnamon desktop look in config/desktop/cinnamon/",
     "wm": "none | sway: set up the sway tiling window manager beside the desktop",
     "personas": "toolsets from `personas` in config.yaml",
     "skip_apps": "apps from config.yaml this machine doesn't want",
@@ -224,7 +225,7 @@ def onboard(
             harden = ask.choice(
                 "Debloat and harden Linux Mint? Standard removes unused preinstalled apps and "
                 "crash reporters, turns on the firewall and kernel hardening; aggressive also "
-                "removes LibreOffice, Firefox and more (details: scripts/mint/harden.sh --help).",
+                "removes LibreOffice, Firefox and more (details: dotsmith/scripts/mint/harden.sh --help).",
                 {"s": "standard", "a": "aggressive", "n": "none"},
                 harden,
             )
@@ -238,7 +239,7 @@ def onboard(
         if ask := asking("cinnamon"):
             cinnamon = ask.yes(
                 "Apply the saved Cinnamon desktop (panel and applets, themes, icons, shortcuts, "
-                "gestures from desktop/cinnamon/)? It replaces this desktop's current look.",
+                "gestures from config/desktop/cinnamon/)? It replaces this desktop's current look.",
                 cinnamon,
             )
     if role != "desktop" or facts.wsl:
@@ -254,7 +255,7 @@ def onboard(
                 {"s": "sway", "n": "none"},
                 wm,
             )
-    tools = skills.found(config, Path.home())
+    tools = skill_links.found(config, Path.home())
     if "ai_skill" in given:
         ai_skill = given["ai_skill"]
     else:
@@ -345,7 +346,9 @@ def save(
             *(f"  {k}: {json.dumps(v, ensure_ascii=False)}\n" for k, v in asdict(user).items()),
         ]
     if preset:
-        lines.append(f"preset: {ref or preset.name}  # presets/{preset.name}.yaml; --preset none clears it\n")
+        lines.append(
+            f"preset: {ref or preset.name}  # config/presets/{preset.name}.yaml; --preset none clears it\n"
+        )
     own = {
         k: v
         for k, v in asdict(profile).items()

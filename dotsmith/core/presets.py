@@ -1,4 +1,4 @@
-"""Presets: shareable base profiles in presets/<name>.yaml.
+"""Presets: shareable base profiles in config/presets/<name>.yaml.
 
 A preset sits between config.yaml and this machine's own answers (see `config.load`),
 so improving a preset reaches every machine that uses it while their customizations

@@ -4,18 +4,18 @@ from __future__ import annotations
 
 import re
 import subprocess
-from pathlib import Path
 
 import pytest
 from conftest import write
 
-from dotkit import skills
-from dotkit.config import AiTool, Config, Profile, load
-from dotkit.tasks import TASKS
-from dotkit.tasks.skill import Skill
+from dotsmith.core.config import AiTool, Config, Profile, load
+from dotsmith.host import layout
+from dotsmith.tasks import TASKS
+from dotsmith.tasks import skill_links as skills
+from dotsmith.tasks.skill import Skill
 
-REPO = Path(__file__).resolve().parent.parent
-SKILL = REPO / "skills" / "dotsmith" / "SKILL.md"
+REPO = layout.REPO
+SKILL = layout.skills_dir(REPO) / "dotsmith" / "SKILL.md"
 
 
 def _frontmatter(text: str) -> dict[str, str]:
@@ -36,7 +36,7 @@ def test_skill_md_follows_the_agent_skills_format():
 
 
 def test_the_skill_only_names_commands_dotsmith_has():
-    from dotkit.cli import COMMANDS
+    from dotsmith.cli.main import COMMANDS
 
     used = set(re.findall(r"`dotsmith ([a-z]+)", SKILL.read_text()))
     assert used, "the skill shows the commands to run"
@@ -55,7 +55,7 @@ def test_the_skill_contributes_back_only_with_an_issue_on_a_yes():
 
 
 def test_ai_tools_are_data_with_three_skill_folders():
-    tools = load(REPO / "config.yaml", home_dir=REPO / "home").ai_tools
+    tools = load(layout.config_file(REPO), repo=REPO).ai_tools
     folders = {t.skills for t in tools.values()}
     assert folders == {"~/.agents/skills", "~/.claude/skills", "~/.gemini/config/skills"}
     assert tools["claude-code"].skills == "~/.claude/skills"
@@ -73,7 +73,7 @@ TOOLS = {
 def ctx(make_ctx, monkeypatch):
     monkeypatch.setattr(skills.shutil, "which", lambda name: "/usr/bin/claude" if name == "claude" else None)
     c = make_ctx(Config(ai_tools=TOOLS, profile=Profile(ai_skill=True)))
-    write(c.repo / "skills/dotsmith/SKILL.md", "---\nname: dotsmith\ndescription: x\n---\n")
+    write(layout.skills_dir(c.repo) / "dotsmith/SKILL.md", "---\nname: dotsmith\ndescription: x\n---\n")
     (c.home / ".codex").mkdir()
     return c
 
@@ -83,24 +83,24 @@ def test_tools_are_found_by_command_or_config_folder(ctx):
 
 
 def test_install_links_each_skill_into_each_found_tools_folder_once(ctx):
-    write(ctx.repo / "user/skills/mine/SKILL.md", "---\nname: mine\ndescription: y\n---\n")
+    write(layout.user_skills(ctx.repo) / "mine/SKILL.md", "---\nname: mine\ndescription: y\n---\n")
     links = skills.desired(ctx)
     assert links == {
-        ctx.home / ".agents/skills/dotsmith": ctx.repo / "skills/dotsmith",
-        ctx.home / ".agents/skills/mine": ctx.repo / "user/skills/mine",
-        ctx.home / ".claude/skills/dotsmith": ctx.repo / "skills/dotsmith",
-        ctx.home / ".claude/skills/mine": ctx.repo / "user/skills/mine",
+        ctx.home / ".agents/skills/dotsmith": layout.skills_dir(ctx.repo) / "dotsmith",
+        ctx.home / ".agents/skills/mine": layout.user_skills(ctx.repo) / "mine",
+        ctx.home / ".claude/skills/dotsmith": layout.skills_dir(ctx.repo) / "dotsmith",
+        ctx.home / ".claude/skills/mine": layout.user_skills(ctx.repo) / "mine",
     }
     skills.install(ctx)
     skills.install(ctx)  # idempotent
-    assert (ctx.home / ".claude/skills/dotsmith").resolve() == ctx.repo / "skills/dotsmith"
+    assert (ctx.home / ".claude/skills/dotsmith").resolve() == layout.skills_dir(ctx.repo) / "dotsmith"
     assert skills.status(ctx)["missing"] == []
 
 
 def test_a_tool_can_be_skipped_per_machine(ctx):
     from dataclasses import replace
 
-    from dotkit.config import SkillSettings
+    from dotsmith.core.config import SkillSettings
 
     ctx.config = replace(ctx.config, skill=SkillSettings(skip=("codex",)))
     assert all(".agents" not in str(t) for t in skills.desired(ctx))
@@ -145,7 +145,7 @@ def test_nothing_found_means_nothing_to_do(make_ctx, monkeypatch):
 def test_cli_skill_status_json(make_ctx, monkeypatch, capsys, ctx):
     import json
 
-    from dotkit import cli
+    from dotsmith.cli import main as cli
 
     monkeypatch.setattr(cli, "_context", lambda args: ctx)
     assert cli.main(["skill", "status", "--json"]) == 0

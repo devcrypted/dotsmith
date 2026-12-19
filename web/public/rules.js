@@ -1,5 +1,5 @@
-// Compatibility rules (spec 0010), the same evaluation as dotkit/rules.py. The words come
-// from catalog.json (`rules.labels`, `rules.warns`); tests/rules_cases.json keeps the two
+// Compatibility rules (spec 0010), the same evaluation as dotsmith/core/rules.py. The words come
+// from catalog.json (`rules.labels`, `rules.warns`); tests/fixtures/rules_cases.json keeps the two
 // implementations identical.
 
 const label = (words, key, value) => (value ? (words.labels[key]?.[value] ?? "unknown") : "unknown");

@@ -15,7 +15,9 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
-TABLE = Path(__file__).resolve().parent.parent / "data/nvidia-gpus.json"
+from . import layout
+
+TABLE = layout.data_file(layout.REPO, "nvidia-gpus.json")
 EFI_SECURE_BOOT = "sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"
 VENDORS = {"0x10de": "nvidia", "0x1002": "amd", "0x8086": "intel"}
 # DMI chassis types that are portable: laptop, notebook, sub-notebook, convertible, detachable...

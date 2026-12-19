@@ -7,7 +7,8 @@ import tempfile
 from functools import partial
 from pathlib import Path
 
-from ..system import fetch, run
+from dotsmith.host.system import fetch, run
+
 from .base import Change, Context, Task
 
 # Python >= 3.11.4 supports extraction filters; use the strict one when available.

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from functools import partial
 
-from .. import skills
+from . import skill_links
 from .base import Change, Context, Task
 
 
@@ -18,12 +18,12 @@ class Skill(Task):
 
     def plan(self, ctx: Context) -> list[Change]:
         wanted = ctx.config.profile.ai_skill if ctx.config.profile else True
-        state = skills.status(ctx)
+        state = skill_links.status(ctx)
         if not wanted:
-            if skills._existing(ctx):
-                return [Change("remove the dotsmith skill links", partial(skills.remove, ctx))]
+            if skill_links._existing(ctx):
+                return [Change("remove the dotsmith skill links", partial(skill_links.remove, ctx))]
             return []
         if state["tools"] and (state["missing"] or state["stale"]):
             summary = f"link the dotsmith skill for {', '.join(state['tools'])}"
-            return [Change(summary, partial(skills.install, ctx))]
+            return [Change(summary, partial(skill_links.install, ctx))]
         return []

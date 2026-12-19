@@ -15,33 +15,21 @@ from pathlib import Path
 
 import yaml
 
-from . import (
-    catalog,
-    completion,
-    files,
-    link,
-    onboard,
-    paths,
-    presets,
-    reinstall,
-    repo,
-    rules,
-    skills,
-    software,
-    sshkey,
-    system,
-)
-from .adopt import AdoptError, adopt
-from .config import Config, ConfigError, Profile, apply_rules, gaps, load, resolve
-from .hardware import link_query
-from .output import Output
-from .paths import machine_dir
-from .pm import package_manager
-from .state import State, fingerprint
-from .system import CommandError, Facts, UnsupportedSystem, detect, sudo
-from .tasks import TASKS, Change, Context, Task
+from dotsmith.commands import files, onboard, reinstall, repo, software
+from dotsmith.commands.adopt import AdoptError, adopt
+from dotsmith.core import catalog, completion, link, paths, presets, rules
+from dotsmith.core.config import Config, ConfigError, Profile, apply_rules, gaps, load, resolve
+from dotsmith.core.paths import machine_dir
+from dotsmith.core.state import State, fingerprint
+from dotsmith.host import layout, system
+from dotsmith.host.hardware import link_query
+from dotsmith.host.system import CommandError, Facts, UnsupportedSystem, detect, sudo
+from dotsmith.pkg.pm import package_manager
+from dotsmith.tasks import TASKS, Change, Context, Task, skill_links, ssh_key
 
-REPO = Path(__file__).resolve().parent.parent
+from .output import Output
+
+REPO = layout.REPO
 COMMANDS = (
     *("apply", "plan", "status", "upgrade", "reinstall", "setup", "cloud", "adopt", "catalog", "hardware"),
     *("init", "update", "check", "save", "doctor"),
@@ -144,7 +132,7 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
         nargs="?",
         default="apply",
         choices=COMMANDS,
-        help="what to do (default: apply); every command is described in USAGE.md#the-dots-command",
+        help="what to do (default: apply); every command is described in docs/usage.md#the-dots-command",
     )
     p.add_argument(
         "names",
@@ -223,12 +211,12 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     prof.add_argument(
         "--harden",
         choices=("none", "standard", "aggressive"),
-        help="Linux Mint: debloat and harden with scripts/mint/harden.sh",
+        help="Linux Mint: debloat and harden with dotsmith/scripts/mint/harden.sh",
     )
     prof.add_argument(
         "--cinnamon",
         action=argparse.BooleanOptionalAction,
-        help="Linux Mint Cinnamon: apply the saved desktop look (desktop/cinnamon/)",
+        help="Linux Mint Cinnamon: apply the saved desktop look (config/desktop/cinnamon/)",
     )
     prof.add_argument(
         "--wm",
@@ -292,10 +280,7 @@ def _personas(value: str) -> list[str]:
 
 
 def _config_path(args: argparse.Namespace) -> Path:
-    return (args.config or REPO / "config.yaml").resolve()
-
-
-MACHINE_FILES = ("profile.yaml", "config.local.yaml")
+    return (args.config or layout.config_file(REPO)).resolve()
 
 
 _machine_dir = machine_dir
@@ -305,33 +290,14 @@ def _overlay_path(config_path: Path) -> Path:
     return _machine_dir() / "config.local.yaml"
 
 
-def _migrate_machine_files(config_path: Path) -> list[str]:
-    """Move profile.yaml and config.local.yaml from beside the config (where they lived before
-    spec 0011) into the machine dir, once. A symlink stays a symlink to the same file."""
-    moved = []
-    machine = _machine_dir()
-    for name in MACHINE_FILES:
-        old, new = config_path.with_name(name), machine / name
-        if not (old.exists() or old.is_symlink()) or new.exists() or new.is_symlink():
-            continue
-        machine.mkdir(parents=True, exist_ok=True)
-        if old.is_symlink():
-            new.symlink_to(old.resolve())
-            old.unlink()
-        else:
-            old.replace(new)
-        moved.append(name)
-    return moved
-
-
 def _use_cloud_overlay(config_path: Path) -> None:
-    """Link the local overlay to the committed cloud.yaml, so later runs keep using it."""
+    """Link the local overlay to the committed cloud overlay, so later runs keep using it."""
     overlay = _overlay_path(config_path)
-    cloud = REPO / "cloud.yaml"
+    cloud = layout.cloud_file(REPO)
     if overlay.is_symlink() and overlay.resolve() == cloud.resolve():
         return
     if overlay.exists() or overlay.is_symlink():
-        raise ConfigError(f"{overlay} already exists; move its settings into cloud.yaml or delete it")
+        raise ConfigError(f"{overlay} already exists; move its settings into {cloud.name} or delete it")
     overlay.parent.mkdir(parents=True, exist_ok=True)
     overlay.symlink_to(cloud.resolve())
 
@@ -339,7 +305,7 @@ def _use_cloud_overlay(config_path: Path) -> None:
 def _preset_folders() -> list[Path]:
     """Shipped presets first; the user's own (user/presets in their repo, then this machine's)
     replace a shipped one of the same name."""
-    return [REPO / "presets", REPO / "user" / "presets", _machine_dir() / "presets"]
+    return [layout.presets_dir(REPO), layout.user_presets(REPO), _machine_dir() / "presets"]
 
 
 def _tty(args: argparse.Namespace):
@@ -382,16 +348,11 @@ def _context(args: argparse.Namespace) -> Context:
             onboard.save_settings(_machine_dir() / "profile.yaml", parsed.settings)
     for line in paths.migrate():
         print(f"note: {line}")
-    for name in _migrate_machine_files(config_path):
-        print(f"note: moved {name} to {_machine_dir()}/ (this machine's files now live outside the repo)")
     overlay = _overlay_path(config_path)
     profile_path = _machine_dir() / "profile.yaml"
     ref = _preset_ref(args, profile_path)
     preset = presets.find(ref, _preset_folders()) if ref else None
-    user = REPO / "user" / "config.yaml"
-    config = load(
-        config_path, overlay, home_dir=REPO / "home", profile=profile_path, preset=preset, user=user
-    )
+    config = load(config_path, overlay, repo=REPO, profile=profile_path, preset=preset)
     facts = detect()
     config = _profile(args, config, facts, profile_path, preset, ref)
     config, rule_notes = apply_rules(config, facts.rule_facts())
@@ -504,11 +465,11 @@ def _ssh_command(args: argparse.Namespace) -> int:
     except ConfigError as exc:
         _error(str(exc))
         return 1
-    con = sshkey.TerminalConsole()
+    con = ssh_key.TerminalConsole()
     if action == "status":
-        code = sshkey.status(ctx, con)
+        code = ssh_key.status(ctx, con)
     else:
-        opts = sshkey.Options(
+        opts = ssh_key.Options(
             source="generate" if args.generate else "existing" if args.existing else None,
             from_file=args.from_file,
             from_bitwarden=args.from_bitwarden,
@@ -517,7 +478,7 @@ def _ssh_command(args: argparse.Namespace) -> int:
             dry_run=args.dry_run,
             allow_master=args.allow_master,
         )
-        code = sshkey.setup(ctx, opts, con)
+        code = ssh_key.setup(ctx, opts, con)
     for note in ctx.notes:
         print(f"note: {note}")
     if not args.dry_run:
@@ -536,7 +497,9 @@ def _skill_command(args: argparse.Namespace) -> int:
     except ConfigError as exc:
         _error(str(exc))
         return 1
-    result = {"status": skills.status, "install": skills.install, "remove": skills.remove}[action](ctx)
+    result = {"status": skill_links.status, "install": skill_links.install, "remove": skill_links.remove}[
+        action
+    ](ctx)
     if args.json:
         print(json.dumps(result, indent=2))
     elif action == "remove":
@@ -563,7 +526,7 @@ def _save_profile(ctx: Context, args: argparse.Namespace) -> int:
         _error("usage: dotsmith save-profile NAME")
         return 2
     try:
-        path = presets.save(REPO / "user" / "presets", name, ctx.config.profile, force=args.force)
+        path = presets.save(layout.user_presets(REPO), name, ctx.config.profile, force=args.force)
     except ConfigError as exc:
         _error(str(exc))
         return 2
@@ -657,7 +620,7 @@ def _hardware(args: argparse.Namespace) -> int:
     for name, value in rows:
         print(f"{name:<12} {value}")
     try:
-        site = load(_config_path(args), home_dir=REPO / "home").site
+        site = load(_config_path(args), repo=REPO).site
     except ConfigError:
         site = ""
     if site:
@@ -684,7 +647,7 @@ def _profile(
     own = disk.get("profile")
     answered = from_preset | (frozenset(own) if isinstance(own, dict) else frozenset())
     # Nothing of this machine's own on disk (a profile that comes from config.local.yaml, e.g.
-    # cloud.yaml): there is no older profile.yaml to complete.
+    # config/cloud.yaml): there is no older profile.yaml to complete.
     has_own = isinstance(own, dict) or preset is not None
     missing = frozenset(keys) - answered if has_own and not fresh else frozenset()
     if missing and args.command in _ONBOARDING and not given and not switched:

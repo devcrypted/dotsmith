@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+
 from tools import check_commit_msg as msg
 from tools import docs_first
 

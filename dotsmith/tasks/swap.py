@@ -6,8 +6,9 @@ import shutil
 from functools import partial
 from pathlib import Path
 
-from .. import system
-from ..system import run
+from dotsmith.host import system
+from dotsmith.host.system import run
+
 from .base import Change, Context, Task
 
 SWAPFILE = Path("/swapfile")

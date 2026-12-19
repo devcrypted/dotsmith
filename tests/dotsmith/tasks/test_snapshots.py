@@ -7,10 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from dotkit.config import Config, ConfigError, Exclude, Keep, Snapshots, load
-from dotkit.tasks import TASKS, snapshots
-from dotkit.tasks.snapshots import Snapshots as SnapshotsTask
-from dotkit.tasks.snapshots import snapper_settings, timeshift_config
+from dotsmith.core.config import Config, ConfigError, Exclude, Keep, Snapshots, load
+from dotsmith.host import layout
+from dotsmith.tasks import TASKS, snapshots
+from dotsmith.tasks.snapshots import Snapshots as SnapshotsTask
+from dotsmith.tasks.snapshots import snapper_settings, timeshift_config
 
 KEEP = Keep(weekly=2, monthly=1)
 EXCLUDE = {"/var/lib/docker": Exclude(), "/var/log": Exclude()}
@@ -19,11 +20,11 @@ EXCLUDE = {"/var/lib/docker": Exclude(), "/var/log": Exclude()}
 def _config(tmp_path: Path, text: str) -> Config:
     local = tmp_path / "config.local.yaml"
     local.write_text(text)
-    return load(Path("config.yaml"), local, home_dir=Path("home"))
+    return load(layout.config_file(layout.REPO), local, repo=layout.REPO)
 
 
 def test_shipped_defaults(tmp_path):
-    config = load(Path("config.yaml"), home_dir=Path("home"))
+    config = load(layout.config_file(layout.REPO), repo=layout.REPO)
     assert config.snapshots.keep == Keep(hourly=0, daily=0, weekly=2, monthly=1, boot=0)
     assert "/var/lib/docker" in config.snapshots.exclude
     assert "docker.service" in config.snapshots.exclude["/var/lib/containerd"].stop
@@ -52,7 +53,7 @@ def test_keep_counts_cannot_be_negative(tmp_path):
 
 
 def test_snapshot_tools_per_family():
-    apps = load(Path("config.yaml"), home_dir=Path("home")).apps
+    apps = load(layout.config_file(layout.REPO), repo=layout.REPO).apps
     assert apps["timeshift"].only == ("debian",) and not apps["timeshift"].dnf
     assert apps["snapper"].only == ("fedora",) and apps["snapper"].dnf == ("snapper",)
     assert apps["btrfs-assistant"].only == ("fedora",) and "desktop" in apps["btrfs-assistant"].when

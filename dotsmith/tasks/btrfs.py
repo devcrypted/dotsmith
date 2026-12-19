@@ -16,17 +16,18 @@ import tempfile
 from functools import partial
 from pathlib import Path
 
-from .. import system
-from ..config import Exclude
-from ..system import output, run
+from dotsmith.core.config import Exclude
+from dotsmith.host import layout, system
+from dotsmith.host.system import output, run
+
 from .base import Change, Context, Task
 
 FSTAB = Path("/etc/fstab")
-UNIT_DIR = Path("/etc/systemd/system")
+UNIT_SUBDIR = Path("systemd/system")  # under /etc on the machine and under config/etc/ in the repo
+UNIT_DIR = Path("/etc") / UNIT_SUBDIR
 SERVICE = "dotfiles-btrfs-balance.service"
 TIMER = "dotfiles-btrfs-balance.timer"
 UNITS = (SERVICE, TIMER)
-REPO_UNITS = Path("etc/systemd/system")  # under the repo; the balance options live there
 _GIB = 1024**3
 _MIN_STUCK = 10 * _GIB
 
@@ -63,6 +64,11 @@ class Btrfs(Task):
                 summary = f"create {path} as a new, empty btrfs subvolume {name}, left out of snapshots"
             changes.append(Change(summary, partial(_move, ctx, path, entry)))
         return changes
+
+
+def _unit_source(ctx: Context) -> Path:
+    """The balance units shipped in the repo: the repo's etc/ mirrors /etc."""
+    return layout.etc_dir(ctx.repo) / UNIT_SUBDIR
 
 
 def subvolume_name(path: str) -> str:
@@ -105,7 +111,7 @@ def _move(ctx: Context, path: str, entry: Exclude) -> None:
         run(["systemctl", "stop", *stopped], root=True)
     try:
         created = _create(uuid, name, path if exists else None)
-        old = f"{path}.dotkit-old"
+        old = f"{path}.dotsmith-old"
         if exists:
             run(["mv", path, old], root=True)
         run(["mkdir", "-p", path], root=True)
@@ -170,7 +176,7 @@ class _top_level:
         self.uuid = uuid
 
     def __enter__(self) -> Path:
-        self.dir = Path(tempfile.mkdtemp(prefix="dotkit-btrfs-"))
+        self.dir = Path(tempfile.mkdtemp(prefix="dotsmith-btrfs-"))
         run(["mount", "-o", "subvolid=5", f"UUID={self.uuid}", str(self.dir)], root=True)
         return self.dir
 
@@ -182,7 +188,7 @@ class _top_level:
 
 def _install(ctx: Context) -> None:
     for unit in UNITS:
-        src, dest = ctx.repo / REPO_UNITS / unit, UNIT_DIR / unit
+        src, dest = _unit_source(ctx) / unit, UNIT_DIR / unit
         run(["install", "-D", "-m", "0644", str(src), str(dest)], root=True)
     run(["systemctl", "daemon-reload"], root=True)
     run(["systemctl", "enable", "--now", TIMER], root=True)
@@ -196,7 +202,7 @@ def _uninstall() -> None:
 
 def _installed(ctx: Context) -> bool:
     for unit in UNITS:
-        dest, src = UNIT_DIR / unit, ctx.repo / REPO_UNITS / unit
+        dest, src = UNIT_DIR / unit, _unit_source(ctx) / unit
         if not dest.is_file() or dest.read_text() != src.read_text():
             return False
     return True

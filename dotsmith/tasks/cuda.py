@@ -9,8 +9,9 @@ import tempfile
 from functools import partial
 from pathlib import Path
 
-from ..apt import STATUS_FD, apt_status
-from ..system import CommandError, fetch, install_file, output, run
+from dotsmith.host.system import CommandError, fetch, install_file, output, run
+from dotsmith.pkg.apt import STATUS_FD, apt_status
+
 from .base import Change, Context, Task
 
 REPOS = "https://developer.download.nvidia.com/compute/cuda/repos"

@@ -6,10 +6,11 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, Protocol
 
+from dotsmith.core.config import Config
+from dotsmith.host.system import Facts
+
 from .apt import Apt
-from .config import Config
 from .dnf import Dnf
-from .system import Facts
 
 
 class PackageManager(Protocol):

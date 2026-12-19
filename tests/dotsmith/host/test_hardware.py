@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from dotkit.hardware import Hardware, classify_nvidia, detect_hardware, link_query
+from dotsmith.host import layout
+from dotsmith.host.hardware import Hardware, classify_nvidia, detect_hardware, link_query
 
 EFI_GUID = "8be4df61-93ca-11d2-aa0d-00e098032b8c"
 # PCI vendor and class of each display controller: (vendor, device, class, boot_vga)
@@ -130,7 +131,7 @@ def test_classify_nvidia_from_the_shipped_table(device, expected):
 
 
 def test_the_shipped_table_is_generated_from_nvidia_data():
-    table = json.loads(Path("data/nvidia-gpus.json").read_text())
+    table = json.loads(layout.data_file(layout.REPO, "nvidia-gpus.json").read_text())
     assert table["source"].startswith("NVIDIA supported-gpus.json")
     assert "0x1B80" in table["legacy"] and "0x1180" in table["unsupported"]
     assert not set(table["legacy"]) & set(table["unsupported"])

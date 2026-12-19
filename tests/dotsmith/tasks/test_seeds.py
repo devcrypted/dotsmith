@@ -7,14 +7,15 @@ from dataclasses import replace
 import pytest
 from conftest import apply, write
 
-from dotkit.config import App, Config, ConfigError, Profile, Shells, load, resolve
-from dotkit.tasks.seeds import Seeds
+from dotsmith.core.config import App, Config, ConfigError, Profile, Shells, load, resolve
+from dotsmith.host import layout
+from dotsmith.tasks.seeds import Seeds
 
 
 def _ctx(make_ctx, *seeds):
     ctx = make_ctx(Config(shells=Shells(default="bash", install=("bash",)), seeds=seeds))
-    write(ctx.repo / "seed/example/.config/Example/Default/Preferences", '{"a": 1}\n')
-    write(ctx.repo / "seed/example/.config/Example/notes.txt", "hello\n")
+    write(layout.seeds_dir(ctx.repo) / "example/.config/Example/Default/Preferences", '{"a": 1}\n')
+    write(layout.seeds_dir(ctx.repo) / "example/.config/Example/notes.txt", "hello\n")
     return ctx
 
 
@@ -70,20 +71,18 @@ def test_an_app_names_the_seed_that_goes_with_it():
 
 
 def test_a_seed_that_is_not_in_the_repo_is_refused(tmp_path):
-    (tmp_path / "home").mkdir()
-    (tmp_path / "seed").mkdir()
-    base = tmp_path / "config.yaml"
+    layout.seeds_dir(tmp_path).mkdir(parents=True)
+    base = layout.config_file(tmp_path)
     base.write_text("seeds: [nope]")
     with pytest.raises(ConfigError, match=r"seeds: no such seed 'nope'"):
-        load(base, home_dir=tmp_path / "home")
-    (tmp_path / "seed/nope").mkdir()
-    assert load(base, home_dir=tmp_path / "home").seeds == ("nope",)
+        load(base, repo=tmp_path)
+    (layout.seeds_dir(tmp_path) / "nope").mkdir()
+    assert load(base, repo=tmp_path).seeds == ("nope",)
 
 
 def test_an_apps_seed_is_checked_too(tmp_path):
-    (tmp_path / "home").mkdir()
-    (tmp_path / "seed").mkdir()
-    base = tmp_path / "config.yaml"
+    layout.seeds_dir(tmp_path).mkdir(parents=True)
+    base = layout.config_file(tmp_path)
     base.write_text("apps: {x: {flatpak: a.b.C, seed: missing}}")
     with pytest.raises(ConfigError, match=r"apps.x.seed: no such seed 'missing'"):
-        load(base, home_dir=tmp_path / "home")
+        load(base, repo=tmp_path)

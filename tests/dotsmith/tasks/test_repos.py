@@ -7,8 +7,8 @@ from pathlib import Path
 
 from conftest import FACTS, apply
 
-from dotkit.config import AptRepo, Config, DnfRepo, Shells
-from dotkit.tasks.repos import Repos
+from dotsmith.core.config import AptRepo, Config, DnfRepo, Shells
+from dotsmith.tasks.repos import Repos
 
 
 class FakePM:

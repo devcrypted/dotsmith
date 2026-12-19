@@ -1,6 +1,6 @@
 """Link Agent Skills into the AI tools on this machine (spec 0012).
 
-skills/<name>/ (the project's, e.g. dotsmith) and user/skills/<name>/ (the user's own) are
+the shipped skills (e.g. dotsmith) and the user's own are
 linked into each found tool's skills folder. Only links that point into this repo are ever
 changed or removed; anything else in those folders is left alone.
 """
@@ -11,7 +11,9 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from .tasks.base import Context
+from dotsmith.host import layout
+
+from .base import Context
 
 
 def _path(home: Path, text: str) -> Path:
@@ -28,7 +30,7 @@ def found(config: Any, home: Path) -> list[str]:
 
 
 def _skills(ctx: Context) -> list[Path]:
-    roots = (ctx.repo / "skills", ctx.repo / "user" / "skills")
+    roots = (layout.skills_dir(ctx.repo), layout.user_skills(ctx.repo))
     return [
         d for root in roots if root.is_dir() for d in sorted(root.iterdir()) if (d / "SKILL.md").is_file()
     ]

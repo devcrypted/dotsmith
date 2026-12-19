@@ -1,15 +1,15 @@
 """The link is the config (spec 0014): parsing, refusing, and what a run keeps."""
 
-# ruff: noqa: F811  (`repo` is the preset-flow fixture, imported below so pytest shares it)
-
 from __future__ import annotations
 
 import argparse
 
 import pytest
+from conftest import run_cli, saved_profile
 
-from dotkit import link
-from dotkit.link import LinkError
+from dotsmith.core import link
+from dotsmith.core.link import LinkError
+from dotsmith.host import layout
 
 
 def test_every_key_parses():
@@ -100,7 +100,7 @@ def test_declared_hardware_that_differs_is_reported_and_detected_wins():
 
     from conftest import FACTS
 
-    from dotkit.hardware import Hardware
+    from dotsmith.host.hardware import Hardware
 
     facts = replace(FACTS, distro_id="linuxmint", hardware=Hardware(gpu="nvidia", laptop=False))
     notes = link.mismatches(link.parse("os=fedora&gpu=amd&machine=desktop").declared, facts)
@@ -110,35 +110,34 @@ def test_declared_hardware_that_differs_is_reported_and_detected_wins():
     ]
 
 
-# A run with a link, end to end through the CLI (the preset-flow test setup: a temp repo, no tty).
-from test_preset_flow import _run, _saved, repo  # noqa: E402,F401  (repo is a fixture)
+# A run with a link, end to end through the CLI (the `repo` fixture in conftest: a temp repo, no tty).
 
 
 def test_a_link_sets_the_answers_and_keeps_its_settings_for_later_runs(repo):
-    ctx = _run(repo, "plan", "-y", "--link", "role=server&personas=node&set.prompt=builtin")
+    ctx = run_cli(repo, "plan", "-y", "--link", "role=server&personas=node&set.prompt=builtin")
     assert ctx.config.profile.role == "server" and ctx.config.profile.personas == ("node",)
     assert ctx.config.prompt == "builtin"  # the advanced setting applies now...
-    later = _run(repo, "plan", "-y")  # ...and on the next run without the link
+    later = run_cli(repo, "plan", "-y")  # ...and on the next run without the link
     assert later.config.prompt == "builtin" and later.config.profile.personas == ("node",)
-    assert _saved(repo)["prompt"] == "builtin"
+    assert saved_profile(repo)["prompt"] == "builtin"
 
 
 def test_saving_the_profile_again_keeps_the_links_settings(repo):
-    _run(repo, "plan", "-y", "--link", "set.prompt=builtin")
-    _run(repo, "setup", "-y", "--role", "desktop")  # rewrites profile.yaml
-    assert _saved(repo)["prompt"] == "builtin" and _saved(repo)["profile"]["role"] == "desktop"
+    run_cli(repo, "plan", "-y", "--link", "set.prompt=builtin")
+    run_cli(repo, "setup", "-y", "--role", "desktop")  # rewrites profile.yaml
+    assert saved_profile(repo)["prompt"] == "builtin" and saved_profile(repo)["profile"]["role"] == "desktop"
 
 
 def test_a_bad_link_stops_before_anything(repo, capsys):
-    from dotkit import cli
+    from dotsmith.cli import main as cli
 
-    assert cli.main(["--config", str(repo / "config.yaml"), "plan", "-y", "--link", "preset=$(id)"]) == 2
+    assert cli.main(["--config", str(layout.config_file(repo)), "plan", "-y", "--link", "preset=$(id)"]) == 2
     assert "characters a setup link never has" in capsys.readouterr().err
     assert not (repo / "profile.yaml").exists()
 
 
 def test_ram_is_declared_hardware_and_the_hardware_link_parses_back():
-    from dotkit.hardware import Hardware, link_query
+    from dotsmith.host.hardware import Hardware, link_query
 
     hw = Hardware(gpu="nvidia", hybrid=True, laptop=True, arch="amd64", ram_gb=16)
     parsed = link.parse(link_query(hw, os="fedora"))
@@ -155,7 +154,7 @@ def test_ram_is_declared_hardware_and_the_hardware_link_parses_back():
 
 
 def test_the_website_learns_each_settings_kind_choices_and_default_from_python():
-    from dotkit.config import Config
+    from dotsmith.core.config import Config
 
     described = link.describe(Config())
     assert list(described) == list(link.SETTINGS)
@@ -173,7 +172,7 @@ def test_the_website_learns_each_settings_kind_choices_and_default_from_python()
 def test_the_catalogue_carries_the_advanced_settings_for_the_website():
     from pathlib import Path
 
-    from dotkit import catalog
+    from dotsmith.core import catalog
 
     settings = catalog.build(Path())["settings"]
     assert set(settings) == set(link.SETTINGS)

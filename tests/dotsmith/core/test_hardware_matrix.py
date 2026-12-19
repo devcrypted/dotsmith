@@ -5,14 +5,14 @@ everything dropped is explained."""
 from __future__ import annotations
 
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
 from conftest import FACTS
 
-from dotkit import rules
-from dotkit.config import apply_rules, load, resolve
-from dotkit.hardware import Hardware
+from dotsmith.core import rules
+from dotsmith.core.config import apply_rules, load, resolve
+from dotsmith.host import layout
+from dotsmith.host.hardware import Hardware
 
 FED = "fedora"
 HARDWARE = {
@@ -46,7 +46,7 @@ EVERYTHING = (
 def wants_everything(tmp_path_factory):
     local = tmp_path_factory.mktemp("m") / "config.local.yaml"
     local.write_text(EVERYTHING)
-    return load(Path("config.yaml"), local, home_dir=Path("home"))
+    return load(layout.config_file(layout.REPO), local, repo=layout.REPO)
 
 
 @pytest.mark.parametrize("distro", DISTROS)
@@ -74,6 +74,6 @@ def test_nothing_forbidden_survives_and_every_drop_is_explained(wants_everything
 
 
 def _selected(config):
-    from dotkit.config import _selected
+    from dotsmith.core.config import _selected
 
     return _selected(config, True)[5]

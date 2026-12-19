@@ -13,8 +13,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, get_args, get_type_hints
 
+from dotsmith.host.hardware import link_query
+
 from .config import Config
-from .hardware import link_query
 
 MAX_LENGTH = 2048
 SAFE = re.compile(r"^[A-Za-z0-9.,=&+\-_]*$")  # the Worker allows exactly the same characters

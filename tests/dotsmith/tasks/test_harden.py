@@ -5,9 +5,10 @@ from dataclasses import replace
 import pytest
 from conftest import FACTS
 
-from dotkit.config import Config, Harden, Profile
-from dotkit.tasks import harden
-from dotkit.tasks.harden import Harden as HardenTask
+from dotsmith.core.config import Config, Harden, Profile
+from dotsmith.host import layout
+from dotsmith.tasks import harden
+from dotsmith.tasks.harden import Harden as HardenTask
 
 MINT = replace(FACTS, distro_id="linuxmint")
 PREVIEW = """Linux Mint hardening  Linux Mint 22.3 · preview
@@ -30,7 +31,7 @@ Preview only: 2 change(s) listed. Run again with --apply to make them.
 def ctx(make_ctx):
     ctx = make_ctx(Config(profile=Profile(harden="aggressive"), harden=Harden(skip=("firewall",))))
     ctx.facts = MINT
-    script = ctx.repo / "scripts/mint/harden.sh"
+    script = layout.harden_script(ctx.repo)
     script.parent.mkdir(parents=True)
     script.write_text("#!/bin/sh\n")
     return ctx
@@ -55,7 +56,7 @@ def test_plan_is_the_scripts_preview(ctx, monkeypatch):
         "debloat and harden (2 changes: purge hexchat thunderbird; "
         "write /etc/sysctl.d/60-dotfiles-hardening.conf)"
     )
-    script = str(ctx.repo / "scripts/mint/harden.sh")
+    script = str(layout.harden_script(ctx.repo))
     assert calls == [[script, "--aggressive", "--skip", "firewall"]]
     change.apply()
     # calls_sudo: the password is asked before the status line can draw over the prompt.
@@ -71,5 +72,5 @@ def test_nothing_listed_means_nothing_to_do(ctx, monkeypatch):
 
 def test_editing_the_script_makes_it_run_again(ctx):
     before = HardenTask().fingerprint(ctx)
-    (ctx.repo / "scripts/mint/harden.sh").write_text("#!/bin/sh\necho changed\n")
+    (layout.harden_script(ctx.repo)).write_text("#!/bin/sh\necho changed\n")
     assert HardenTask().fingerprint(ctx) != before

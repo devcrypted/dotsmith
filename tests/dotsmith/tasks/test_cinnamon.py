@@ -5,10 +5,11 @@ from dataclasses import replace
 import pytest
 from conftest import FACTS, write
 
-from dotkit.config import Cinnamon as CinnamonConfig
-from dotkit.config import Config, Profile, resolve
-from dotkit.tasks import cinnamon
-from dotkit.tasks.cinnamon import Cinnamon
+from dotsmith.core.config import Cinnamon as CinnamonConfig
+from dotsmith.core.config import Config, Profile, resolve
+from dotsmith.host import layout
+from dotsmith.tasks import cinnamon
+from dotsmith.tasks.cinnamon import Cinnamon
 
 MINT = replace(FACTS, distro_id="linuxmint")
 DUMP = """[/]
@@ -54,7 +55,7 @@ def test_only_when_the_profile_said_yes():
 
 
 def test_plans_spices_settings_and_only_differing_dconf_keys(ctx):
-    settings = ctx.repo / "desktop/cinnamon"
+    settings = layout.cinnamon_dir(ctx.repo)
     write(
         settings / "dconf.ini",
         "# saved\n[org/cinnamon]\nfavorite-apps=['b.desktop']\n\n[org/cinnamon/theme]\nname='Mint-Y'\n",
@@ -72,14 +73,14 @@ def test_plans_spices_settings_and_only_differing_dconf_keys(ctx):
 def test_nothing_to_do_when_everything_matches(ctx):
     (ctx.home / ".local/share/cinnamon/applets/a@x").mkdir(parents=True)
     (ctx.home / ".themes/T").mkdir(parents=True)
-    write(ctx.repo / "desktop/cinnamon/dconf.ini", DUMP)
-    write(ctx.repo / "desktop/cinnamon/spices/x/1.json", "{}\n")
+    write(layout.cinnamon_dir(ctx.repo) / "dconf.ini", DUMP)
+    write(layout.cinnamon_dir(ctx.repo) / "spices/x/1.json", "{}\n")
     write(ctx.home / ".config/cinnamon/spices/x/1.json", "{}\n")
     assert Cinnamon().plan(ctx) == []
 
 
 def test_applet_settings_are_copied_and_old_ones_backed_up(ctx):
-    write(ctx.repo / "desktop/cinnamon/spices/x/1.json", "new\n")
+    write(layout.cinnamon_dir(ctx.repo) / "spices/x/1.json", "new\n")
     live = write(ctx.home / ".config/cinnamon/spices/x/1.json", "old\n")
     cinnamon._copy_spice_settings(ctx, cinnamon._stale_spice_settings(ctx))
     assert live.read_text() == "new\n"
@@ -88,7 +89,7 @@ def test_applet_settings_are_copied_and_old_ones_backed_up(ctx):
 
 def test_fingerprint_follows_saved_files(ctx):
     before = Cinnamon().fingerprint(ctx)
-    write(ctx.repo / "desktop/cinnamon/dconf.ini", "[org/x]\na=1\n")
+    write(layout.cinnamon_dir(ctx.repo) / "dconf.ini", "[org/x]\na=1\n")
     assert Cinnamon().fingerprint(ctx) != before
 
 

@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
+from conftest import FIXTURES
 
-from dotkit import presets
-from dotkit.config import ConfigError, Profile, load, resolve
+from dotsmith.core import presets
+from dotsmith.core.config import ConfigError, Profile, load, resolve
+from dotsmith.host import layout
 
-REPO = Path(__file__).resolve().parent.parent
+REPO = layout.REPO
 CATEGORIES = {
     "browsers",
     "development",
@@ -23,17 +24,17 @@ CATEGORIES = {
     "system",
     "ai",
 }
-BEFORE = json.loads((REPO / "tests/data/app_selection_before_0013.json").read_text())
+BEFORE = json.loads((FIXTURES / "app_selection_before_0013.json").read_text())
 
 
 def _config(**kw):
-    return load(REPO / "config.yaml", home_dir=REPO / "home", **kw)
+    return load(layout.config_file(REPO), repo=REPO, **kw)
 
 
 def _local(tmp_path, text):
     local = tmp_path / "config.local.yaml"
     local.write_text(text)
-    return load(REPO / "config.yaml", local, home_dir=REPO / "home")
+    return load(layout.config_file(REPO), local, repo=REPO)
 
 
 def test_nine_categories_and_every_app_has_one():
@@ -53,7 +54,7 @@ def test_four_bundles_naming_only_real_apps():
 def test_unknown_category_is_a_config_error_and_a_removed_app_leaves_its_bundles(tmp_path):
     with pytest.raises(ConfigError, match=r"apps\.zed\.category"):
         _local(tmp_path, "apps: {zed: {category: games}}")
-    # `apps: {timeshift: null}` (cloud.yaml does this) must not break the bundle that lists it.
+    # `apps: {timeshift: null}` (config/cloud.yaml does this) must not break the bundle that lists it.
     config = _local(tmp_path, "apps: {timeshift: null}")
     assert "timeshift" not in resolve(config, nvidia_gpu=False, family="debian").apps
 
@@ -72,7 +73,7 @@ def test_the_catalogue_grew_to_40_to_60_popular_apps():
 def test_existing_machines_get_exactly_what_they_got_before(case):
     """The default bundles hold every app that installed before 0013 (spec 0013)."""
     name, family, gpu = case.split("/")
-    found = presets.available([REPO / "presets"])
+    found = presets.available([layout.presets_dir(REPO)])
     config = _config(preset=found[name]) if name != "default" else _config()
     if config.profile is None:
         config = replace(config, profile=Profile())
@@ -90,7 +91,7 @@ def test_a_machine_gets_bundles_plus_persona_apps_plus_added_minus_skipped(tmp_p
 
 
 def test_bundles_and_added_apps_have_flags():
-    from dotkit import cli
+    from dotsmith.cli import main as cli
 
     args = cli._parse(["plan", "--bundles", "essentials,gaming", "--add-apps", "vlc"])
     assert args.bundles == ["essentials", "gaming"] and args.add_apps == ["vlc"]
@@ -101,8 +102,8 @@ def test_onboarding_asks_which_bundles(tmp_path):
 
     from conftest import FACTS
 
-    from dotkit import onboard
-    from dotkit.onboard import Hardware
+    from dotsmith.commands import onboard
+    from dotsmith.commands.onboard import Hardware
 
     hw = Hardware(ram_gb=32, cpus=8, desktop=True, gpu="")
     profile = onboard.onboard(
@@ -118,7 +119,7 @@ def test_x86_only_sources_declare_it():
 
 
 def test_the_catalogue_carries_categories_and_bundles_for_the_website():
-    from dotkit.catalog import build
+    from dotsmith.core.catalog import build
 
     data = build(REPO)
     assert data["categories"]["media"] == "Media & graphics"

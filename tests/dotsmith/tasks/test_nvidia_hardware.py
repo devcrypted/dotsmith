@@ -8,12 +8,12 @@ from dataclasses import replace
 import pytest
 from conftest import FACTS
 
-from dotkit.apt import Apt
-from dotkit.config import Config, Nvidia
-from dotkit.dnf import Dnf
-from dotkit.hardware import Hardware
-from dotkit.tasks import nvidia
-from dotkit.tasks.nvidia import Nvidia as NvidiaTask
+from dotsmith.core.config import Config, Nvidia
+from dotsmith.host.hardware import Hardware
+from dotsmith.pkg.apt import Apt
+from dotsmith.pkg.dnf import Dnf
+from dotsmith.tasks import nvidia
+from dotsmith.tasks.nvidia import Nvidia as NvidiaTask
 
 LEGACY_NOTE = "580, the last branch for this GPU generation"
 LEGACY = {"apt": ("cuda-drivers-580",), "dnf": ("akmod-nvidia-580xx", "akmod-nvidia")}

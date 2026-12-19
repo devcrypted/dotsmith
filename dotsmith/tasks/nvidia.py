@@ -10,9 +10,10 @@ from dataclasses import asdict
 from functools import partial
 from pathlib import Path
 
-from ..config import AptRepo, DnfRepo
-from ..system import CommandError, install_file, output, run
-from . import cuda
+from dotsmith.core.config import AptRepo, DnfRepo
+from dotsmith.host.system import CommandError, install_file, output, run
+from dotsmith.tasks import cuda
+
 from .base import Change, Context, Task
 
 TOOLKIT_REPO = "nvidia-container-toolkit"

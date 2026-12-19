@@ -1,4 +1,4 @@
-# Copy this file to presets/<name>.yaml (lowercase letters, digits, dashes), edit it, and open a
+# Copy this file to config/presets/<name>.yaml (lowercase letters, digits, dashes), edit it, and open a
 # pull request. Or keep it private in ~/.config/dotsmith/presets/ (no pull request needed).
 # Use it with: ./install.sh --preset <name>      (or --preset ./path/to/file.yaml)
 #
@@ -19,7 +19,7 @@ profile:
   heavy: false # apps marked `when: [heavy]`
   skip_apps: [] # apps from `apps` in config.yaml to leave out
 
-# What the Windows installer uses (names from windows/personas.json). Only if `os` has windows.
+# What the Windows installer uses (names from config/windows/personas.json). Only if `os` has windows.
 # windows: {personas: []}
 
 # Anything else is a config.yaml key with the same shape: packages, tools, apps, personas,

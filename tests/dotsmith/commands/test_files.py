@@ -5,9 +5,10 @@ from __future__ import annotations
 import pytest
 from conftest import write
 
-from dotkit import files
-from dotkit.config import Config, Shells
-from dotkit.tasks.links import desired_links
+from dotsmith.commands import files
+from dotsmith.core.config import Config, Shells
+from dotsmith.host import layout
+from dotsmith.tasks.links import desired_links
 
 
 @pytest.fixture
@@ -25,14 +26,14 @@ def _link_all(ctx):
 
 
 def test_which_names_the_module_and_layer_of_a_managed_file(ctx):
-    write(ctx.repo / "home/git/.config/git/config", "upstream\n")
+    write(layout.modules_dir(ctx.repo) / "git/.config/git/config", "upstream\n")
     _link_all(ctx)
     found = files.which(ctx, str(ctx.home / ".config/git/config"))
     assert found == {
         "path": "~/.config/git/config",
         "module": "git",
         "layer": "upstream",
-        "source": "home/git/.config/git/config",
+        "source": "config/modules/git/.config/git/config",
     }
 
 
@@ -42,10 +43,10 @@ def test_which_says_when_a_file_is_not_managed(ctx):
 
 
 def test_edit_copies_an_upstream_file_into_the_user_layer_and_relinks_it(ctx):
-    write(ctx.repo / "home/git/.config/git/config", "upstream\n")
+    write(layout.modules_dir(ctx.repo) / "git/.config/git/config", "upstream\n")
     _link_all(ctx)
     result = files.edit(ctx, str(ctx.home / ".config/git/config"))
-    mine = ctx.repo / "user/modules/git/.config/git/config"
+    mine = layout.user_modules(ctx.repo) / "git/.config/git/config"
     assert result["source"] == "user/modules/git/.config/git/config" and result["copied"] is True
     assert mine.read_text() == "upstream\n"
     assert (ctx.home / ".config/git/config").resolve() == mine
@@ -64,11 +65,11 @@ def test_adopt_then_release_round_trips_a_file_byte_for_byte(ctx):
     vimrc.write_bytes(original)
     result = files.adopt(ctx, [str(vimrc)], module="vim")
     assert result["module"] == "vim"
-    assert vimrc.is_symlink() and vimrc.resolve() == ctx.repo / "user/modules/vim/.vimrc"
+    assert vimrc.is_symlink() and vimrc.resolve() == layout.user_modules(ctx.repo) / "vim/.vimrc"
     assert ctx.home / ".vimrc" in desired_links(ctx)  # a user module is linked without config edits
     files.release(ctx, str(vimrc))
     assert not vimrc.is_symlink() and vimrc.read_bytes() == original
-    assert not (ctx.repo / "user/modules/vim").exists()  # an emptied module goes away
+    assert not (layout.user_modules(ctx.repo) / "vim").exists()  # an emptied module goes away
 
 
 def test_adopt_refuses_secrets_and_puts_everything_back(ctx, monkeypatch):
@@ -79,11 +80,11 @@ def test_adopt_refuses_secrets_and_puts_everything_back(ctx, monkeypatch):
     with pytest.raises(files.FilesError, match=r"\.netrc:1 password"):
         files.adopt(ctx, [str(netrc)], module="net")
     assert not netrc.is_symlink() and "hunter2" in netrc.read_text()
-    assert not (ctx.repo / "user/modules/net").exists()
+    assert not (layout.user_modules(ctx.repo) / "net").exists()
 
 
 def test_release_only_takes_back_the_users_own_files(ctx):
-    write(ctx.repo / "home/git/.config/git/config", "upstream\n")
+    write(layout.modules_dir(ctx.repo) / "git/.config/git/config", "upstream\n")
     _link_all(ctx)
     with pytest.raises(files.FilesError, match="shared"):
         files.release(ctx, str(ctx.home / ".config/git/config"))
@@ -108,7 +109,7 @@ def test_scan_lists_unmanaged_dotfiles_worth_adopting_and_flags_risky_ones(ctx):
         ".profile",  # the installer manages these another way
     ):
         write(ctx.home / noise, "x\n")  # generated caches, logs and backups are never suggested
-    write(ctx.repo / "home/git/.config/git/config", "upstream\n")
+    write(layout.modules_dir(ctx.repo) / "git/.config/git/config", "upstream\n")
     _link_all(ctx)  # managed: not suggested
     found = {c["path"]: c for c in files.scan(ctx)["candidates"]}
     write(ctx.home / ".doppler/.doppler.yaml", "token: x\n")
@@ -127,7 +128,7 @@ def test_a_top_level_dotfile_gets_a_module_name_from_its_name(ctx, name, module)
 
 
 def test_adopt_refuses_when_it_cannot_check_for_secrets(ctx, monkeypatch):
-    from dotkit.repo import RepoError
+    from dotsmith.commands.repo import RepoError
 
     def no_checker(repo, paths=None):
         raise RepoError("pre-commit isn't installed")

@@ -5,9 +5,10 @@ from __future__ import annotations
 import pytest
 import yaml
 
-from dotkit import software
-from dotkit.config import App, Config, Profile, Shells
-from dotkit.paths import machine_dir
+from dotsmith.commands import software
+from dotsmith.core.config import App, Config, Profile, Shells
+from dotsmith.core.paths import machine_dir
+from dotsmith.host import layout
 
 
 @pytest.fixture
@@ -25,12 +26,12 @@ def ctx(make_ctx, monkeypatch):
     )
     c = make_ctx(config)
     monkeypatch.setattr(type(c.pm), "available", lambda self, name: name in ("htop", "zed"))
-    (c.repo / "user").mkdir(exist_ok=True)
+    layout.user_dir(c.repo).mkdir(exist_ok=True)
     return c
 
 
 def _user(ctx) -> dict:
-    return yaml.safe_load((ctx.repo / "user" / "config.yaml").read_text()) or {}
+    return yaml.safe_load((layout.user_config(ctx.repo)).read_text()) or {}
 
 
 def _profile() -> dict:
@@ -74,7 +75,7 @@ def test_add_a_distro_package_becomes_a_user_app_for_this_family(ctx):
 
 def test_add_keeps_the_users_comments_header(ctx):
     software.add(ctx, "ripgrep")
-    assert (ctx.repo / "user" / "config.yaml").read_text().startswith("# Your own settings")
+    assert (layout.user_config(ctx.repo)).read_text().startswith("# Your own settings")
 
 
 def test_add_something_unknown_suggests_search(ctx):

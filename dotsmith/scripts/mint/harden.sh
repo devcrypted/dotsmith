@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Debloat, clean and harden a Linux Mint (Cinnamon) desktop.
 #
-#   scripts/mint/harden.sh                    # preview: prints what would change, changes nothing
-#   scripts/mint/harden.sh --apply            # do it (asks for sudo once)
-#   scripts/mint/harden.sh --apply --aggressive
-#   scripts/mint/harden.sh --apply --only firewall,kernel
-#   scripts/mint/harden.sh --apply --skip debloat
+#   dotsmith/scripts/mint/harden.sh                    # preview: prints what would change, changes nothing
+#   dotsmith/scripts/mint/harden.sh --apply            # do it (asks for sudo once)
+#   dotsmith/scripts/mint/harden.sh --apply --aggressive
+#   dotsmith/scripts/mint/harden.sh --apply --only firewall,kernel
+#   dotsmith/scripts/mint/harden.sh --apply --skip debloat
 #
 # Run as your normal user; it uses sudo where needed. Safe to rerun: each step checks
 # first. Take a Timeshift snapshot before the first --apply (`sudo timeshift --create`).
@@ -202,7 +202,7 @@ s_services() {
   if systemctl is-active --quiet ssh; then
     local keys="$HOME/.ssh/authorized_keys" pw="yes"
     if [[ -s "$keys" ]]; then pw="no"; else warn "sshd keeps password logins: $keys is empty"; fi
-    if write_root_file /etc/ssh/sshd_config.d/60-dotfiles-hardening.conf "# Managed by dotfiles scripts/mint/harden.sh
+    if write_root_file /etc/ssh/sshd_config.d/60-dotfiles-hardening.conf "# Managed by dotsmith (harden.sh)
 PermitRootLogin no
 PasswordAuthentication $pw
 KbdInteractiveAuthentication no
@@ -237,7 +237,7 @@ s_firewall() {
 }
 
 s_kernel() {
-  if write_root_file /etc/sysctl.d/60-dotfiles-hardening.conf "# Managed by dotfiles scripts/mint/harden.sh
+  if write_root_file /etc/sysctl.d/60-dotfiles-hardening.conf "# Managed by dotsmith (harden.sh)
 # Hide kernel pointers and logs from unprivileged users.
 kernel.kptr_restrict = 2
 kernel.dmesg_restrict = 1
@@ -278,9 +278,9 @@ net.ipv4.icmp_echo_ignore_broadcasts = 1
 net.ipv4.icmp_ignore_bogus_error_responses = 1
 net.ipv4.tcp_syncookies = 1
 net.ipv4.tcp_rfc1337 = 1"; then on_apply as_root sysctl --system -q; fi
-  write_root_file /etc/security/limits.d/60-dotfiles-nocore.conf "# Managed by dotfiles scripts/mint/harden.sh: no core dumps (they can hold secrets)
+  write_root_file /etc/security/limits.d/60-dotfiles-nocore.conf "# Managed by dotsmith (harden.sh): no core dumps (they can hold secrets)
 * hard core 0" || true
-  write_root_file /etc/systemd/coredump.conf.d/60-dotfiles.conf "# Managed by dotfiles scripts/mint/harden.sh
+  write_root_file /etc/systemd/coredump.conf.d/60-dotfiles.conf "# Managed by dotsmith (harden.sh)
 [Coredump]
 Storage=none
 ProcessSizeMax=0" || true
@@ -307,7 +307,7 @@ s_desktop() {
   gset org.cinnamon.settings-daemon.plugins.power lock-on-suspend true
   if ((AGGRESSIVE)); then
     gset org.cinnamon.desktop.privacy remember-recent-files false
-    if write_root_file /etc/NetworkManager/conf.d/60-dotfiles-privacy.conf "# Managed by dotfiles scripts/mint/harden.sh
+    if write_root_file /etc/NetworkManager/conf.d/60-dotfiles-privacy.conf "# Managed by dotsmith (harden.sh)
 # No phoning home to check for a captive portal.
 [connectivity]
 enabled=false
@@ -320,7 +320,7 @@ wifi.scan-rand-mac-address=yes
 wifi.cloned-mac-address=stable"; then on_apply as_root systemctl reload NetworkManager; fi
   fi
   if [[ -d /etc/lightdm/lightdm.conf.d ]]; then
-    write_root_file /etc/lightdm/lightdm.conf.d/60-dotfiles.conf "# Managed by dotfiles scripts/mint/harden.sh
+    write_root_file /etc/lightdm/lightdm.conf.d/60-dotfiles.conf "# Managed by dotsmith (harden.sh)
 [Seat:*]
 allow-guest=false" || true
   fi
@@ -341,7 +341,7 @@ s_cleanup() {
   [[ -z "$residual" ]] || change "purge leftover configs of $(wc -l <<<"$residual") removed package(s)" \
     purge_residual
   change "clear the apt download cache" as_root apt-get clean
-  if write_root_file /etc/systemd/journald.conf.d/60-dotfiles.conf "# Managed by dotfiles scripts/mint/harden.sh
+  if write_root_file /etc/systemd/journald.conf.d/60-dotfiles.conf "# Managed by dotsmith (harden.sh)
 [Journal]
 SystemMaxUse=200M
 MaxRetentionSec=1month"; then on_apply as_root systemctl restart systemd-journald; fi

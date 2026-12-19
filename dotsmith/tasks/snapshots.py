@@ -11,9 +11,10 @@ import shutil
 from functools import partial
 from pathlib import Path
 
-from .. import system
-from ..config import Exclude, Keep
-from ..system import install_file, output, run
+from dotsmith.core.config import Exclude, Keep
+from dotsmith.host import system
+from dotsmith.host.system import install_file, output, run
+
 from .base import Change, Context, Task
 
 TIMESHIFT_DIR = Path("/etc/timeshift")

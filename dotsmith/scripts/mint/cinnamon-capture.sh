@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Save this machine's Cinnamon look and feel into the repo (desktop/cinnamon/), so the
+# Save this machine's Cinnamon look and feel into the repo (config/desktop/cinnamon/), so the
 # `cinnamon` task can apply it on other Linux Mint machines.
 #
-#   scripts/mint/cinnamon-capture.sh      # then: git diff desktop/cinnamon
+#   dotsmith/scripts/mint/cinnamon-capture.sh      # then: git diff config/desktop/cinnamon
 #
 # Captured: panels and applets, themes, icons, cursor, fonts, keyboard shortcuts,
 # gestures, window manager, Nemo, Xed, Mint Update preferences, and each applet's
@@ -61,7 +61,7 @@ dump() {
 mkdir -p "$out"
 {
   echo "# Cinnamon settings for \`dconf load /\`, applied by the cinnamon task."
-  echo "# Regenerate with scripts/mint/cinnamon-capture.sh; edits by hand are fine too."
+  echo "# Regenerate with dotsmith/scripts/mint/cinnamon-capture.sh; edits by hand are fine too."
   for path in "${PATHS[@]}"; do dump "$path"; done
   echo
   echo "[org/gnome/desktop/interface]"

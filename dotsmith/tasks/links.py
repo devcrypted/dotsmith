@@ -1,18 +1,20 @@
-"""Symlink every file under home/<module>/ into $HOME, backing up whatever was there."""
+"""Symlink every file under config/modules/<module>/ into $HOME, backing up whatever was there."""
 
 from __future__ import annotations
 
 from functools import partial
 from pathlib import Path
 
-from ..config import ConfigError
-from ..fsops import backup, ensure_real_dir, link_target
+from dotsmith.core.config import ConfigError
+from dotsmith.host import layout
+from dotsmith.host.fsops import backup, ensure_real_dir, link_target
+
 from .base import Change, Context, Task
 
 
 class Links(Task):
     name = "links"
-    summary = "Symlink each file in home/<module>/ into $HOME; back up and prune"
+    summary = "Symlink each file in config/modules/<module>/ into $HOME; back up and prune"
 
     def plan(self, ctx: Context) -> list[Change]:
         desired = desired_links(ctx)
@@ -38,9 +40,9 @@ def desired_links(ctx: Context) -> dict[Path, Path]:
     """Map of target path in $HOME -> source file in the repo, for enabled modules."""
     links: dict[Path, Path] = {}
     owner: dict[Path, str] = {}
-    user_modules = ctx.repo / "user" / "modules"
+    user_modules = layout.user_modules(ctx.repo)
     mine = sorted(p.name for p in user_modules.iterdir() if p.is_dir()) if user_modules.is_dir() else []
-    # Every module folder in user/modules/ is the user's own and always linked (spec 0011).
+    # Every module folder in the user's modules/ is the user's own and always linked (spec 0011).
     for module in dict.fromkeys([*ctx.config.enabled_modules, *mine]):
         for target, source in sorted(_module_files(ctx, module).items()):
             if target in links:
@@ -53,10 +55,10 @@ def desired_links(ctx: Context) -> dict[Path, Path]:
 
 
 def _module_files(ctx: Context, module: str) -> dict[Path, Path]:
-    """target in $HOME -> source for one module: home/<module>/ (upstream), with each file in
-    user/modules/<module>/ (the user's layer, spec 0011) replacing the one at the same path."""
+    """target in $HOME -> source for one module: the shared modules/<module>/, with each file in the
+    user's modules/<module>/ (spec 0011) replacing the one at the same path."""
     files: dict[Path, Path] = {}
-    for root in (ctx.repo / "home" / module, ctx.repo / "user" / "modules" / module):
+    for root in (layout.modules_dir(ctx.repo) / module, layout.user_modules(ctx.repo) / module):
         for source in sorted(root.rglob("*")):
             if source.is_dir() and not source.is_symlink():
                 continue

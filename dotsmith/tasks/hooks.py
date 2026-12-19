@@ -12,7 +12,8 @@ import shutil
 from functools import partial
 from pathlib import Path
 
-from ..system import run
+from dotsmith.host.system import run
+
 from .base import Change, Context, Task
 from .dots import _uv
 

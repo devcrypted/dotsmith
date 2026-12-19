@@ -7,8 +7,8 @@ import re
 from collections.abc import Iterable
 from pathlib import Path
 
-from .config import AptRepo, Config
-from .system import Facts, fetch, install_file, output, run
+from dotsmith.core.config import AptRepo, Config
+from dotsmith.host.system import Facts, fetch, install_file, output, run
 
 KEYRINGS = Path("/etc/apt/keyrings")
 SOURCES = Path("/etc/apt/sources.list.d")

@@ -1,6 +1,6 @@
 """Git identity, kept in the machine-local ~/.gitconfig.
 
-Shared settings live in ~/.config/git/config (linked from home/git/). Keeping the
+Shared settings live in ~/.config/git/config (linked from config/modules/git/). Keeping the
 identity and tool-written sections such as `gh auth setup-git` in ~/.gitconfig means
 tools can rewrite that file freely without touching the repo.
 """
@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from functools import partial
 
-from ..system import output, run
+from dotsmith.host.system import output, run
+
 from .base import Change, Context, Task
 
 

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from dotkit.config import Btrfs, Config, Exclude, Snapshots
-from dotkit.system import CommandError
-from dotkit.tasks import TASKS, btrfs
-from dotkit.tasks.btrfs import Btrfs as BtrfsTask
-from dotkit.tasks.btrfs import fstab_line, stuck_bytes, subvolume_name
+from dotsmith.core.config import Btrfs, Config, Exclude, Snapshots
+from dotsmith.host import layout
+from dotsmith.host.system import CommandError
+from dotsmith.tasks import TASKS, btrfs
+from dotsmith.tasks.btrfs import Btrfs as BtrfsTask
+from dotsmith.tasks.btrfs import fstab_line, stuck_bytes, subvolume_name
 
 GIB = 1024**3
 
@@ -128,7 +129,7 @@ def test_a_move_stops_running_services_copies_mounts_and_restarts(env):
     assert fstab.read_text().count(f"subvol=/{name} ") == 1
     reload = rec.calls.index(["systemctl", "daemon-reload"])  # systemd rereads fstab
     assert reload > next(i for i, c in enumerate(rec.calls) if c[:2] == ["tee", "-a"])
-    assert rec.ran("rm", "-rf", f"{docker}.dotkit-old")
+    assert rec.ran("rm", "-rf", f"{docker}.dotsmith-old")
 
 
 def test_a_new_folder_gets_an_empty_subvolume_and_restart_runs_after(env, monkeypatch):
@@ -159,7 +160,7 @@ def test_a_failed_mount_puts_the_original_folder_back(env):
     with pytest.raises(CommandError):
         BtrfsTask().plan(ctx)[0].apply()
     assert fstab.read_text() == before
-    assert rec.ran("mv", f"{docker}.dotkit-old", str(docker))
+    assert rec.ran("mv", f"{docker}.dotsmith-old", str(docker))
     assert not rec.ran("rm")
 
 
@@ -210,8 +211,7 @@ def test_turning_balance_off_removes_the_timer(env, monkeypatch):
 
 
 def test_unit_files_live_in_the_repo():
-    from pathlib import Path
-
+    source = layout.etc_dir(layout.REPO) / btrfs.UNIT_SUBDIR
     for unit in btrfs.UNITS:
-        assert (Path("etc/systemd/system") / unit).is_file()
-    assert "-dusage=50" in Path("etc/systemd/system/dotfiles-btrfs-balance.service").read_text()
+        assert (source / unit).is_file()
+    assert "-dusage=50" in (source / btrfs.SERVICE).read_text()

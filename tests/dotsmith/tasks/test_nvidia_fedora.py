@@ -7,10 +7,10 @@ from dataclasses import replace
 import pytest
 from conftest import FACTS
 
-from dotkit.config import Config, Nvidia
-from dotkit.dnf import Dnf
-from dotkit.tasks import nvidia
-from dotkit.tasks.nvidia import Nvidia as NvidiaTask
+from dotsmith.core.config import Config, Nvidia
+from dotsmith.pkg.dnf import Dnf
+from dotsmith.tasks import nvidia
+from dotsmith.tasks.nvidia import Nvidia as NvidiaTask
 
 FEDORA = replace(
     FACTS, distro="fedora", distro_id="fedora", codename="", version="43", family="fedora", nvidia_gpu=True

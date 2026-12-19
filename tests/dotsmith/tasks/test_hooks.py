@@ -4,9 +4,10 @@ from pathlib import Path
 
 from conftest import write
 
-from dotkit.config import Config
-from dotkit.hooks import find_blocked
-from dotkit.tasks.hooks import HOOK_TYPES, MARKER, Hooks
+from dotsmith.commands.hooks import find_blocked
+from dotsmith.core.config import Config
+from dotsmith.host import layout
+from dotsmith.tasks.hooks import HOOK_TYPES, MARKER, Hooks
 
 
 def test_blocked_words_whole_word_case_insensitive(tmp_path):
@@ -20,7 +21,7 @@ def test_no_words_means_no_hits(tmp_path):
 
 
 def test_hooks_task_installs_until_hook_present(make_ctx, monkeypatch):
-    from dotkit.tasks import hooks
+    from dotsmith.tasks import hooks
 
     monkeypatch.setattr("shutil.which", lambda name: None)
     monkeypatch.setattr(hooks, "_uv", lambda: ["uv"])  # uv from mise; pre-commit not yet installed
@@ -56,9 +57,9 @@ def test_hook_types_match_the_pre_commit_config():
 
 
 def test_public_config_does_not_grant_passwordless_sudo():
-    from dotkit.config import load
+    from dotsmith.core.config import load
 
-    assert not load(Path("config.yaml")).sudo_nopasswd
+    assert not load(layout.config_file(layout.REPO)).sudo_nopasswd
 
 
 def test_hooks_task_disabled_without_git_or_by_config(make_ctx):
@@ -69,7 +70,7 @@ def test_hooks_task_disabled_without_git_or_by_config(make_ctx):
 
 
 def test_blocked_words_read_without_validating_the_rest(tmp_path):
-    from dotkit.hooks import blocked_words
+    from dotsmith.commands.hooks import blocked_words
 
     base = write(tmp_path / "config.yaml", "blocked_words: [a]\nnot_a_real_key: 1\n")
     local = write(tmp_path / "config.local.yaml", "blocked_words: [acme, '']\nprofile: {role: x}\n")
@@ -81,7 +82,7 @@ def test_blocked_words_read_without_validating_the_rest(tmp_path):
 
 def test_the_commit_hook_reads_blocked_words_from_the_machine_dir(tmp_path, monkeypatch, capsys):
     # After spec 0011 config.local.yaml lives in ~/.config/dotfiles/; the hook must still see it.
-    from dotkit import hooks
+    from dotsmith.commands import hooks
 
     machine = tmp_path / "machine"
     machine.mkdir()
@@ -93,7 +94,7 @@ def test_the_commit_hook_reads_blocked_words_from_the_machine_dir(tmp_path, monk
 
 
 def test_pre_commit_comes_from_uv_not_pipx_and_after_mise(make_ctx, monkeypatch):
-    from dotkit.tasks import TASKS, hooks
+    from dotsmith.tasks import TASKS, hooks
 
     calls = []
     monkeypatch.setattr("shutil.which", lambda name: None)
@@ -112,7 +113,7 @@ def test_pre_commit_comes_from_uv_not_pipx_and_after_mise(make_ctx, monkeypatch)
 
 def test_a_hook_whose_pre_commit_is_gone_is_reinstalled(make_ctx, monkeypatch, tmp_path):
     # e.g. hooks made by a pipx pre-commit that has since been removed: every commit would fail.
-    from dotkit.tasks import hooks
+    from dotsmith.tasks import hooks
 
     monkeypatch.setattr(hooks, "_uv", lambda: ["uv"])
     ctx = make_ctx(Config())

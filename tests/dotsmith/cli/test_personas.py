@@ -3,14 +3,15 @@ from __future__ import annotations
 import io
 import re
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
 from conftest import FACTS
 
-from dotkit import cli, onboard
-from dotkit.config import App, Config, ConfigError, Docker, Persona, Profile, User, load, resolve
-from dotkit.onboard import Hardware
+from dotsmith.cli import main as cli
+from dotsmith.commands import onboard
+from dotsmith.commands.onboard import Hardware
+from dotsmith.core.config import App, Config, ConfigError, Docker, Persona, Profile, User, load, resolve
+from dotsmith.host import layout
 
 SERVER = Hardware(ram_gb=4, cpus=2, desktop=False, gpu="")
 
@@ -98,17 +99,18 @@ def test_persona_apps_still_honour_their_other_conditions():
     ],
 )
 def test_validation_errors(tmp_path, text, message):
-    (tmp_path / "config.yaml").write_text(text)
-    (tmp_path / "home" / "git").mkdir(parents=True)
+    layout.config_file(tmp_path).parent.mkdir(parents=True)
+    layout.config_file(tmp_path).write_text(text)
+    (layout.modules_dir(tmp_path) / "git").mkdir(parents=True)
     with pytest.raises(ConfigError, match=re.escape(message)):
-        load(tmp_path / "config.yaml", home_dir=tmp_path / "home")
+        load(layout.config_file(tmp_path), repo=tmp_path)
 
 
 # -- the real config --------------------------------------------------------------------
 
 
 def test_node_dev_server_from_the_real_config():
-    cfg = load(Path("config.yaml"), home_dir=Path("home"))
+    cfg = load(layout.config_file(layout.REPO), repo=layout.REPO)
     server = _resolve("node", config=cfg)
     assert {"node", "pnpm", "wrangler", "supabase"} <= server.tools.keys()
     assert {"doppler", "claude-code"} <= server.apps.keys()
@@ -120,7 +122,7 @@ def test_node_dev_server_from_the_real_config():
 def test_public_config_holds_no_identity():
     # config.yaml is public: name and email are asked on the first run and saved in
     # this machine's profile.yaml (gitignored).
-    assert load(Path("config.yaml")).user == User()
+    assert load(layout.config_file(layout.REPO)).user == User()
 
 
 # -- onboarding -------------------------------------------------------------------------

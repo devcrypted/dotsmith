@@ -7,8 +7,9 @@ import shutil
 from functools import partial
 from pathlib import Path
 
-from ..fsops import BLOCK_START, backup, upsert_block, write_if_changed
-from ..system import CommandError, run
+from dotsmith.host.fsops import BLOCK_START, backup, upsert_block, write_if_changed
+from dotsmith.host.system import CommandError, run
+
 from .base import Change, Context, Task
 
 # rc file -> the init file it sources (both relative to $HOME).

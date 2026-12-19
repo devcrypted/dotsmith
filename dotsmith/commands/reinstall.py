@@ -5,10 +5,10 @@ from __future__ import annotations
 from collections.abc import Iterable
 from functools import partial
 
-from .config import ConfigError
-from .system import run
-from .tasks import Change, Context
-from .tasks.apps import download_for, install_flatpak, run_script
+from dotsmith.core.config import ConfigError
+from dotsmith.host.system import run
+from dotsmith.tasks import Change, Context
+from dotsmith.tasks.apps import download_for, install_flatpak, run_script
 
 
 def plan(ctx: Context, names: Iterable[str]) -> list[Change]:

@@ -22,5 +22,5 @@ indent_size = 4
 [*.ps1]
 indent_size = 4
 
-[{home/git/.config/git/config,*.gitconfig}]
+[{config/modules/git/.config/git/config,*.gitconfig}]
 indent_style = tab

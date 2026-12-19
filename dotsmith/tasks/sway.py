@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from ..config import Package
+from dotsmith.core.config import Package
+
 from .base import Change, Context, Task
 
 

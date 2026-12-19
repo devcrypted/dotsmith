@@ -1,8 +1,6 @@
 """Spec 0017: `dotsmith ssh` puts the user's SSH key in place. Real ssh-keygen and install run
 inside a throwaway HOME; only the terminal, `bw` and the agent are faked."""
 
-# ruff: noqa: F811  (`repo` is the preset-flow fixture, imported at the bottom so pytest shares it)
-
 from __future__ import annotations
 
 import json
@@ -15,12 +13,13 @@ from pathlib import Path
 import pytest
 from conftest import FACTS
 
-from dotkit import sshkey
-from dotkit.config import Config, ConfigError, Ssh, load
-from dotkit.sshkey import Options
-from dotkit.tasks.ssh import Ssh as SshTask
+from dotsmith.core.config import Config, ConfigError, Ssh, load
+from dotsmith.host import layout
+from dotsmith.tasks import ssh_key as sshkey
+from dotsmith.tasks.ssh import Ssh as SshTask
+from dotsmith.tasks.ssh_key import Options
 
-REPO = Path(__file__).resolve().parent.parent
+REPO = layout.REPO
 SECRET = "PRIVATE-KEY-TEXT"  # never allowed in output
 
 
@@ -91,8 +90,8 @@ def _refuse_interactive(argv, **kw):
 
 def test_key_source_defaults_to_ask_and_the_shipped_config_has_no_old_key():
     assert Ssh().key_source == "ask" and Ssh().key_name == "id_ed25519"
-    assert "generate_key" not in (REPO / "config.yaml").read_text()
-    assert load(REPO / "config.yaml", home_dir=REPO / "home").ssh.key_source == "ask"
+    assert "generate_key" not in (layout.config_file(REPO)).read_text()
+    assert load(layout.config_file(REPO), repo=REPO).ssh.key_source == "ask"
 
 
 @pytest.mark.parametrize(("old", "new"), [("true", "ask"), ("false", "existing")])
@@ -451,7 +450,7 @@ def test_a_second_run_changes_nothing(ctx, src):
 
 def test_apply_generates_only_when_the_config_says_generate(make_ctx, monkeypatch):
     ran = []
-    monkeypatch.setattr("dotkit.tasks.ssh.run", lambda argv, **kw: ran.append(argv))
+    monkeypatch.setattr("dotsmith.tasks.ssh.run", lambda argv, **kw: ran.append(argv))
     for source in ("ask", "existing"):
         ctx = _ctx(make_ctx, key_source=source)
         assert SshTask().plan(ctx) == []
@@ -480,13 +479,12 @@ def test_on_wsl_a_master_key_needs_allow_master(make_ctx, src):
 
 
 # --- the command line ---------------------------------------------------------------------------
-from test_preset_flow import repo  # noqa: E402, F401  (the fixture: a throwaway repo and HOME)
 
 
 def _main(repo, *argv):
-    from dotkit import cli
+    from dotsmith.cli import main as cli
 
-    return cli.main(["--config", str(repo / "config.yaml"), *argv])
+    return cli.main(["--config", str(layout.config_file(repo)), *argv])
 
 
 def test_ssh_installs_a_key_from_a_file(repo, src, tmp_path, capsys):
@@ -525,7 +523,7 @@ def test_ssh_force_replaces_an_existing_key_after_a_backup(repo, src, tmp_path):
 
 
 def test_ssh_is_a_command_and_completes():
-    from dotkit import cli
+    from dotsmith.cli import main as cli
 
     assert "ssh" in cli.COMMANDS
 

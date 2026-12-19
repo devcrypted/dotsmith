@@ -6,8 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from dotkit import presets
-from dotkit.config import ConfigError, load, merge
+from dotsmith.core import presets
+from dotsmith.core.config import ConfigError, load, merge
+from dotsmith.host import layout
 
 BASE = """\
 packages: [git]
@@ -30,14 +31,14 @@ aliases: {gs: git status}
 
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
-    (tmp_path / "config.yaml").write_text(BASE)
-    (tmp_path / "presets").mkdir()
-    (tmp_path / "presets" / "node-dev.yaml").write_text(PRESET)
+    layout.presets_dir(tmp_path).mkdir(parents=True)
+    layout.config_file(tmp_path).write_text(BASE)
+    (layout.presets_dir(tmp_path) / "node-dev.yaml").write_text(PRESET)
     return tmp_path
 
 
 def _write(repo: Path, name: str, text: str) -> Path:
-    path = repo / "presets" / f"{name}.yaml"
+    path = layout.presets_dir(repo) / f"{name}.yaml"
     path.write_text(text)
     return path
 
@@ -46,7 +47,7 @@ def _write(repo: Path, name: str, text: str) -> Path:
 
 
 def test_a_preset_is_read_into_its_parts(repo):
-    p = presets.read(repo / "presets" / "node-dev.yaml")
+    p = presets.read(layout.presets_dir(repo) / "node-dev.yaml")
     assert p.name == "node-dev"
     assert p.about == "A Node.js developer machine"
     assert p.os == ("linux", "windows")
@@ -109,25 +110,25 @@ def test_windows_section_only_lists_personas(repo):
 
 def test_available_lists_by_name_and_skips_the_template(repo):
     _write(repo, "_template", "about: Copy me\n")
-    found = presets.available([repo / "presets"])
+    found = presets.available([layout.presets_dir(repo)])
     assert list(found) == ["node-dev"]
 
 
 def test_available_filters_by_os(repo):
     _write(repo, "server-only", "about: Server\n")
-    assert list(presets.available([repo / "presets"], os="windows")) == ["node-dev"]
-    assert sorted(presets.available([repo / "presets"], os="linux")) == ["node-dev", "server-only"]
+    assert list(presets.available([layout.presets_dir(repo)], os="windows")) == ["node-dev"]
+    assert sorted(presets.available([layout.presets_dir(repo)], os="linux")) == ["node-dev", "server-only"]
 
 
 def test_a_preset_in_a_later_folder_replaces_the_shipped_one(repo, tmp_path):
     mine = tmp_path / "mine"
     mine.mkdir()
     (mine / "node-dev.yaml").write_text("about: Mine\n")
-    assert presets.available([repo / "presets", mine])["node-dev"].about == "Mine"
+    assert presets.available([layout.presets_dir(repo), mine])["node-dev"].about == "Mine"
 
 
 def test_find_by_name_by_path_and_unknown_lists_what_exists(repo, tmp_path):
-    folders = [repo / "presets"]
+    folders = [layout.presets_dir(repo)]
     assert presets.find("node-dev", folders).name == "node-dev"
     own = tmp_path / "own.yaml"
     own.write_text("about: Own\n")
@@ -144,8 +145,8 @@ def test_layers_apply_in_order_config_preset_profile_local(repo):
         "profile: {role: server, personas: [python]}\naliases: {gs: from-profile}\n"
     )
     (repo / "local.yaml").write_text("aliases: {ll: from-local}\n")
-    p = presets.read(repo / "presets" / "node-dev.yaml")
-    cfg = load(repo / "config.yaml", repo / "local.yaml", profile=repo / "profile.yaml", preset=p)
+    p = presets.read(layout.presets_dir(repo) / "node-dev.yaml")
+    cfg = load(layout.config_file(repo), repo / "local.yaml", profile=repo / "profile.yaml", preset=p)
     assert cfg.packages == ("ripgrep",)  # preset replaces the list from config.yaml
     assert cfg.aliases == {"ll": "from-local", "gs": "from-profile"}  # profile beats preset, local beats base
     assert cfg.profile.role == "server"  # profile answers beat the preset's
@@ -155,24 +156,24 @@ def test_layers_apply_in_order_config_preset_profile_local(repo):
 
 
 def test_without_a_preset_nothing_changes(repo):
-    cfg = load(repo / "config.yaml")
+    cfg = load(layout.config_file(repo))
     assert cfg.preset == "" and cfg.profile is None and cfg.packages == ("git",)
 
 
 def test_a_preset_naming_a_missing_persona_or_app_is_an_error(repo):
     _write(repo, "bad", "about: Bad\nprofile: {personas: [cobol]}\n")
     with pytest.raises(ConfigError, match=r"preset bad.*no such persona 'cobol'"):
-        load(repo / "config.yaml", preset=presets.read(repo / "presets" / "bad.yaml"))
+        load(layout.config_file(repo), preset=presets.read(layout.presets_dir(repo) / "bad.yaml"))
     _write(repo, "bad2", "about: Bad\nprofile: {skip_apps: [nope]}\n")
     with pytest.raises(ConfigError, match=r"preset bad2.*no such app 'nope'"):
-        load(repo / "config.yaml", preset=presets.read(repo / "presets" / "bad2.yaml"))
+        load(layout.config_file(repo), preset=presets.read(layout.presets_dir(repo) / "bad2.yaml"))
 
 
 def test_a_preset_overlay_is_validated_like_config(repo):
     _write(repo, "bad", "about: Bad\nmodules: [nonexistent]\n")
-    (repo / "home").mkdir()
+    layout.modules_dir(repo).mkdir()
     with pytest.raises(ConfigError, match="bad"):
-        load(repo / "config.yaml", home_dir=repo / "home", preset=presets.read(repo / "presets" / "bad.yaml"))
+        load(layout.config_file(repo), repo=repo, preset=presets.read(layout.presets_dir(repo) / "bad.yaml"))
 
 
 def test_merge_is_unchanged_by_presets():

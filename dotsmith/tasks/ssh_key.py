@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from .tasks.base import Context
+    from .base import Context
 
 OK, PROBLEM, USAGE, BITWARDEN, INVALID = 0, 1, 2, 3, 4
 BEGIN, END = "# >>> dotsmith ssh >>>", "# <<< dotsmith ssh <<<"

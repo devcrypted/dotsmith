@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import argparse
 import re
-from pathlib import Path
 
 import pytest
 
-from dotkit import cli
-from dotkit.config import ConfigError
-from dotkit.tasks import TASKS, Change, Task
+from dotsmith.cli import main as cli
+from dotsmith.core.config import ConfigError
+from dotsmith.host import layout
+from dotsmith.tasks import TASKS, Change, Task
 
 
 class Counter(Task):
@@ -58,7 +58,7 @@ def test_plan_never_applies(make_ctx, capsys):
 
 
 def test_failure_returns_nonzero_and_shows_output(make_ctx, capsys):
-    from dotkit.system import CommandError
+    from dotsmith.host.system import CommandError
 
     class Boom(Counter):
         def _apply(self):
@@ -85,7 +85,7 @@ def test_task_selection():
 
 
 def test_every_task_is_documented_in_features():
-    features = Path("FEATURES.md").read_text()
+    features = (layout.REPO / "docs" / "features.md").read_text()
     documented = set(re.findall(r"^\| `([a-z]+)`", features, re.M))
     assert documented == {t.name for t in TASKS}
 
@@ -93,8 +93,9 @@ def test_every_task_is_documented_in_features():
 def test_cloud_links_the_local_overlay_once(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "REPO", tmp_path)
     monkeypatch.setenv("DOTFILES_MACHINE_DIR", str(tmp_path))
-    (tmp_path / "cloud.yaml").write_text("upgrade: false")
-    config = tmp_path / "config.yaml"
+    layout.cloud_file(tmp_path).parent.mkdir(parents=True)
+    layout.cloud_file(tmp_path).write_text("upgrade: false")
+    config = layout.config_file(tmp_path)
     cli._use_cloud_overlay(config)
     cli._use_cloud_overlay(config)  # rerunning keeps the link
     overlay = tmp_path / "config.local.yaml"
@@ -106,7 +107,7 @@ def test_cloud_keeps_an_existing_local_overlay(tmp_path, monkeypatch):
     monkeypatch.setenv("DOTFILES_MACHINE_DIR", str(tmp_path))
     (tmp_path / "config.local.yaml").write_text("upgrade: true")
     with pytest.raises(ConfigError, match="already exists"):
-        cli._use_cloud_overlay(tmp_path / "config.yaml")
+        cli._use_cloud_overlay(layout.config_file(tmp_path))
 
 
 def test_a_closed_output_pipe_is_not_reported_as_a_task_failure(make_ctx):
@@ -123,7 +124,7 @@ def test_hardware_prints_the_facts_and_a_prefilled_website_link(monkeypatch, cap
 
     from conftest import FACTS
 
-    from dotkit.hardware import Hardware
+    from dotsmith.host.hardware import Hardware
 
     hw = Hardware(gpu="nvidia-legacy", hybrid=True, laptop=True, secure_boot=True, ram_gb=16, root_fs="btrfs")
     monkeypatch.setattr(cli, "detect", lambda: _replace(FACTS, distro_id="fedora", hardware=hw))
@@ -153,27 +154,13 @@ def test_machine_files_live_in_the_machine_dir(monkeypatch, tmp_path):
     assert cli._machine_dir() == tmp_path / "xdg/dotsmith"
 
 
-def test_old_machine_files_next_to_the_repo_move_once(monkeypatch, tmp_path):
-    repo, machine = tmp_path / "repo", tmp_path / "machine"
-    repo.mkdir()
-    (repo / "cloud.yaml").write_text("upgrade: false\n")
-    (repo / "profile.yaml").write_text("profile: {role: server}\n")
-    (repo / "config.local.yaml").symlink_to("cloud.yaml")
-    monkeypatch.setenv("DOTFILES_MACHINE_DIR", str(machine))
-    moved = cli._migrate_machine_files(repo / "config.yaml")
-    assert sorted(moved) == ["config.local.yaml", "profile.yaml"]
-    assert (machine / "profile.yaml").read_text() == "profile: {role: server}\n"
-    assert (machine / "config.local.yaml").resolve() == (repo / "cloud.yaml").resolve()
-    assert not (repo / "profile.yaml").exists() and not (repo / "config.local.yaml").is_symlink()
-    assert cli._migrate_machine_files(repo / "config.yaml") == []  # nothing left to move
-
-
 def _git_repo(path):
     import subprocess
 
     path.mkdir()
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=path, check=True)
-    (path / "config.yaml").write_text(Path("config.yaml").read_text())
+    layout.config_file(path).parent.mkdir(parents=True)
+    layout.config_file(path).write_text(layout.config_file(layout.REPO).read_text())
     return path
 
 
@@ -204,7 +191,7 @@ def test_file_and_software_commands_answer_in_json(make_ctx, monkeypatch, capsys
 
     from conftest import write
 
-    from dotkit import files
+    from dotsmith.commands import files
 
     ctx = make_ctx()
     monkeypatch.setattr(cli, "_context", lambda args: ctx)

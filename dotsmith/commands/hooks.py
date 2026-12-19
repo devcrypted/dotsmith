@@ -4,7 +4,7 @@ Keep the list in config.local.yaml (never committed), for names such as an
 employer or client that must not appear in this repo. Matching is whole-word and
 case-insensitive; the hook reports file and line only, never the line's content.
 
-Usage (from .pre-commit-config.yaml): python -m dotkit.hooks FILE...
+Usage (from .pre-commit-config.yaml): python -m dotsmith.commands.hooks FILE...
 
 Only `blocked_words` is read, so a problem elsewhere in the config never blocks a
 commit here (./install.sh reports those).
@@ -18,9 +18,10 @@ from pathlib import Path
 
 import yaml
 
-from .paths import machine_dir
+from dotsmith.core.paths import machine_dir
+from dotsmith.host import layout
 
-REPO = Path(__file__).resolve().parent.parent
+REPO = layout.REPO
 
 
 def find_blocked(files: list[str], words: tuple[str, ...]) -> list[str]:
@@ -56,10 +57,7 @@ def blocked_words(*files: Path) -> tuple[str, ...]:
 
 def main(argv: list[str]) -> int:
     try:
-        local = machine_dir() / "config.local.yaml"
-        if not local.exists():  # before spec 0011 it sat beside config.yaml
-            local = REPO / "config.local.yaml"
-        words = blocked_words(REPO / "config.yaml", local)
+        words = blocked_words(layout.config_file(REPO), machine_dir() / "config.local.yaml")
     except (OSError, ValueError, yaml.YAMLError) as exc:
         print(f"blocked-words: {exc}", file=sys.stderr)
         return 1

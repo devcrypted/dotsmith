@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import worker from "./worker.js";
+import worker from "../../web/worker.js";
 
 const asset = new Response("<html>page</html>", { headers: { "content-type": "text/html" } });
 const env = { ASSETS: { fetch: async (req) => (new URL(req.url).pathname === "/nope.txt" ? new Response("", { status: 404 }) : asset.clone()) } };

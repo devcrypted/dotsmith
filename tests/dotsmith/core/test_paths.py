@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from dotkit import paths
+from dotsmith.core import paths
+from dotsmith.host import layout
 
 
 @pytest.fixture
@@ -130,14 +131,15 @@ def test_the_repo_is_found_in_the_documented_order(home, monkeypatch, tmp_path):
 def test_nothing_in_the_code_or_docs_names_the_old_folder_except_the_migration():
     import re
 
-    repo = Path(__file__).resolve().parent.parent
-    allowed = {"dotkit/paths.py", "tests/test_paths.py", "specs", "tests/test_launcher.py"}
+    repo = layout.REPO
+    allowed = {str(layout.code_dir(repo).relative_to(repo) / "core/paths.py")}
     bad = []
     for path in [
-        *repo.glob("dotkit/**/*.py"),
-        *repo.glob("home/**/*"),
+        *layout.code_dir(repo).glob("**/*.py"),
+        *layout.modules_dir(repo).glob("**/*"),
         *repo.glob("*.md"),
-        repo / "install.sh",
+        *(repo / "docs").glob("*.md"),
+        layout.installer(repo),
     ]:
         rel = str(path.relative_to(repo))
         if not path.is_file() or rel in allowed:

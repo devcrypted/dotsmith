@@ -5,21 +5,23 @@ from pathlib import Path
 
 import pytest
 
-from dotkit.config import ConfigError, load, merge
+from dotsmith.core.config import ConfigError, load, merge
+from dotsmith.host import layout
 
 
 def _load(tmp_path: Path, text: str, local: str | None = None, modules=(), seeds=()):
-    base = tmp_path / "config.yaml"
+    """`tmp_path` is a throwaway repo: its config, modules and seeds sit where `layout` says."""
+    base = layout.config_file(tmp_path)
+    base.parent.mkdir(parents=True, exist_ok=True)
     base.write_text(text)
     overlay = tmp_path / "config.local.yaml"
     if local is not None:
         overlay.write_text(local)
-    home = tmp_path / "home"
     for m in modules:
-        (home / m).mkdir(parents=True, exist_ok=True)
+        (layout.modules_dir(tmp_path) / m).mkdir(parents=True, exist_ok=True)
     for seed in seeds:
-        (tmp_path / "seed" / seed).mkdir(parents=True, exist_ok=True)
-    return load(base, overlay, home_dir=home if modules else None)
+        (layout.seeds_dir(tmp_path) / seed).mkdir(parents=True, exist_ok=True)
+    return load(base, overlay, repo=tmp_path if modules or seeds else None)
 
 
 def test_defaults_from_empty_file(tmp_path):
@@ -31,7 +33,7 @@ def test_defaults_from_empty_file(tmp_path):
 def test_full_example_parses(tmp_path):
     cfg = _load(
         tmp_path,
-        Path("config.yaml").read_text(),
+        layout.config_file(layout.REPO).read_text(),
         modules=["git", "nvim", "tmux", "starship", "kind", "ghostty", "atuin", "herdr", "lazygit", "gh"],
         seeds=["brave"],
     )
@@ -86,24 +88,26 @@ def test_error_names_the_files(tmp_path):
 
 
 def test_user_config_sits_between_the_preset_and_the_machine_profile(tmp_path):
-    from dotkit.config import load as _load
+    from dotsmith.core.config import load as _load
 
-    base = tmp_path / "config.yaml"
-    base.write_text(Path("config.yaml").read_text())
-    user = tmp_path / "user.yaml"
+    base = layout.config_file(tmp_path)
+    base.parent.mkdir(parents=True)
+    base.write_text("upgrade: true\n")
+    user = layout.user_config(tmp_path)
+    user.parent.mkdir(parents=True)
     user.write_text("upgrade: false\naliases: {mine: echo mine}\n")
     profile = tmp_path / "profile.yaml"
     profile.write_text("aliases: {mine: echo machine}\n")
-    config = _load(base, user=user, profile=profile, home_dir=Path("home"))
+    config = _load(base, profile=profile, repo=tmp_path)
     assert config.upgrade is False  # user/config.yaml beats config.yaml
     assert config.aliases["mine"] == "echo machine"  # the machine profile beats user/config.yaml
 
 
 def test_a_module_may_live_only_in_user_home(tmp_path):
-    from dotkit.config import _check_modules
+    from dotsmith.core.config import _check_modules
 
-    (tmp_path / "home/git").mkdir(parents=True)
-    (tmp_path / "user/modules/vim").mkdir(parents=True)
-    _check_modules("modules", ("git", "vim"), tmp_path / "home")
+    (layout.modules_dir(tmp_path) / "git").mkdir(parents=True)
+    (layout.user_modules(tmp_path) / "vim").mkdir(parents=True)
+    _check_modules("modules", ("git", "vim"), tmp_path)
     with pytest.raises(ConfigError, match="no such module 'emacs'"):
-        _check_modules("modules", ("emacs",), tmp_path / "home")
+        _check_modules("modules", ("emacs",), tmp_path)

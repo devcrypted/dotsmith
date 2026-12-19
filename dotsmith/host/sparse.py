@@ -1,46 +1,28 @@
-"""Which folders of the repo a user needs (spec 0018). Standard library only: the PyPI launcher
-uses it before anything else is installed.
+"""Which folders of the repo a machine needs (specs 0018, 0020). Standard library only: the PyPI
+launcher and `install.sh` use it before anything is installed.
 
-`runtime-paths.txt` at the repo root is the one place that says what a user's checkout holds.
-The folders are checked out with `git sparse-checkout`: nothing is ever deleted, the rest
-(web/, tests/, specs/, ...) is simply not materialized.
+`RUNTIME` is the one place that says what a user's checkout holds: the code, the data and the
+user's own layer. The folders are checked out with `git sparse-checkout`: nothing is ever deleted,
+the rest (web/, tests/, docs/, windows/, …) is simply not materialized.
+`python -m dotsmith.host.sparse REPO` applies it; `install.sh` runs exactly that.
 """
 
 from __future__ import annotations
 
-import re
 import subprocess
+import sys
 from pathlib import Path
 
-FILE = "runtime-paths.txt"
-ALWAYS = ("dotkit", "user")  # the code, and the user's own layer (git refuses files outside the checkout)
-SAFE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*$")
+from . import layout
+
+RUNTIME = (layout.CODE, layout.CONFIG, layout.USER)
 
 
 class SparseError(Exception):
     pass
 
 
-def read(repo: Path) -> list[str]:
-    """The folders to check out: the file's lines (comments and blanks dropped), then ALWAYS."""
-    path = repo / FILE
-    try:
-        lines = path.read_text().splitlines()
-    except OSError:
-        raise SparseError(f"{path} is missing: it lists the folders a checkout needs") from None
-    names: list[str] = []
-    for raw in lines:
-        line = raw.split("#", 1)[0].strip()
-        if not line:
-            continue
-        if not SAFE.match(line) or ".git" in line.split("/"):
-            raise SparseError(f"{FILE}: {line!r} is not a plain folder name")
-        if line not in names:
-            names.append(line)
-    return names + [name for name in ALWAYS if name not in names]
-
-
-def checkout(repo: Path, folders: list[str]) -> None:
+def checkout(repo: Path, folders: list[str] | tuple[str, ...]) -> None:
     done = subprocess.run(
         ["git", "sparse-checkout", "set", *folders], cwd=repo, capture_output=True, text=True, check=False
     )
@@ -49,8 +31,8 @@ def checkout(repo: Path, folders: list[str]) -> None:
 
 
 def apply(repo: Path) -> None:
-    """Check out exactly the folders in the repo's own list."""
-    checkout(repo, read(repo))
+    """Check out exactly the runtime folders."""
+    checkout(repo, RUNTIME)
 
 
 def is_sparse(repo: Path) -> bool:
@@ -62,3 +44,19 @@ def is_sparse(repo: Path) -> bool:
         check=False,
     )
     return done.stdout.strip() == "true"
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 1:
+        print("usage: python -m dotsmith.host.sparse REPO", file=sys.stderr)
+        return 2
+    try:
+        apply(Path(argv[0]))
+    except SparseError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

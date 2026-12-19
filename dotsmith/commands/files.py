@@ -1,6 +1,6 @@
 """Dotfiles back and forth (spec 0011): which, edit, adopt, release, scan.
 
-The user's files live in user/modules/<module>/ (their layer); upstream's in home/<module>/.
+The user's files live in user/modules/<module>/ (their layer); upstream's in config/modules/<module>/.
 `edit` copies an upstream file into the user's layer before it changes, so upstream
 updates never collide with it. Every module folder in user/modules/ is linked.
 """
@@ -12,10 +12,12 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from dotsmith.host import layout
+from dotsmith.tasks.base import Context
+from dotsmith.tasks.links import desired_links
+
 from .adopt import AdoptError, _check, _files, _guess_module
 from .repo import RepoError, check
-from .tasks.base import Context
-from .tasks.links import desired_links
 
 MODULE_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 # Never suggested by `scan`: caches, app data, package managers, keys.
@@ -92,13 +94,15 @@ class FilesError(Exception):
 
 
 def _user(ctx: Context) -> Path:
-    return ctx.repo / "user" / "modules"
+    return layout.user_modules(ctx.repo)
 
 
 def _module_of(ctx: Context, source: Path) -> tuple[str, str]:
     """(module, layer) for a source file in the repo."""
-    rel = source.relative_to(ctx.repo).parts
-    return (rel[2], "user") if rel[:2] == ("user", "modules") else (rel[1], "upstream")
+    mine = layout.user_modules(ctx.repo)
+    if source.is_relative_to(mine):
+        return source.relative_to(mine).parts[0], "user"
+    return source.relative_to(layout.modules_dir(ctx.repo)).parts[0], "upstream"
 
 
 def _target(path: str) -> Path:
@@ -130,7 +134,9 @@ def edit(ctx: Context, path: str) -> dict[str, Any]:
     copied = found["layer"] == "upstream"
     if copied:
         source = ctx.repo / found["source"]
-        mine = _user(ctx) / found["module"] / source.relative_to(ctx.repo / "home" / found["module"])
+        mine = (
+            _user(ctx) / found["module"] / source.relative_to(layout.modules_dir(ctx.repo) / found["module"])
+        )
         mine.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, mine)
         target.unlink()
@@ -190,8 +196,8 @@ def release(ctx: Context, path: str) -> dict[str, Any]:
         raise FilesError(f"{found['path']} isn't managed by the dotfiles")
     if found["layer"] != "user":
         raise FilesError(
-            f"{found['path']} is a shared file from home/{found['module']}/; turn that module off instead, "
-            "or `dots edit` it to keep your own copy"
+            f"{found['path']} is a shared file from {layout.modules_dir(Path())}/{found['module']}/; "
+            "turn that module off instead, or `dots edit` it to keep your own copy"
         )
     target, source = _target(path), ctx.repo / found["source"]
     target.unlink()

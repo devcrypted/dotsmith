@@ -1,4 +1,4 @@
-"""Copy files from seed/<name>/ into $HOME where they do not exist yet.
+"""Copy files from config/seed/<name>/ into $HOME where they do not exist yet.
 
 For apps that rewrite their own settings (a browser's Preferences), so a symlink would be
 overwritten. The repo only gives them a first-run state: an existing file is never touched.
@@ -10,12 +10,14 @@ import shutil
 from functools import partial
 from pathlib import Path
 
+from dotsmith.host import layout
+
 from .base import Change, Context, Task
 
 
 class Seeds(Task):
     name = "seeds"
-    summary = "Copy each file in seed/<name>/ into $HOME where it does not exist yet"
+    summary = "Copy each file in a seed folder into $HOME where it does not exist yet"
 
     def enabled(self, ctx: Context) -> bool:
         return bool(ctx.config.seeds)
@@ -23,7 +25,7 @@ class Seeds(Task):
     def plan(self, ctx: Context) -> list[Change]:
         changes = []
         for seed in ctx.config.seeds:
-            root = ctx.repo / "seed" / seed
+            root = layout.seeds_dir(ctx.repo) / seed
             for source in sorted(p for p in root.rglob("*") if p.is_file()):
                 target = ctx.home / source.relative_to(root)
                 if not (target.exists() or target.is_symlink()):

@@ -1,7 +1,7 @@
 """``install.sh adopt``: move existing config files into the repo and link them back.
 
 This is how a new tool's config comes under management: the file moves to
-home/<module>/<same path>, a symlink takes its place, and the module is enabled
+config/modules/<module>/<same path>, a symlink takes its place, and the module is enabled
 in config.yaml so every future machine gets it too.
 """
 
@@ -11,7 +11,8 @@ import re
 import shutil
 from pathlib import Path
 
-from .config import SHELL_MODULES
+from dotsmith.core.config import SHELL_MODULES
+from dotsmith.host import layout
 
 # Content that suggests credentials. Matching files are adopted but flagged.
 _SECRET_HINT = re.compile(rb"(?i)token|password|passwd|secret|api[_-]?key|BEGIN [A-Z ]*PRIVATE KEY")
@@ -36,7 +37,7 @@ def adopt(paths: list[Path], *, repo: Path, home: Path, config: Path, module: st
     files = sorted({f for s in sources for f in _files(s)})
     if not files:
         raise AdoptError("no regular files to adopt (symlinks are skipped)")
-    moves = [(f, repo / "home" / name / f.relative_to(home)) for f in files]
+    moves = [(f, layout.modules_dir(repo) / name / f.relative_to(home)) for f in files]
     taken = [str(dest.relative_to(repo)) for _, dest in moves if dest.exists()]
     if taken:
         raise AdoptError(f"already in the repo: {', '.join(taken)}")

@@ -12,9 +12,9 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from . import sparse
+from dotsmith.host import layout, sparse
 
-USER_LAYOUT = ("modules", "presets")
+USER = f"{layout.USER}/"
 USER_CONFIG = """\
 # Your own settings, shared by all your machines (spec 0011). Merged over config.yaml and the
 # preset, under each machine's profile. Same keys as config.yaml, e.g.:
@@ -69,8 +69,8 @@ def _changed(repo: Path) -> list[str]:
 
 
 def _user_files(repo: Path) -> list[str]:
-    tracked = _git(repo, "ls-files", "user/").split()
-    new = _git(repo, "ls-files", "--others", "--exclude-standard", "user/").split()
+    tracked = _git(repo, "ls-files", USER).split()
+    new = _git(repo, "ls-files", "--others", "--exclude-standard", USER).split()
     return sorted({*tracked, *new})
 
 
@@ -81,14 +81,15 @@ def init(repo: Path, *, upstream: str, private: bool = False, name: str = "dotfi
     """Create user/ and name our repo `upstream`; with ``private``, make the user's own private
     GitHub copy (`origin`). A fork of a public repo can't be private, so it's a copy."""
     created = []
-    user = repo / "user"
-    for folder in USER_LAYOUT:
-        if not (user / folder).is_dir():
-            (user / folder).mkdir(parents=True)
-            created.append(f"user/{folder}/")
-    if not (user / "config.yaml").exists():
-        (user / "config.yaml").write_text(USER_CONFIG)
-        created.append("user/config.yaml")
+    for folder in layout.USER_FOLDERS:
+        path = layout.user_dir(repo) / folder
+        if not path.is_dir():
+            path.mkdir(parents=True)
+            created.append(f"{USER}{folder}/")
+    config = layout.user_config(repo)
+    if not config.exists():
+        config.write_text(USER_CONFIG)
+        created.append(f"{USER}{config.name}")
     if not _remote(repo, "upstream"):
         _git(repo, "remote", "add", "upstream", upstream)
     if private and _same(_remote(repo, "origin"), upstream):
@@ -107,7 +108,7 @@ def init(repo: Path, *, upstream: str, private: bool = False, name: str = "dotfi
 def update(repo: Path) -> dict[str, Any]:
     """Merge upstream's newest into the user's repo. Never with local edits outside user/,
     and a conflict is backed out completely."""
-    outside = [p for p in _changed(repo) if not p.startswith("user/")]
+    outside = [p for p in _changed(repo) if not p.startswith(USER)]
     if outside:
         raise RepoError(
             f"local edits outside user/: {', '.join(outside)}. Move each into your own layer with "
@@ -186,9 +187,9 @@ def save(repo: Path, *, message: str, push: bool = False) -> dict[str, Any]:
     result = check(repo)
     if not result["ok"]:
         raise RepoError(f"not saved: secrets or personal data found\n{result['findings']}")
-    _git(repo, "add", "--all", "user/")
+    _git(repo, "add", "--all", USER)
     staged = _git(repo, "diff", "--cached", "--name-only").split()
-    outside = [p for p in _changed(repo) if not p.startswith("user/")]
+    outside = [p for p in _changed(repo) if not p.startswith(USER)]
     if staged:
         _git(repo, "commit", "--quiet", "-m", message)
         if push:
@@ -206,7 +207,7 @@ def doctor(repo: Path) -> dict[str, Any]:
             repo.resolve() == home_repo.resolve(),
             f"move it: mv {repo} ~/.dotfiles && ~/.dotfiles/install.sh (links and dots are repaired)",
         ),
-        ("user layer", (repo / "user").is_dir(), "run `dots init`"),
+        ("user layer", layout.user_dir(repo).is_dir(), "run `dots init`"),
         ("upstream remote", bool(upstream), "run `dots init`"),
         (
             "private copy",
@@ -215,7 +216,7 @@ def doctor(repo: Path) -> dict[str, Any]:
         ),
         (
             "edits only in user/",
-            not [p for p in _changed(repo) if not p.startswith("user/")],
+            not [p for p in _changed(repo) if not p.startswith(USER)],
             "use `dots edit`",
         ),
     ]

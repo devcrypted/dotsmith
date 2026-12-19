@@ -13,11 +13,11 @@
 
 shells:
   default: fish # login shell
-  install: [fish, zsh, bash] # each one gets its config from home/<shell>/
+  install: [fish, zsh, bash] # each one gets its config from config/modules/<shell>/
 
 prompt: starship # starship | builtin (no dependencies; shows path, git branch, exit status)
 
-# Dotfile modules to link from home/<module>/ (shell modules follow shells.install).
+# Dotfile modules to link from config/modules/<module>/ (shell modules follow shells.install).
 modules: [git, nvim, tmux, starship, ghostty, atuin, lazygit, gh]
 
 # Packages from the distro archive (apt or dnf), on every machine (desktop apps go in
@@ -77,7 +77,7 @@ tools:
 #   about: one line shown in the question      docker: true = needs Docker (installs it)
 #   packages: apt packages                     tools: mise tools (as in `tools`)
 #   apps: names from `apps` that list `persona` in `when` (personas can share them)
-#   modules: home/<module>/ to link            aliases: as in `aliases`
+#   modules: config/modules/<module>/ to link            aliases: as in `aliases`
 # A tool may be named by several personas, with one version everywhere.
 personas:
   node:
@@ -119,7 +119,7 @@ personas:
       opencode: latest
       "npm:cline": latest # Cline CLI (the VS Code extension is separate)
       herdr: latest # tmux-like multiplexer that shows which agents are blocked/working/idle
-      rtk: latest # compresses command output for AI agents (hook: CLOUD.md#token-savings)
+      rtk: latest # compresses command output for AI agents (hook: docs/cloud.md#token-savings)
     apps: [claude-code]
     modules: [herdr]
   azure:
@@ -173,11 +173,11 @@ bundles:
 #   flatpak: <Flathub app id>    last resort: nothing native exists
 # Sources are per family (apt/dnf), flatpak/script/mise work on both. An app with no source
 # for the machine's family is skipped and listed at the end of the run; `only: [debian]`
-# (or `fedora`) says the limit is on purpose. `seed: name` copies seed/<name>/ into $HOME
+# (or `fedora`) says the limit is on purpose. `seed: name` copies config/seed/<name>/ into $HOME
 # (only files that don't exist yet) when the app is installed.
 # `about` is the one line the web configurator (web/) shows for the app.
 # `./install.sh upgrade` updates all of them. Removing an app stops installing it; only
-# its mise tools are uninstalled. How-to: MANAGING.md#adding-an-application
+# its mise tools are uninstalled. How-to: docs/managing.md#adding-an-application
 apps:
   # System snapshots (the `snapshots` task sets them up). Timeshift's btrfs mode needs
   # Ubuntu's @/@home layout, which Fedora doesn't use, so Fedora gets Snapper.
@@ -389,9 +389,9 @@ fonts: [JetBrainsMono] # Nerd Fonts for prompt icons (skipped on WSL and servers
 
 # Linux Mint Cinnamon look and feel. Applied only on a desktop profile running Linux
 # Mint with Cinnamon installed; everywhere else it is ignored. Besides these lists it
-# loads desktop/cinnamon/ (panels, themes, shortcuts, gestures, Nemo, applet settings),
-# saved from a configured machine by scripts/mint/cinnamon-capture.sh.
-# Applies once, then again only when this section or desktop/cinnamon/ changes.
+# loads config/desktop/cinnamon/ (panels, themes, shortcuts, gestures, Nemo, applet settings),
+# saved from a configured machine by dotsmith/scripts/mint/cinnamon-capture.sh.
+# Applies once, then again only when this section or config/desktop/cinnamon/ changes.
 cinnamon:
   enabled: true
   applets: # from cinnamon-spices.linuxmint.com/applets
@@ -417,7 +417,7 @@ cinnamon:
 
 # The sway tiling window manager (spec 0016). Set up only on a desktop whose profile says
 # `wm: sway` (`--wm sway`); `enabled: false` here (or in config.local.yaml) vetoes it.
-# Its config comes from home/sway/ (sway, waybar, wofi, mako); pick the sway session at the
+# Its config comes from config/modules/sway/ (sway, waybar, wofi, mako); pick the sway session at the
 # login screen. Packages: bar, launcher, lock and idle, notifications, screenshots, keys.
 sway:
   enabled: true
@@ -434,10 +434,10 @@ sway:
     - playerctl
     - cliphist
 
-# Linux Mint debloat and hardening (scripts/mint/harden.sh). Each Mint machine's profile
+# Linux Mint debloat and hardening (dotsmith/scripts/mint/harden.sh). Each Mint machine's profile
 # chooses the level (asked on the first run: standard | aggressive | none; change it with
 # `./install.sh setup` or --harden). Runs once, then again when the level, this section
-# or the script changes. Preview it any time: scripts/mint/harden.sh
+# or the script changes. Preview it any time: dotsmith/scripts/mint/harden.sh
 harden:
   # Sections to leave alone on every machine:
   # debloat, telemetry, services, firewall, kernel, updates, desktop, cleanup
@@ -491,7 +491,7 @@ snapshots:
     /var/tmp: {}
 # btrfs keeps space allocated in half-empty chunks until a balance gives it back, so a
 # disk can fill up while half of it is unused. true: a monthly balance timer
-# (etc/systemd/system/), plus one balance when much space is stuck. Only on btrfs.
+# (config/etc/systemd/system/), plus one balance when much space is stuck. Only on btrfs.
 btrfs:
   balance: true
 # docker and nvidia also need a "yes" in the machine's profile; `false` here vetoes them.
@@ -535,7 +535,7 @@ site: https://dot.kamal.sh # the configurator website (web/); `./install.sh hard
 #   needs: [options]            switched on with it (and said so)
 #   conflicts: [options]        can't be on together
 #   warns: {ram_gb: 8}          allowed, with a warning below the minimum
-# Facts and their values are listed in dotkit/rules.py (LABELS). What doesn't fit is skipped
+# Facts and their values are listed in dotsmith/core/rules.py (LABELS). What doesn't fit is skipped
 # with its reason in the run summary; the website disables it with the same reason.
 rules:
   nvidia: {requires: {gpu: [nvidia, nvidia-legacy], virt: [none, vm]}} # WSL uses the Windows driver

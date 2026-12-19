@@ -8,8 +8,10 @@ import tomllib
 from functools import partial
 from pathlib import Path
 
-from .. import completion
-from ..system import output, run
+from dotsmith.core import completion
+from dotsmith.host import layout
+from dotsmith.host.system import output, run
+
 from .base import Change, Context, Task
 
 NAME = "dotsmith"  # the package, its uv tool folder and its command
@@ -31,7 +33,7 @@ class Dots(Task):
         shells = [s for s in ctx.config.shells.install if s in completion.SHELLS]
         summary = f"write tab completion for dotsmith and dots ({', '.join(shells)})"
         write = Change(summary, partial(_write_completion, ctx, tool_dir, shells))
-        if _installed_from(tool_dir) != ctx.repo.resolve():
+        if _installed_from(tool_dir) != ctx.repo.resolve() or not _runs_current_code(ctx, tool_dir):
             argv = [*uv, "tool", "install", "--force", "--editable", str(ctx.repo)]
             install = f"install the dotsmith command (uv tool install --editable {ctx.repo})"
             return [Change(install, partial(run, argv)), *([write] if shells else [])]
@@ -99,3 +101,15 @@ def _installed_from(tool_dir: Path) -> Path | None:
     if not editable or _command(tool_dir) is None:
         return None
     return Path(editable).resolve()
+
+
+def _runs_current_code(ctx: Context, tool_dir: Path) -> bool:
+    """Does the installed command start the entry point this checkout declares? An editable install
+    keeps the module it was made with, so a layout change (spec 0020) leaves it pointing nowhere."""
+    try:
+        declared = tomllib.loads(layout.pyproject(ctx.repo).read_text())["project"]["scripts"][NAME]
+    except (OSError, KeyError, tomllib.TOMLDecodeError):
+        return True  # nothing declared here to compare with
+    module, _, function = declared.partition(":")
+    exe = _command(tool_dir)
+    return exe is None or f"from {module} import {function}" in _read(exe)

@@ -6,11 +6,13 @@ import json
 from pathlib import Path
 
 import pytest
+from conftest import FIXTURES
 
-from dotkit.config import ConfigError, Rule, load
-from dotkit.rules import check, switch_on, warnings
+from dotsmith.core.config import ConfigError, Rule, apply_rules, load
+from dotsmith.core.rules import check, switch_on, warnings
+from dotsmith.host import layout
 
-CASES = json.loads(Path("tests/rules_cases.json").read_text())["cases"]
+CASES = json.loads((FIXTURES / "rules_cases.json").read_text())["cases"]
 
 
 def _rule(data: dict) -> Rule:
@@ -33,7 +35,7 @@ def test_shared_case(case):
 def _config(tmp_path: Path, text: str):
     local = tmp_path / "config.local.yaml"
     local.write_text(text)
-    return load(Path("config.yaml"), local, home_dir=Path("home"))
+    return load(layout.config_file(layout.REPO), local, repo=layout.REPO)
 
 
 def test_unknown_fact_or_value_in_a_rule_is_a_config_error(tmp_path):
@@ -49,7 +51,7 @@ def test_needs_and_conflicts_must_name_known_options(tmp_path):
 
 
 def test_shipped_rules_for_built_in_options():
-    rules = load(Path("config.yaml"), home_dir=Path("home")).rules
+    rules = load(layout.config_file(layout.REPO), repo=layout.REPO).rules
     assert set(rules["nvidia"].requires["gpu"]) == {"nvidia", "nvidia-legacy"}
     assert "container" not in rules["nvidia"].requires["virt"]
     assert rules["harden"].requires["distro"] == ("linuxmint",)
@@ -57,8 +59,6 @@ def test_shipped_rules_for_built_in_options():
 
 
 # The installer side: apply_rules drops what the machine can't run and says why.
-from dotkit.config import apply_rules  # noqa: E402
-
 DESKTOP = "profile: {role: desktop, gpu: true, docker: true, heavy: true, harden: standard, personas: []}\n"
 
 
@@ -138,7 +138,7 @@ def test_low_ram_warns_but_keeps_the_app(tmp_path):
 def test_every_app_runs_on_arm64_or_says_it_needs_x86():
     """A .deb/.rpm download without an arm64 build must declare `requires: {arch: [amd64]}`.
     Flathub and vendor-repo architectures are checked when an app is added (add-app skill)."""
-    apps = load(Path("config.yaml"), home_dir=Path("home")).apps
+    apps = load(layout.config_file(layout.REPO), repo=layout.REPO).apps
     for name, app in apps.items():
         downloads = [d for d in (app.deb, app.rpm) if d]
         if downloads and not all("arm64" in d.url for d in downloads):

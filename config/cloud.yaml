@@ -2,7 +2,7 @@
 # links config.local.yaml here, so it's merged over config.yaml like any local overlay.
 # The VM is root on Ubuntu 24.04, setup must finish in ~5 minutes to be cached, and
 # Claude runs non-interactive bash: keep only what Claude itself uses.
-# Environment settings to pair it with: CLOUD.md
+# Environment settings to pair it with: docs/cloud.md
 
 # node and k8s personas, not python (preinstalled) or ai (Claude is the host here).
 profile: {role: server, gpu: false, docker: false, heavy: false, personas: [node, k8s]}
@@ -23,7 +23,7 @@ tools: # the base tools are for interactive terminals; Claude uses none of them
   yq: null
   atuin: null
   delta: null
-  rtk: latest # compresses command output (hook: CLOUD.md#token-savings)
+  rtk: latest # compresses command output (hook: docs/cloud.md#token-savings)
 
 apps: {timeshift: null, snapper: null}
 fonts: []
