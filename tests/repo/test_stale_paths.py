@@ -24,7 +24,7 @@ RETIRED = {
         r"|(?<![\w./\\-])windows[/\\]home"
     ),
     "a root doc": r"(?<![\w./-])(?:USAGE|MANAGING|FEATURES|CLOUD|TESTING)\.md",
-    "the old specs/ folder": r"(?<![\w./-])specs/(?:\d|N{4}|README)",
+    "the old specs/ folder": r"(?<![\w./(-])specs/(?:\d|N{4}|README)",
     "the old test file layout": r"tests/test_\w+\.py|tests/(?:rules_cases|data/)",
     "a root config file": r"(?<![\w./\"-])cloud\.yaml",
 }

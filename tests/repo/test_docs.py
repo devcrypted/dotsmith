@@ -52,6 +52,8 @@ def test_every_repo_path_a_doc_names_exists(repo, files):
             if not PATHISH.match(token) or "..." in token:
                 continue
             solid = re.split(r"[<*{\[]", token)[0]
+            if solid != token:  # a placeholder: only the folder before it has to exist
+                solid = solid.rpartition("/")[0]
             if solid.startswith("user/") or not solid.rstrip("/"):
                 continue
             if not (repo / solid.rstrip("/")).exists() and not (repo / solid).exists():

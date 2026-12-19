@@ -50,7 +50,7 @@ def _old(home: Path) -> Path:
     (old / "profile.yaml").write_text("profile: {}\n")
     (old / "config.local.yaml").write_text("x: 1\n")
     (old / "presets").mkdir()
-    (old / "presets/mine.yaml").write_text("about: x\n")
+    (old / "presets" / "mine.yaml").write_text("about: x\n")
     (old / "aliases.sh").write_text("# generated\n")
     (old / "completion.bash").write_text("# generated\n")
     state = home / ".local/state/dotfiles"
@@ -65,7 +65,7 @@ def test_migration_moves_the_known_files_and_drops_the_generated_ones(home):
     new = home / ".config/dotsmith"
     assert (new / "profile.yaml").read_text() == "profile: {}\n"
     assert (new / "config.local.yaml").read_text() == "x: 1\n"
-    assert (new / "presets/mine.yaml").exists()
+    assert (new / "presets" / "mine.yaml").exists()
     assert (new / "state/state.json").read_text() == "{}"
     assert not old.exists() and not (home / ".local/state/dotfiles").exists()
     assert not (new / "aliases.sh").exists()  # regenerated into shell/ by the next apply
