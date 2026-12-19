@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import get_args
 
 from . import link, presets, rules
-from .config import App, ConfigError, HardenLevel, Profile, load, names_for
+from .config import App, ConfigError, HardenLevel, Profile, WindowManager, load, names_for
 
 FAMILIES = ("debian", "fedora")
 
@@ -27,6 +27,7 @@ def build(repo: Path) -> dict[str, object]:
     return {
         "linux": {
             "harden": list(get_args(HardenLevel)),
+            "wm": list(get_args(WindowManager)),
             "personas": {
                 name: {"about": p.about, "docker": p.docker, "apps": list(p.apps)}
                 for name, p in config.personas.items()

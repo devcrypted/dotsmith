@@ -5,6 +5,10 @@
       "standard",
       "aggressive"
     ],
+    "wm": [
+      "none",
+      "sway"
+    ],
     "personas": {
       "node": {
         "about": "Node.js web development (pnpm, Wrangler, Supabase, Doppler, Claude Code, Docker)",

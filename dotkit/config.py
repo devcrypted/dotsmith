@@ -31,6 +31,7 @@ _REPO_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 # `persona` holds for an app that one of the machine's selected personas lists.
 Condition = Literal["desktop", "server", "heavy", "docker", "gpu", "persona"]
 Family = Literal["debian", "fedora"]  # package-manager families: apt and dnf
+WindowManager = Literal["none", "sway"]  # spec 0016
 HardenLevel = Literal["none", "standard", "aggressive"]  # not "off": YAML reads that as false
 HardenSection = Literal[
     "debloat", "telemetry", "services", "firewall", "kernel", "updates", "desktop", "cleanup"
@@ -122,6 +123,7 @@ class Profile:
     heavy: bool = True  # apps marked `when: [heavy]`
     harden: HardenLevel = "none"  # scripts/mint/harden.sh; only asked on Linux Mint
     cinnamon: bool = False  # apply desktop/cinnamon/; only asked on a Mint Cinnamon desktop
+    wm: WindowManager = "none"  # tiling window manager to set up beside the desktop (spec 0016)
     personas: tuple[str, ...] = ()  # names from `personas`: what this machine is used for
     skip_apps: tuple[str, ...] = ()  # names from `apps` this machine doesn't want (not asked)
     ai_skill: bool = True  # link the dotsmith skill into the AI tools found (spec 0012)
@@ -242,6 +244,14 @@ class Cinnamon:
 
 
 @dataclass(frozen=True)
+class Sway:
+    """The sway tiling window manager (spec 0016); used when the profile's `wm` is sway."""
+
+    enabled: bool = False
+    packages: tuple[Package, ...] = ()  # sway itself, its bar, launcher, lock and notifier
+
+
+@dataclass(frozen=True)
 class Harden:
     """Linux Mint debloat and hardening; the profile's `harden` answer turns it on."""
 
@@ -340,6 +350,7 @@ class Config:
     snapshots: Snapshots = field(default_factory=Snapshots)
     btrfs: Btrfs = field(default_factory=Btrfs)
     cinnamon: Cinnamon = field(default_factory=Cinnamon)
+    sway: Sway = field(default_factory=Sway)
     harden: Harden = field(default_factory=Harden)
     sudo_nopasswd: bool = False
     pre_commit: bool = True
@@ -572,6 +583,9 @@ def resolve(config: Config, *, nvidia_gpu: bool, family: str = "debian") -> Conf
     packages = list(names_for(config.packages, family))
     repos, dnf_repos, tools = dict(config.apt_repos), dict(config.dnf_repos), dict(config.tools)
     modules, aliases, seeds = list(config.modules), {}, list(config.seeds)
+    sway = config.sway.enabled and holds["desktop"] and profile.wm == "sway"
+    if sway:
+        modules.append("sway")  # home/sway/: the window manager's config files
     for persona in personas:
         packages += names_for(persona.packages, family)
         tools.update(persona.tools)
@@ -603,6 +617,7 @@ def resolve(config: Config, *, nvidia_gpu: bool, family: str = "debian") -> Conf
         cinnamon=replace(
             config.cinnamon, enabled=config.cinnamon.enabled and holds["desktop"] and profile.cinnamon
         ),
+        sway=replace(config.sway, enabled=sway),
         nvidia=replace(
             config.nvidia,
             enabled=config.nvidia.enabled if profile.gpu else False,

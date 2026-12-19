@@ -16,7 +16,8 @@ curl -fsSL https://dot.kamal.sh | bash -s -- plan   # same, straight from the UR
 
 The first run checks the hardware and asks a few questions: desktop or server, which
 personas (toolsets such as `node` or `k8s`), NVIDIA driver and CUDA (only if there's an
-NVIDIA GPU), Docker, heavy apps, on Linux Mint how hard to debloat and harden it, and
+NVIDIA GPU), Docker, heavy apps, on Linux Mint how hard to debloat and harden it, whether to set up the sway tiling
+window manager, and
 your git name and email. The answers are saved in `~/.config/dotfiles/profile.yaml` and pick
 what this machine gets: a server gets CLI tools only. For an unattended install, answer
 with flags:
@@ -57,7 +58,7 @@ A setup is one link: open it in a browser to see the choices, or install them wi
 
 | Key | Values |
 | --- | --- |
-| `preset`, `role`, `harden` | a preset name; `desktop`/`server`; `none`/`standard`/`aggressive` |
+| `preset`, `role`, `harden`, `wm` | a preset name; `desktop`/`server`; `none`/`standard`/`aggressive`; `none`/`sway` |
 | `gpu`, `docker`, `heavy` | `0`/`1` (for `gpu` also a GPU type: `nvidia`, `nvidia-legacy`, `amd`, `intel`, `none`) |
 | `personas`, `bundles` | names, comma-separated, or `none` |
 | `apps` | `+name` adds, `-name` leaves out, e.g. `apps=+vlc,-zed` |

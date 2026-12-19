@@ -34,6 +34,7 @@ COMMENTS = {
     "heavy": "apps marked `when: [heavy]` in config.yaml",
     "harden": "none | standard | aggressive: scripts/mint/harden.sh (Linux Mint only)",
     "cinnamon": "apply the saved Cinnamon desktop look in desktop/cinnamon/",
+    "wm": "none | sway: set up the sway tiling window manager beside the desktop",
     "personas": "toolsets from `personas` in config.yaml",
     "skip_apps": "apps from config.yaml this machine doesn't want",
     "ai_skill": "link the dotsmith skill into the AI assistants found (Claude Code, Codex, ...)",
@@ -240,6 +241,19 @@ def onboard(
                 "gestures from desktop/cinnamon/)? It replaces this desktop's current look.",
                 cinnamon,
             )
+    if role != "desktop" or facts.wsl:
+        wm = "none"  # a window manager needs a desktop session
+    elif "wm" in given:
+        wm = str(given["wm"])
+    else:
+        wm = default("wm", base.wm)
+        if ask := asking("wm"):
+            wm = ask.choice(
+                "Set up a tiling window manager? Sway installs beside this desktop; pick its "
+                "session at the login screen.",
+                {"s": "sway", "n": "none"},
+                wm,
+            )
     tools = skills.found(config, Path.home())
     if "ai_skill" in given:
         ai_skill = given["ai_skill"]
@@ -269,6 +283,7 @@ def onboard(
         heavy=bool(heavy),
         harden=harden,  # type: ignore[arg-type]
         cinnamon=bool(cinnamon),
+        wm=wm,  # type: ignore[arg-type]
         personas=tuple(personas),
         skip_apps=skip_apps,
         ai_skill=bool(ai_skill),

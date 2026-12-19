@@ -26,6 +26,7 @@ from .snapshots import Snapshots
 from .ssh import Ssh
 from .sudo import Sudo
 from .swap import Swap
+from .sway import Sway
 from .upgrade import Upgrade
 
 TASKS: tuple[Task, ...] = (
@@ -47,6 +48,7 @@ TASKS: tuple[Task, ...] = (
     Snapshots(),  # after apps: configures the snapshot tool they installed
     Seeds(),  # after apps: a seed describes an installed app's first run
     Cinnamon(),  # after apps: the panel's favorites and shortcuts point at them
+    Sway(),  # its packages come via `packages`, its config via `links`
     Docker(),
     Nvidia(),  # after docker: the container toolkit registers itself with Docker
     Cuda(),  # after nvidia: on Debian both use NVIDIA's CUDA repo

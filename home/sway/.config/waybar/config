@@ -1,0 +1,15 @@
+{
+    "layer": "top",
+    "position": "top",
+    "height": 28,
+    "modules-left": ["sway/workspaces", "sway/mode"],
+    "modules-center": ["clock"],
+    "modules-right": ["pulseaudio", "network", "cpu", "memory", "battery", "tray"],
+    "clock": { "format": "{:%a %d %b  %H:%M}" },
+    "cpu": { "format": "cpu {usage}%" },
+    "memory": { "format": "mem {percentage}%" },
+    "battery": { "format": "bat {capacity}%", "format-charging": "bat {capacity}% +" },
+    "network": { "format-wifi": "{essid}", "format-ethernet": "eth", "format-disconnected": "offline" },
+    "pulseaudio": { "format": "vol {volume}%", "format-muted": "muted", "on-click": "pavucontrol" },
+    "tray": { "spacing": 8 }
+}

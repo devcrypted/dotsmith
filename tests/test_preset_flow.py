@@ -113,7 +113,7 @@ def test_a_preset_from_the_users_own_folder_and_from_a_path(repo, tmp_path):
 
 
 def test_picker_lists_presets_and_customize_and_asks_only_what_is_left(repo, monkeypatch, capsys):
-    _terminal(monkeypatch, "1\n\n\nn\n")  # preset 1; name, email; change anything: no
+    _terminal(monkeypatch, "1\n\n\n\nn\n")  # preset 1; window manager; name, email; change anything: no
     ctx = _run(repo, "plan")
     out = capsys.readouterr().out
     assert "node-dev" in out and "small-server" in out and "Customize" in out
@@ -126,7 +126,7 @@ def test_picker_lists_presets_and_customize_and_asks_only_what_is_left(repo, mon
 
 
 def test_change_anything_yes_asks_everything_with_the_preset_values_as_defaults(repo, monkeypatch, capsys):
-    _terminal(monkeypatch, "1\n\n\ny\ns\n")  # preset 1, identity, change: yes, role: server
+    _terminal(monkeypatch, "1\n\n\n\ny\ns\n")  # preset 1, window manager, identity, change: yes, role: server
     ctx = _run(repo, "plan")
     assert "Desktop or server?" in capsys.readouterr().out
     assert ctx.config.profile.role == "server"

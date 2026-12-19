@@ -39,6 +39,7 @@ export const defaults = (catalog) => ({
   docker: true,
   heavy: true,
   harden: "none",
+  wm: "none",
   personas: [],
   bundles: [...(catalog.default_bundles ?? [])],
   add: [],
@@ -63,8 +64,8 @@ export function fromPreset(catalog, name, base = defaults(catalog)) {
   const p = NAME.test(name) ? catalog.presets?.[name] : undefined;
   const clean = { ...defaults(catalog), os: base.os, gpu: base.gpu, hybrid: base.hybrid, machine: base.machine, arch: base.arch, ram: base.ram };
   if (!p) return clean;
-  const { role, personas, docker, gpu, heavy, harden, skip_apps: skip, bundles, add_apps: add } = p.profile;
-  const given = { role, personas, docker, driver: gpu, heavy, harden, skip, bundles, add };
+  const { role, personas, docker, gpu, heavy, harden, wm, skip_apps: skip, bundles, add_apps: add } = p.profile;
+  const given = { role, personas, docker, driver: gpu, heavy, harden, wm, skip, bundles, add };
   const picked = Object.fromEntries(Object.entries(given).filter(([, v]) => v !== undefined));
   return { ...clean, ...picked, preset: name, wpersonas: [...(p.windows ?? [])] };
 }
@@ -94,6 +95,7 @@ export function toQuery(catalog, s) {
   if (s.role !== from.role) put("role", s.role);
   for (const key of ["docker", "heavy"]) if (s[key] !== from[key]) put(key, bit(s[key]));
   if (s.harden !== from.harden) put("harden", s.harden);
+  if (s.wm !== from.wm) put("wm", s.wm);
   if (!same(s.personas, from.personas)) put("personas", list(s.personas));
   if (!same(s.bundles, from.bundles)) put("bundles", list(s.bundles));
   const add = s.add.filter((n) => !from.add.includes(n));
@@ -137,6 +139,7 @@ export function fromQuery(catalog, query) {
   if (get.role === "desktop" || get.role === "server") s.role = get.role;
   for (const key of ["docker", "heavy"]) if (get[key] === "0" || get[key] === "1") s[key] = get[key] === "1";
   if ((catalog.linux.harden ?? []).includes(get.harden)) s.harden = get.harden;
+  if ((catalog.linux.wm ?? []).includes(get.wm)) s.wm = get.wm;
   if ("personas" in get) s.personas = names(get.personas, catalog.linux.personas);
   if ("bundles" in get) s.bundles = names(get.bundles, catalog.bundles);
   for (const item of String(get.apps ?? "").split(",").filter(Boolean)) {
@@ -261,6 +264,10 @@ export function toggleApp(catalog, s, name, on) {
 
 /** An option ("harden", "docker", or "set.<key>") and whether the earlier steps allow it. */
 export function optionStatus(catalog, s, option) {
+  if (option === "wm") {
+    const reason = isWindows(s) ? `Sway is for Linux: you chose ${label(OSES, s.os)} in step 1` : s.role === "server" ? "Needs a desktop: you chose Server in step 3" : "";
+    return { disabled: Boolean(reason), reason };
+  }
   const ruleName = option.startsWith("set.") ? SETTING_RULE[option.slice(4)] : option;
   const rule = catalog.rules.options[ruleName];
   if (!rule) return { disabled: false, reason: "" };
@@ -290,6 +297,7 @@ export function toggleSetting(catalog, s, key, value) {
 export function change(catalog, s, patch) {
   const before = new Set(appStatus(catalog, s).filter((a) => a.on).map((a) => a.name));
   let state = { ...s, ...patch };
+  if (optionStatus(catalog, state, "wm").disabled) state = { ...state, wm: "none" };
   const after = appStatus(catalog, state);
   const unticked = after.filter((a) => before.has(a.name) && a.disabled).map((a) => a.name);
   state = { ...state, add: state.add.filter((n) => !unticked.includes(n)) };
@@ -314,7 +322,7 @@ export function summary(catalog, s, step) {
     const parts = [s.gpu && label(GPUS, s.gpu), s.hybrid && "two GPUs", s.machine && label(MACHINES, s.machine).toLowerCase(), s.arch, s.ram && `${s.ram} GB`].filter(Boolean);
     return parts.length ? parts.join(" · ") : "the installer checks";
   }
-  if (step === "use") return [s.role, s.docker && "Docker", s.heavy && "heavy apps", s.harden !== "none" && `hardening ${s.harden}`].filter(Boolean).join(" · ");
+  if (step === "use") return [s.role, s.docker && "Docker", s.heavy && "heavy apps", s.harden !== "none" && `hardening ${s.harden}`, s.wm !== "none" && s.wm].filter(Boolean).join(" · ");
   if (step === "toolsets") {
     const chosen = isWindows(s) ? s.wpersonas : s.personas;
     return chosen.length ? chosen.join(", ") : "none";

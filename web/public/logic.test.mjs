@@ -21,7 +21,7 @@ test("every option round-trips through the link, and the link is the command's",
   const s = {
     ...defaults(catalog),
     os: "fedora", gpu: "nvidia-legacy", hybrid: true, machine: "laptop", arch: "amd64", ram: 16,
-    role: "server", docker: false, heavy: false, personas: ["node", "python"], bundles: ["essentials", "gaming"],
+    role: "server", docker: false, heavy: false, wm: "sway", personas: ["node", "python"], bundles: ["essentials", "gaming"],
     add: ["vlc"], skip: ["brave"], set: { "snapshots.keep.weekly": 3, prompt: "builtin", "swap.enabled": true },
   };
   const q = toQuery(catalog, s);
@@ -29,7 +29,7 @@ test("every option round-trips through the link, and the link is the command's",
   assert.equal(command(catalog, s), `curl -fsSL "https://dot.kamal.sh/?${q}" | bash`);
   assert.equal(shareUrl(catalog, s), `https://dot.kamal.sh/?${q}`);
   for (const key of ["os=fedora", "gpu=nvidia-legacy", "hybrid=1", "machine=laptop", "arch=amd64", "ram=16",
-    "role=server", "docker=0", "heavy=0", "personas=node,python", "bundles=essentials,gaming", "apps=+vlc,-brave",
+    "role=server", "docker=0", "heavy=0", "wm=sway", "personas=node,python", "bundles=essentials,gaming", "apps=+vlc,-brave",
     "set.snapshots.keep.weekly=3", "set.prompt=builtin", "set.swap.enabled=1"]) {
     assert.ok(q.split("&").includes(key), key);
   }
@@ -164,4 +164,20 @@ test("the page has a no-JS fallback, both themes and reduced motion", () => {
 
 test("no click-only elements: every control is a native input or button", () => {
   assert.ok(!/el\("(div|span|li)"[^)]*onclick/.test(read("./app.js")));
+});
+
+test("the sway window manager (spec 0016): off by default, in the link and summary, unknown names dropped", () => {
+  assert.equal(defaults(catalog).wm, "none");
+  const s = { ...defaults(catalog), wm: "sway" };
+  assert.ok(toQuery(catalog, s).split("&").includes("wm=sway"));
+  assert.equal(fromQuery(catalog, "wm=sway").wm, "sway");
+  assert.equal(fromQuery(catalog, "wm=i3").wm, "none");
+  assert.match(summary(catalog, s, "use"), /sway/);
+  assert.equal(summary(catalog, defaults(catalog), "use").includes("sway"), false);
+  assert.equal(command(catalog, s), 'curl -fsSL "https://dot.kamal.sh/?wm=sway" | bash');
+});
+
+test("a server or Windows never gets a window manager", () => {
+  assert.equal(change(catalog, { ...defaults(catalog), wm: "sway" }, { role: "server" }).state.wm, "none");
+  assert.equal(optionStatus(catalog, { ...defaults(catalog), os: "windows" }, "wm").disabled, true);
 });

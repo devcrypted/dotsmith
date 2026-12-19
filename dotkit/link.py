@@ -74,6 +74,7 @@ def _size(key: str, value: str) -> str:
 ANSWERS: dict[str, Callable[[str, str], Any]] = {
     "role": _choice("desktop", "server"),
     "harden": _choice("none", "standard", "aggressive"),
+    "wm": _choice("none", "sway"),
     "docker": _bool,
     "heavy": _bool,
     "personas": _names,

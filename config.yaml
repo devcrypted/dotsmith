@@ -415,6 +415,25 @@ cinnamon:
     - gpaste-2 # for gpaste-reloaded
     - gir1.2-gpaste-2
 
+# The sway tiling window manager (spec 0016). Set up only on a desktop whose profile says
+# `wm: sway` (`--wm sway`); `enabled: false` here (or in config.local.yaml) vetoes it.
+# Its config comes from home/sway/ (sway, waybar, wofi, mako); pick the sway session at the
+# login screen. Packages: bar, launcher, lock and idle, notifications, screenshots, keys.
+sway:
+  enabled: true
+  packages:
+    - sway
+    - waybar
+    - wofi
+    - swaylock
+    - swayidle
+    - {apt: mako-notifier, dnf: mako}
+    - grim
+    - slurp
+    - brightnessctl
+    - playerctl
+    - cliphist
+
 # Linux Mint debloat and hardening (scripts/mint/harden.sh). Each Mint machine's profile
 # chooses the level (asked on the first run: standard | aggressive | none; change it with
 # `./install.sh setup` or --harden). Runs once, then again when the level, this section

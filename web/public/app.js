@@ -134,6 +134,7 @@ const BODIES = {
   use: () => {
     const forced = !state.docker && catalog.linux.personas && state.personas.some((p) => catalog.linux.personas[p]?.docker);
     const harden = optionStatus(catalog, state, "harden");
+    const wm = optionStatus(catalog, state, "wm");
     return [
       radios("role", [["desktop", "Desktop"], ["server", "Server"]], state.role, (role) => update({ role, ...(role === "server" ? { heavy: false } : {}) })),
       el("div", { className: "switches" },
@@ -144,6 +145,10 @@ const BODIES = {
         radios("harden", [["none", "Off"], ["standard", "Standard"], ["aggressive", "Aggressive"]], harden.disabled ? "none" : state.harden,
           (v) => update({ harden: v }), (v) => (v === "none" ? {} : harden)),
         why(harden.reason)),
+      field("Window manager", "Linux desktop; pick its session at the login screen",
+        radios("wm", [["none", "None"], ["sway", "Sway (tiling)"]], wm.disabled ? "none" : state.wm,
+          (v) => update({ wm: v }), (v) => (v === "none" ? {} : wm)),
+        why(wm.reason)),
     ];
   },
 

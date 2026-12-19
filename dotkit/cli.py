@@ -204,6 +204,11 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
         help="Linux Mint Cinnamon: apply the saved desktop look (desktop/cinnamon/)",
     )
     prof.add_argument(
+        "--wm",
+        choices=("none", "sway"),
+        help="set up a tiling window manager beside the desktop (sway; spec 0016)",
+    )
+    prof.add_argument(
         "--preset",
         metavar="NAME|FILE",
         help="start from a preset in presets/ (or ~/.config/dotfiles/presets/, or a file); `none` clears it",
@@ -685,6 +690,8 @@ class Runner:
                 extras.append("harden" if p.harden == "standard" else "harden:aggressive")
             if p.cinnamon and ctx.facts.distro_id == "linuxmint":
                 extras.append("cinnamon")
+            if p.wm != "none":
+                extras.append(p.wm)
             self._say(
                 self._paint("2", f"  profile: {p.role}{''.join(f' +{e}' for e in extras)} (profile.yaml)")
             )

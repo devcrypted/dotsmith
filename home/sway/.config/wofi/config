@@ -1,0 +1,6 @@
+show=drun
+width=480
+height=360
+prompt=run
+allow_images=false
+insensitive=true
