@@ -200,7 +200,8 @@ fi
 DOTFILES_DIR=/tmp/e2e-wheel-dots DOTFILES_REPO=file:///tmp/e2e-up.git dotsmith --config "$cfg" plan --yes </dev/null | tee /tmp/out
 [[ -f /tmp/e2e-wheel-dots/config.yaml && -f /tmp/e2e-wheel-dots/runtime-paths.txt && -d /tmp/e2e-wheel-dots/home ]] || fail "the clone lacks what a user needs"
 for gone in web tests specs windows .github; do [[ ! -e /tmp/e2e-wheel-dots/$gone ]] || fail "the clone holds $gone/"; done
-[[ ! -e /tmp/e2e-wheel-dots/.git/shallow ]] || fail "the clone is shallow: update could not merge"
+# CI checks out with --depth 1, so the mirror itself can be shallow: only a clone shallower than its source is wrong.
+[[ -e /tmp/e2e-up.git/shallow || ! -e /tmp/e2e-wheel-dots/.git/shallow ]] || fail "the clone is shallow: update could not merge"
 pass "pypi: the wheel clones a sparse ~/.dotfiles on first use and plans from it"
 
 # One small local folder (spec 0019): the launcher remembered the repo; only known things live there.
