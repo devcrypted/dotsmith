@@ -1,6 +1,6 @@
 # 0020: Repo layout by scope, enforced
 
-Status: approved
+Status: done
 
 ## Why
 
