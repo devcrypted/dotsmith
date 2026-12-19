@@ -1,127 +1,147 @@
+// The step-by-step page (spec 0015): state, the link it becomes (spec 0014), what each step offers.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { buildLinux, buildWindows, defaults, visibleApps } from "./logic.js";
+import {
+  appStatus, change, command, customized, defaults, fromPreset, fromQuery, optionStatus, presetsFor,
+  restore, shareUrl, steps, summary, toggleApp, toggleSetting, toQuery,
+} from "./logic.js";
 
 const catalog = JSON.parse(readFileSync(new URL("./catalog.json", import.meta.url)));
-const names = (c) => visibleApps(catalog, c).map((a) => a.name);
+const on = (s) => appStatus(catalog, s).filter((a) => a.on).map((a) => a.name);
+const app = (s, name) => appStatus(catalog, s).find((a) => a.name === name);
 
-test("a server never offers desktop apps", () => {
-  const apps = names({ ...defaults(), role: "server" });
-  assert.ok(!apps.includes("brave") && !apps.includes("vscode"));
-  assert.ok(apps.includes("timeshift"));
+test("the defaults are an empty link and today's plain command", () => {
+  assert.equal(toQuery(catalog, defaults(catalog)), "");
+  assert.equal(command(catalog, defaults(catalog)), "curl -fsSL https://dot.kamal.sh | bash");
+  assert.equal(command(catalog, defaults(catalog), { plan: true }), "curl -fsSL https://dot.kamal.sh | bash -s -- plan");
 });
 
-test("heavy and gpu apps follow their switches", () => {
-  assert.ok(names(defaults()).includes("jan"));
-  assert.ok(!names({ ...defaults(), heavy: false }).includes("jan"));
-  assert.ok(!names({ ...defaults(), gpu: false }).includes("nvtop"));
+test("every option round-trips through the link, and the link is the command's", () => {
+  const s = {
+    ...defaults(catalog),
+    os: "fedora", gpu: "nvidia-legacy", hybrid: true, machine: "laptop", arch: "amd64", ram: 16,
+    role: "server", docker: false, heavy: false, personas: ["node", "python"], bundles: ["essentials", "gaming"],
+    add: ["vlc"], skip: ["brave"], set: { "snapshots.keep.weekly": 3, prompt: "builtin", "swap.enabled": true },
+  };
+  const q = toQuery(catalog, s);
+  assert.deepEqual(fromQuery(catalog, q), { ...s, driver: true });
+  assert.equal(command(catalog, s), `curl -fsSL "https://dot.kamal.sh/?${q}" | bash`);
+  assert.equal(shareUrl(catalog, s), `https://dot.kamal.sh/?${q}`);
+  for (const key of ["os=fedora", "gpu=nvidia-legacy", "hybrid=1", "machine=laptop", "arch=amd64", "ram=16",
+    "role=server", "docker=0", "heavy=0", "personas=node,python", "bundles=essentials,gaming", "apps=+vlc,-brave",
+    "set.snapshots.keep.weekly=3", "set.prompt=builtin", "set.swap.enabled=1"]) {
+    assert.ok(q.split("&").includes(key), key);
+  }
 });
 
-test("persona apps appear only with their persona", () => {
-  assert.ok(!names(defaults()).includes("claude-code"));
-  const withNode = names({ ...defaults(), personas: ["node"] });
-  assert.ok(withNode.includes("claude-code"));
+test("a preset link holds the preset and only what differs from it", () => {
+  const s = fromPreset(catalog, "fullstack-developer");
+  assert.equal(toQuery(catalog, s), "preset=fullstack-developer");
+  assert.equal(customized(catalog, s), false);
+  const changed = { ...s, heavy: !s.heavy };
+  assert.equal(toQuery(catalog, changed), `preset=fullstack-developer&heavy=${changed.heavy ? 1 : 0}`);
+  assert.equal(customized(catalog, changed), true);
+  assert.equal(customized(catalog, { ...s, os: "fedora", gpu: "amd" }), false); // hardware isn't a change
+  assert.deepEqual(fromQuery(catalog, toQuery(catalog, changed)), changed);
 });
 
-test("a persona that needs docker turns docker apps on", () => {
-  const c = { ...defaults(), docker: false, personas: ["node"] };
-  assert.ok(catalog.linux.personas.node.docker);
-  assert.ok(names(c).includes("lazydocker"));
+test("unknown or hostile names in a link are dropped, never reach a command", () => {
+  const s = fromQuery(catalog, "preset=nope&personas=node,evil&apps=+vlc,+$(id)&set.sudo=1&os=beos&colour=red");
+  assert.equal(s.preset, "");
+  assert.deepEqual(s.personas, ["node"]);
+  assert.deepEqual(s.add, ["vlc"]);
+  assert.equal(s.os, defaults(catalog).os);
+  assert.equal(toQuery(catalog, s), "personas=node&apps=+vlc");
+  assert.equal(fromQuery(catalog, "a=" + "b".repeat(3000)).personas.length, 0);
 });
 
-test("linux command carries every answer", () => {
-  const c = { ...defaults(), role: "server", personas: ["node", "python"], gpu: false, skip: ["timeshift"] };
-  assert.equal(
-    buildLinux(catalog, c),
-    "curl -fsSL https://dot.kamal.sh | bash -s -- --role server --personas node,python --docker --no-gpu --heavy --harden none --skip-apps timeshift",
-  );
-  assert.ok(buildLinux(catalog, c, { plan: true }).includes("-- plan --role server"));
+test("apps: the default bundles and the toolsets' apps are on; other bundles are not", () => {
+  const apps = on(defaults(catalog));
+  assert.ok(apps.includes("brave") && apps.includes("vscode"));
+  assert.ok(!apps.includes("steam") && !apps.includes("gimp"));
+  assert.ok(on({ ...defaults(catalog), personas: ["node"] }).includes("doppler"));
+  assert.ok(on({ ...defaults(catalog), bundles: ["gaming"] }).includes("steam"));
 });
 
-test("only catalogue names reach a command", () => {
-  const c = { ...defaults(), personas: ["node; rm -rf ~", "$(evil)"], skip: ["x y", "../etc"], harden: "x;y" };
-  const cmd = buildLinux(catalog, c);
-  assert.ok(cmd.includes("--personas none") && !cmd.includes("skip-apps") && cmd.endsWith("--harden none"));
-  assert.ok(buildWindows(catalog, ["node;x", "$(y)"]).endsWith("-Persona none"));
+test("ticking and unticking an app becomes +name or -name", () => {
+  let s = toggleApp(catalog, defaults(catalog), "vlc", true);
+  s = toggleApp(catalog, s, "brave", false);
+  assert.equal(toQuery(catalog, s), "apps=+vlc,-brave");
+  s = toggleApp(catalog, toggleApp(catalog, s, "vlc", false), "brave", true);
+  assert.equal(toQuery(catalog, s), "");
 });
 
-test("skipping an app that is not offered is dropped", () => {
-  const c = { ...defaults(), role: "server", skip: ["brave"] };
-  assert.ok(!buildLinux(catalog, c).includes("skip-apps"));
+test("a server disables desktop apps with the reason, naming the step", () => {
+  const brave = app({ ...defaults(catalog), role: "server" }, "brave");
+  assert.equal(brave.disabled, true);
+  assert.equal(brave.reason, "Needs a desktop: you chose a server in step 3");
 });
 
-test("windows command", () => {
-  assert.equal(buildWindows(catalog, []), "& ([scriptblock]::Create((irm https://dot.kamal.sh/windows))) -Persona none");
-  assert.equal(
-    buildWindows(catalog, ["python", "node", "nope"], { plan: true }),
-    "& ([scriptblock]::Create((irm https://dot.kamal.sh/windows))) -Persona python,node -ListPackages",
-  );
+test("Fedora disables Debian-only apps; an ARM CPU disables x86-only apps; RAM only warns", () => {
+  assert.equal(app({ ...defaults(catalog), os: "fedora" }, "timeshift").reason, "Not packaged for Fedora: you chose Fedora in step 1");
+  const arm = app({ ...defaults(catalog), arch: "arm64", bundles: ["gaming"] }, "steam");
+  assert.equal(arm.reason, "Needs a 64-bit Intel/AMD CPU (x86-64): you chose an ARM64 CPU in step 2");
+  assert.equal(app({ ...defaults(catalog), bundles: ["gaming"] }, "steam").disabled, false); // CPU not said: allowed
+  const small = app({ ...defaults(catalog), ram: 8, add: ["ollama"] }, "ollama");
+  assert.equal(small.disabled, false);
+  assert.equal(small.warning, "Works best with 16 GB of RAM or more: you chose 8 GB in step 2");
 });
 
-import { customized, fromPreset, presetsFor } from "./logic.js";
-
-test("a preset fills the answers; what it leaves open keeps the defaults", () => {
-  const c = fromPreset(catalog, "fullstack-developer");
-  assert.equal(c.preset, "fullstack-developer");
-  assert.deepEqual(c.personas, ["node", "python"]);
-  assert.equal(c.heavy, false);
-  assert.equal(c.harden, "none"); // not in the preset: the default
-  assert.deepEqual(fromPreset(catalog, "nope"), defaults());
+test("a toolset's app says which toolset brings it", () => {
+  assert.equal(app(defaults(catalog), "doppler").reason, "Comes with a toolset in step 4: node");
 });
 
-test("a preset command is --preset plus only the flags that differ", () => {
-  const base = fromPreset(catalog, "fullstack-developer");
-  assert.equal(buildLinux(catalog, base), "curl -fsSL https://dot.kamal.sh | bash -s -- --preset fullstack-developer");
-  const changed = { ...base, personas: ["node", "python", "k8s"], gpu: true };
-  assert.equal(
-    buildLinux(catalog, changed),
-    "curl -fsSL https://dot.kamal.sh | bash -s -- --preset fullstack-developer --personas node,python,k8s --gpu",
-  );
-  assert.ok(buildLinux(catalog, base, { plan: true }).includes("-- plan --preset fullstack-developer"));
+test("hardening is Mint only; NVIDIA settings need an NVIDIA GPU", () => {
+  assert.equal(optionStatus(catalog, { ...defaults(catalog), os: "fedora" }, "harden").reason, "Needs Linux Mint: you chose Fedora in step 1");
+  assert.equal(optionStatus(catalog, { ...defaults(catalog), os: "mint" }, "harden").disabled, false);
+  const amd = optionStatus(catalog, { ...defaults(catalog), gpu: "amd" }, "set.nvidia.cuda");
+  assert.match(amd.reason, /^Needs an NVIDIA GPU .*: you chose an AMD GPU in step 2$/);
+  assert.equal(optionStatus(catalog, defaults(catalog), "set.nvidia.cuda").disabled, false);
 });
 
-test("the order of personas does not count as a change", () => {
-  const base = fromPreset(catalog, "fullstack-developer");
-  assert.ok(!buildLinux(catalog, { ...base, personas: ["python", "node"] }).includes("--personas"));
+test("ticking the container toolkit switches Docker on and says so; a default leaves the link", () => {
+  const off = { ...defaults(catalog), docker: false, set: { "nvidia.container_toolkit": false } };
+  assert.equal(toQuery(catalog, off), "docker=0&set.nvidia.container_toolkit=0");
+  const { state, note } = toggleSetting(catalog, off, "nvidia.container_toolkit", true);
+  assert.equal(state.docker, true);
+  assert.equal(note, "Switched on Docker: NVIDIA Container Toolkit needs it");
+  assert.equal(toQuery(catalog, state), ""); // back to config.yaml's default: nothing in the link
 });
 
-test("a preset's skipped apps are not repeated, a newly skipped app is added", () => {
-  const base = fromPreset(catalog, "ai-engineer");
-  assert.ok(!buildLinux(catalog, base).includes("--skip-apps"));
-  const c = { ...base, skip: [...base.skip, "zed"] };
-  assert.ok(buildLinux(catalog, c).endsWith("--skip-apps openrgb,whatsie,todoist,zed"));
+test("changing an earlier step unticks what no longer fits and lists it once", () => {
+  const s = { ...defaults(catalog), bundles: ["gaming"], add: ["slack"] };
+  const { state, unticked } = change(catalog, s, { arch: "arm64" });
+  assert.deepEqual(unticked.sort(), ["discord", "lutris", "slack", "steam"]);
+  assert.ok(!state.add.includes("slack")); // gone for good, not back when the CPU changes again
+  assert.deepEqual(change(catalog, state, { heavy: true }).unticked, []);
 });
 
-test("customized is false for a preset's own answers and true after a change", () => {
-  const base = fromPreset(catalog, "ai-engineer");
-  assert.equal(customized(catalog, base), false);
-  assert.equal(customized(catalog, { ...base, docker: !base.docker }), true);
+test("Windows: three steps, its own toolsets and presets, the -Preset command", () => {
+  assert.deepEqual(steps({ ...defaults(catalog), os: "windows" }).map((s) => s.id), ["os", "toolsets", "apps"]);
+  assert.equal(steps(defaults(catalog)).length, 6);
+  assert.ok(presetsFor(catalog, "windows").length > 0);
+  const w = { ...fromPreset(catalog, "ai-engineer"), os: "windows" };
+  assert.match(command(catalog, w), /-Preset ai-engineer$/);
+  assert.equal(toQuery(catalog, w), "preset=ai-engineer&os=windows");
+  assert.match(command(catalog, { ...w, wpersonas: ["python"] }), /-Preset ai-engineer -Persona python$/);
+  assert.match(command(catalog, w, { plan: true }), /-ListPackages$/);
 });
 
-test("no preset keeps the full command", () => {
-  assert.ok(buildLinux(catalog, defaults()).includes("--role desktop --personas none"));
+test("reloading restores: a link wins over the saved state, the saved state over the defaults", () => {
+  assert.equal(restore(catalog, "?os=fedora", "os=debian").os, "fedora");
+  assert.equal(restore(catalog, "", "os=debian").os, "debian");
+  assert.equal(restore(catalog, "", null).preset, "fullstack-developer"); // first visit: a ready-made start
+  assert.equal(restore(catalog, "", "").preset, ""); // saved as the defaults (Start over)
 });
 
-test("an unknown or hostile preset name never reaches a command", () => {
-  const cmd = buildLinux(catalog, { ...defaults(), preset: "x; rm -rf ~" });
-  assert.ok(!cmd.includes("--preset") && cmd.includes("--role desktop"));
+test("a closed step's summary is one short line", () => {
+  const s = { ...defaults(catalog), os: "fedora", gpu: "nvidia", machine: "laptop" };
+  assert.equal(summary(catalog, s, "os"), "Fedora");
+  assert.equal(summary(catalog, s, "hardware"), "NVIDIA RTX/GTX 16 or newer · laptop");
+  assert.equal(summary(catalog, defaults(catalog), "hardware"), "the installer checks");
+  assert.match(summary(catalog, defaults(catalog), "apps"), /^essentials, developer · \d+ apps$/);
 });
-
-test("presets are listed per OS", () => {
-  assert.ok(presetsFor(catalog, "linux").includes("minimal-server"));
-  assert.ok(!presetsFor(catalog, "windows").includes("minimal-server"));
-  assert.ok(presetsFor(catalog, "windows").includes("kamal"));
-});
-
-test("windows preset command carries -Preset and a -Persona only when changed", () => {
-  const same = buildWindows(catalog, ["node", "python"], { preset: "fullstack-developer" });
-  assert.equal(same, "& ([scriptblock]::Create((irm https://dot.kamal.sh/windows))) -Preset fullstack-developer");
-  const more = buildWindows(catalog, ["node", "python", "k8s"], { preset: "fullstack-developer" });
-  assert.ok(more.endsWith("-Preset fullstack-developer -Persona node,python,k8s"));
-  assert.ok(!buildWindows(catalog, [], { preset: "minimal-server" }).includes("-Preset")); // no Windows support
-});
-
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
 
 test("the page makes no outside requests and has no inline script or style (CSP: 'self' only)", () => {
@@ -144,26 +164,4 @@ test("the page has a no-JS fallback, both themes and reduced motion", () => {
 
 test("no click-only elements: every control is a native input or button", () => {
   assert.ok(!/el\("(div|span|li)"[^)]*onclick/.test(read("./app.js")));
-});
-
-test("the distro picker filters apps by family; no family lists them all", () => {
-  const fedora = visibleApps(catalog, defaults(), "fedora").map((a) => a.name);
-  const debian = visibleApps(catalog, defaults(), "debian").map((a) => a.name);
-  assert.ok(fedora.includes("snapper") && !fedora.includes("timeshift"));
-  assert.ok(debian.includes("timeshift") && !debian.includes("snapper"));
-  const all = names(defaults());
-  assert.ok(all.includes("timeshift") && all.includes("snapper"));
-});
-
-test("the command ignores the distro picker: a skipped Debian-only app stays skipped", () => {
-  const c = { ...defaults(), skip: ["timeshift"] };
-  assert.ok(buildLinux(catalog, c).includes("--skip-apps timeshift"));
-  assert.equal(buildLinux.length, 2); // (catalog, c, options): no family argument
-});
-
-test("the page offers what installs: the default bundles plus persona apps (spec 0013)", () => {
-  const apps = names(defaults());
-  assert.ok(apps.includes("brave") && apps.includes("vscode")); // essentials, developer
-  assert.ok(!apps.includes("steam") && !apps.includes("gimp")); // gaming, creator: not by default
-  assert.ok(names({ ...defaults(), personas: ["node"] }).includes("doppler")); // a persona's app
 });

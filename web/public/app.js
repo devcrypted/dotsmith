@@ -1,27 +1,30 @@
-import { buildLinux, buildWindows, customized, defaults, dockerOn, fromPreset, presetsFor, visibleApps } from "./logic.js";
+// The step-by-step page (spec 0015). Every decision is in logic.js; this file draws it and keeps
+// the state in the address bar and localStorage (the same link the command uses, spec 0014).
+import {
+  ARCHES, GPUS, MACHINES, OSES, RAMS, appStatus, change, command, customized, defaults, fromPreset,
+  isWindows, optionStatus, presetsFor, restore, shareUrl, steps, summary, toggleApp, toggleSetting, toQuery,
+} from "./logic.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
   const node = Object.assign(document.createElement(tag), props);
-  node.append(...kids);
+  node.append(...kids.filter((k) => k !== null && k !== undefined && k !== false));
   return node;
 };
 
-const EMPTY = "";
-const state = { os: "linux", plan: false, family: "debian", linux: defaults(), windows: { preset: EMPTY, personas: [] } };
+const SAVED = "dot.v1";
 let catalog;
-let command = "";
+let state;
+let plan = false;
+let cmd = "";
+let category = "";
+const open = new Set(["os"]);
 
-const ROLES = [["desktop", "Desktop"], ["server", "Server"]];
-const HARDEN = [["none", "Off"], ["standard", "Standard"], ["aggressive", "Aggressive"]];
-const FAMILIES = [["debian", "Debian · Ubuntu · Mint"], ["fedora", "Fedora"]];
-
-/** What to do with the command, per OS: [lead, rest] for each step. */
 const HOWTO = {
   linux: [
     ["Preview.", "Tick Preview only: it lists every change and makes none."],
     ["Run it", "in a terminal as your normal user, not with sudo. It asks for your password when needed, then your git name and email."],
-    ["Rerun anytime.", "Your choices stay in profile.yaml, and a second run changes only what differs."],
+    ["Rerun anytime.", "Your choices stay in ~/.config/dotfiles/profile.yaml, and a second run changes only what differs."],
   ],
   windows: [
     ["Preview.", "Tick Preview only to list the packages without installing anything."],
@@ -29,170 +32,303 @@ const HOWTO = {
     ["Answer the questions,", "restart when it asks, and rerun anytime to add or update."],
   ],
 };
-const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+
+function say(text) {
+  $("note").textContent = text;
+}
+
+/** Every change goes through here: earlier-step changes report what they unticked. */
+function update(patch) {
+  const { state: next, unticked } = change(catalog, state, patch);
+  state = next;
+  say(unticked.length ? `Unticked: ${unticked.join(", ")}. They don't fit your choices any more; see step 5 for why.` : "");
+  render();
+}
+
+function set(next, note = "") {
+  state = next;
+  say(note);
+  render();
+}
+
+const why = (reason) => (reason ? el("small", { className: "why", textContent: reason }) : null);
 
 /** Native radios: arrow keys, one tab stop and screen-reader semantics come for free. */
-function radios(host, name, options, value, onPick) {
-  host.setAttribute("role", "radiogroup");
-  host.replaceChildren(
+function radios(name, options, value, onPick, status = () => ({})) {
+  const group = el("div", { className: "seg" });
+  group.setAttribute("role", "radiogroup");
+  group.setAttribute("aria-label", name);
+  group.append(
     ...options.map(([val, text]) => {
-      const input = el("input", { type: "radio", name, value: val, checked: val === value });
+      const { disabled = false, reason = "" } = status(val);
+      const input = el("input", { type: "radio", name, value: val, checked: val === value, disabled });
       input.dataset.key = `${name}:${val}`;
       input.onchange = () => onPick(val);
-      return el("label", {}, input, el("span", { textContent: text }));
+      return el("label", { title: reason }, input, el("span", { textContent: text }));
     }),
+  );
+  return group;
+}
+
+function check(key, title, sub, checked, onToggle, { disabled = false, reason = "" } = {}) {
+  const input = el("input", { type: "checkbox", checked, disabled });
+  input.dataset.key = key;
+  input.setAttribute("role", "switch");
+  input.onchange = () => onToggle(input.checked);
+  return el(
+    "label",
+    { className: `switch${disabled ? " off" : ""}`, title: reason },
+    el("span", { className: "switch-text" }, el("b", { textContent: title }), el("small", { textContent: sub }), why(reason)),
+    input,
+    el("span", { className: "track", ariaHidden: "true" }),
   );
 }
 
-function presetCards(os, selected, onPick) {
-  const names = presetsFor(catalog, os);
-  const cards = [[EMPTY, "start empty", "Answer every choice yourself.", []], ...names.map((n) => {
+const field = (label, hint, ...kids) =>
+  el("div", { className: "field" }, el("span", { className: "label" }, label, hint ? el("small", { textContent: ` ${hint}` }) : null), ...kids);
+
+function presetCards() {
+  const os = isWindows(state) ? "windows" : "linux";
+  const cards = [["", "start empty", "Answer every step yourself.", []], ...presetsFor(catalog, os).map((n) => {
     const p = catalog.presets[n];
     return [n, n, p.about, os === "windows" ? p.windows : (p.profile.personas ?? [])];
   })];
-  $("presets").setAttribute("role", "radiogroup");
-  $("presets").setAttribute("aria-label", "Preset");
-  $("presets").replaceChildren(
-    ...cards.map(([value, title, about, tags]) => {
-      const input = el("input", { type: "radio", name: `preset-${os}`, value, checked: value === selected });
-      input.dataset.key = `preset:${value}`;
-      input.onchange = () => onPick(value);
-      const body = el("span", { className: "preset-body" }, el("b", { textContent: title }), el("span", { textContent: about }),
-        el("span", { className: "tags" }, ...tags.map((t) => el("span", { className: "tag", textContent: t }))));
-      return el("label", { className: "preset" }, input, body);
-    }),
-  );
-}
-
-function chips(host, personas, selected, onToggle, dockerNote, key) {
+  const host = $("presets");
+  host.setAttribute("role", "radiogroup");
+  host.setAttribute("aria-label", "Preset");
   host.replaceChildren(
-    ...Object.entries(personas).map(([name, p]) => {
-      const input = el("input", { type: "checkbox", checked: selected.includes(name) });
-      input.dataset.key = `${key}:${name}`;
-      input.onchange = () => onToggle(name, input.checked);
-      const tag = dockerNote && p.docker ? el("span", { className: "tag", textContent: "docker" }) : "";
-      return el("label", { className: "chip" }, input, el("span", { className: "chip-body" }, el("b", { textContent: name }), el("small", { textContent: p.about }), tag));
+    ...cards.map(([value, title, about, tags]) => {
+      const input = el("input", { type: "radio", name: "preset", value, checked: value === state.preset });
+      input.dataset.key = `preset:${value}`;
+      input.onchange = () => set(fromPreset(catalog, value, state));
+      return el(
+        "label",
+        { className: "preset" },
+        input,
+        el("span", { className: "preset-body" }, el("b", { textContent: title }), el("span", { textContent: about }),
+          el("span", { className: "tags" }, ...tags.map((t) => el("span", { className: "tag", textContent: t })))),
+      );
     }),
   );
 }
 
-function renderLinux() {
-  const c = state.linux;
-  const pick = (patch) => { Object.assign(c, patch); render(); };
-  presetCards("linux", c.preset ?? EMPTY, (name) => {
-    state.linux = name ? fromPreset(catalog, name) : defaults();
-    render();
-  });
-  radios($("role"), "role", ROLES, c.role, (v) => pick({ role: v, ...(v === "server" ? { heavy: false } : {}) }));
-  radios($("harden"), "harden", HARDEN, c.harden, (v) => pick({ harden: v }));
+const BODIES = {
+  os: () => [radios("os", OSES, state.os, (os) => update({ os }))],
 
-  const forced = dockerOn(catalog, { ...c, docker: false }) && !c.docker;
-  const rows = [
-    ["docker", "Docker", forced ? "Needed by a toolset you picked" : "Engine and Compose"],
-    ["gpu", "NVIDIA GPU", "Driver and CUDA, only if a card is found"],
-    ["heavy", "Heavy apps", "Large downloads; best with 8 GB+ RAM"],
-  ];
-  $("switches").replaceChildren(
-    ...rows.map(([key, title, sub]) => {
-      const on = key === "docker" ? dockerOn(catalog, c) : c[key];
-      const input = el("input", { type: "checkbox", checked: on, disabled: key === "docker" && forced });
-      input.dataset.key = `switch:${key}`;
-      input.setAttribute("role", "switch");
-      input.onchange = () => pick({ [key]: input.checked });
-      return el("label", { className: "switch" }, el("span", { className: "switch-text" }, el("b", { textContent: title }), el("small", { textContent: sub })), input, el("i", { className: "track", ariaHidden: "true" }));
-    }),
-  );
+  hardware: () => [
+    field("GPU", "", radios("gpu", GPUS, state.gpu, (gpu) => update({ gpu, driver: gpu ? gpu.startsWith("nvidia") : true }))),
+    el("div", { className: "switches" },
+      check("hybrid", "Laptop with two GPUs", "The display runs on the built-in GPU (PRIME)", state.hybrid, (hybrid) => update({ hybrid }))),
+    field("Machine", "", radios("machine", MACHINES, state.machine, (machine) => update({ machine }))),
+    field("CPU", "", radios("arch", ARCHES, state.arch, (arch) => update({ arch }))),
+    field("RAM", "", (() => {
+      const select = el("select", { id: "ram" }, ...RAMS.map((n) => el("option", { value: String(n), textContent: n ? `${n} GB` : "Not said", selected: n === state.ram })));
+      select.dataset.key = "ram";
+      select.setAttribute("aria-label", "RAM");
+      select.onchange = () => update({ ram: Number(select.value) });
+      return select;
+    })()),
+    el("p", { className: "hint" }, "The installer checks the real hardware either way. On the machine, ", el("code", { textContent: "./install.sh hardware" }), " prints a link that fills this step in."),
+  ],
 
-  chips($("personas-linux"), catalog.linux.personas, c.personas, (name, on) => {
-    pick({ personas: on ? [...c.personas, name] : c.personas.filter((n) => n !== name) });
-  }, true, "persona");
+  use: () => {
+    const forced = !state.docker && catalog.linux.personas && state.personas.some((p) => catalog.linux.personas[p]?.docker);
+    const harden = optionStatus(catalog, state, "harden");
+    return [
+      radios("role", [["desktop", "Desktop"], ["server", "Server"]], state.role, (role) => update({ role, ...(role === "server" ? { heavy: false } : {}) })),
+      el("div", { className: "switches" },
+        check("docker", "Docker", forced ? "Needed by a toolset you picked in step 4" : "Engine and Compose", state.docker || forced, (docker) => update({ docker }),
+          { disabled: forced, ...optionStatus(catalog, state, "docker") }),
+        check("heavy", "Heavy apps", "Large downloads; best with 8 GB+ RAM", state.heavy, (heavy) => update({ heavy }))),
+      field("Hardening", "Linux Mint only",
+        radios("harden", [["none", "Off"], ["standard", "Standard"], ["aggressive", "Aggressive"]], harden.disabled ? "none" : state.harden,
+          (v) => update({ harden: v }), (v) => (v === "none" ? {} : harden)),
+        why(harden.reason)),
+    ];
+  },
 
-  radios($("family"), "family", FAMILIES, state.family, (v) => { state.family = v; render(); });
-  const apps = visibleApps(catalog, c, state.family);
-  $("app-count").textContent = `${apps.filter((a) => !c.skip.includes(a.name)).length} of ${apps.length}`;
-  $("apps").replaceChildren(
-    ...apps.map((a) => {
-      const input = el("input", { type: "checkbox", checked: !c.skip.includes(a.name) });
+  toolsets: () => {
+    const win = isWindows(state);
+    const table = win ? catalog.windows.personas : catalog.linux.personas;
+    const chosen = win ? state.wpersonas : state.personas;
+    const key = win ? "wpersonas" : "personas";
+    return [
+      el("div", { className: "chips" }, ...Object.entries(table).map(([name, p]) => {
+        const input = el("input", { type: "checkbox", checked: chosen.includes(name) });
+        input.dataset.key = `${key}:${name}`;
+        input.onchange = () => update({ [key]: input.checked ? [...chosen, name] : chosen.filter((n) => n !== name) });
+        const tag = !win && p.docker ? el("span", { className: "tag", textContent: "docker" }) : null;
+        return el("label", { className: "chip" }, input, el("span", { className: "chip-body" }, el("b", { textContent: name }), el("small", { textContent: p.about }), tag));
+      })),
+      win ? el("p", { className: "hint", textContent: "Each toolset adds its winget packages. Hardening and WSL are asked on the machine." }) : null,
+    ];
+  },
+
+  apps: () => {
+    if (isWindows(state)) return [el("p", { className: "hint", textContent: "A base set of apps through winget (terminal, browser, editor, git), plus each toolset's. Preview only lists them." })];
+    const apps = appStatus(catalog, state);
+    const cats = Object.entries(catalog.categories).filter(([c]) => apps.some((a) => a.category === c));
+    if (!cats.some(([c]) => c === category)) category = cats[0]?.[0] ?? "";
+    const bundles = el("div", { className: "bundles" }, ...Object.entries(catalog.bundles).map(([name, b]) => {
+      const input = el("input", { type: "checkbox", checked: state.bundles.includes(name) });
+      input.dataset.key = `bundle:${name}`;
+      input.onchange = () => update({ bundles: input.checked ? [...state.bundles, name] : state.bundles.filter((n) => n !== name) });
+      return el("label", { className: "chip" }, input, el("span", { className: "chip-body" }, el("b", { textContent: name }), el("small", { textContent: b.about })));
+    }));
+    const tabs = el("div", { className: "cats", role: "tablist" });
+    tabs.setAttribute("aria-label", "App categories");
+    tabs.append(...cats.map(([c, title]) => {
+      const n = apps.filter((a) => a.category === c && a.on).length;
+      const tab = el("button", { type: "button", role: "tab", id: `cat-${c}`, tabIndex: c === category ? 0 : -1 }, title, el("span", { className: "count", textContent: n ? ` ${n}` : "" }));
+      tab.setAttribute("aria-selected", String(c === category));
+      tab.setAttribute("aria-label", `${title}, ${n} selected`);
+      tab.dataset.key = `cat:${c}`;
+      tab.onclick = () => { category = c; render(); };
+      return tab;
+    }));
+    tabs.onkeydown = (e) => {
+      const i = cats.findIndex(([c]) => c === category);
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!step) return;
+      category = cats[(i + step + cats.length) % cats.length][0];
+      render();
+      $(`cat-${category}`)?.focus();
+    };
+    const list = el("ul", { className: "apps", role: "tabpanel" }, ...apps.filter((a) => a.category === category).map((a) => {
+      const input = el("input", { type: "checkbox", checked: a.on, disabled: a.disabled });
       input.dataset.key = `app:${a.name}`;
-      input.onchange = () => pick({ skip: input.checked ? c.skip.filter((n) => n !== a.name) : [...c.skip, a.name] });
-      const tags = a.when.filter((w) => ["desktop", "heavy", "gpu", "docker"].includes(w)).map((w) => el("span", { className: "tag", textContent: w }));
-      return el("li", {}, el("label", { className: "app" }, input, el("span", { className: "box", ariaHidden: "true" }), el("span", { className: "app-body" }, el("b", { textContent: a.name }), el("small", { textContent: a.about })), el("span", { className: "tags" }, ...tags)));
+      input.onchange = () => set(toggleApp(catalog, state, a.name, input.checked));
+      return el("li", {}, el("label", { className: `app${a.disabled ? " off" : ""}`, title: a.reason },
+        input, el("span", { className: "box", ariaHidden: "true" }),
+        el("span", { className: "app-body" }, el("b", { textContent: a.name }), el("small", { className: a.disabled ? "why" : "", textContent: a.reason || a.about }),
+          a.warning ? el("small", { className: "warn", textContent: a.warning }) : null)));
+    }));
+    return [el("p", { className: "hint", textContent: "Tick bundles, then add or remove single apps." }), bundles, tabs, list];
+  },
+
+  advanced: () => {
+    const rows = Object.entries(catalog.settings).map(([key, spec]) => {
+      const value = key in state.set ? state.set[key] : spec.default;
+      const status = optionStatus(catalog, state, `set.${key}`);
+      const apply = (v) => { const { state: next, note } = toggleSetting(catalog, state, key, v); set(next, note); };
+      let input;
+      if (spec.kind === "bool") {
+        input = el("input", { type: "checkbox", checked: value });
+        input.onchange = () => apply(input.checked);
+      } else if (spec.kind === "int") {
+        input = el("input", { type: "number", min: "0", max: "99", value: String(value), inputMode: "numeric" });
+        input.onchange = () => apply(Math.max(0, Math.min(99, Number(input.value) || 0)));
+      } else {
+        const choices = spec.kind === "size" ? ["auto", "2G", "4G", "8G", "16G"] : spec.choices;
+        input = el("select", {}, ...choices.map((c) => el("option", { value: c, textContent: c, selected: c === value })));
+        input.onchange = () => apply(input.value);
+      }
+      input.disabled = status.disabled;
+      input.dataset.key = `set:${key}`;
+      input.id = `set-${key.replaceAll(".", "-")}`;
+      return el("div", { className: `setting${status.disabled ? " off" : ""}`, title: status.reason },
+        el("label", { htmlFor: input.id }, el("code", { textContent: key }), why(status.reason)), input);
+    });
+    return [el("p", { className: "hint", textContent: "Shown with config.yaml's values. Only what you change goes into the link." }), el("div", { className: "settings" }, ...rows)];
+  },
+};
+
+function buildShells() {
+  $("steps").replaceChildren(
+    ...Object.keys(BODIES).map((id) => {
+      const head = el("button", { type: "button", className: "step-head", id: `head-${id}` },
+        el("span", { className: "n" }), el("span", { className: "step-title" }), el("span", { className: "sum" }));
+      head.setAttribute("aria-controls", `body-${id}`);
+      head.onclick = () => { open.has(id) ? open.delete(id) : open.add(id); render(); };
+      const body = el("div", { className: "step-body", id: `body-${id}`, role: "region" }, el("div", { className: "inner" }));
+      body.setAttribute("aria-labelledby", `head-${id}`);
+      return el("section", { className: "step", id: `step-${id}` }, el("h2", {}, head), body);
     }),
   );
 }
 
-function renderWindows() {
-  const w = state.windows;
-  presetCards("windows", w.preset, (name) => {
-    state.windows = { preset: name, personas: name ? [...catalog.presets[name].windows] : [] };
-    render();
-  });
-  chips($("personas-windows"), catalog.windows.personas, w.personas, (name, on) => {
-    w.personas = on ? [...w.personas, name] : w.personas.filter((n) => n !== name);
-    render();
-  }, false, "wpersona");
+function renderSteps() {
+  const shown = steps(state);
+  for (const id of Object.keys(BODIES)) {
+    const at = shown.findIndex((s) => s.id === id);
+    const section = $(`step-${id}`);
+    section.hidden = at < 0;
+    if (at < 0) continue;
+    const isOpen = open.has(id);
+    section.classList.toggle("open", isOpen);
+    $(`head-${id}`).setAttribute("aria-expanded", String(isOpen));
+    section.querySelector(".n").textContent = String(at + 1);
+    section.querySelector(".step-title").textContent = shown[at].title;
+    section.querySelector(".sum").textContent = summary(catalog, state, id);
+    const body = $(`body-${id}`);
+    body.inert = !isOpen;
+    if (!isOpen) continue; // a closed step isn't drawn until it opens
+    const next = shown[at + 1];
+    const nextBtn = next ? el("button", { type: "button", className: "next", textContent: `Next: ${next.title}` }) : null;
+    if (nextBtn) {
+      nextBtn.dataset.key = `next:${id}`;
+      nextBtn.onclick = () => {
+        open.delete(id);
+        open.add(next.id);
+        render();
+        $(`head-${next.id}`).focus();
+      };
+    }
+    body.firstChild.replaceChildren(...BODIES[id]().filter(Boolean), nextBtn ?? "");
+  }
 }
-
-const TAKES_VALUE = new Set(["--preset", "--role", "--personas", "--harden", "--skip-apps", "-Preset", "-Persona"]);
 
 /** Colour the command by role; the text itself (what is copied) is untouched. */
 function paint(host, text) {
   let value = false;
   const parts = text.split(" ").map((token, i) => {
-    const flag = /^--?[A-Za-z]/.test(token);
-    const cls = i === 0 ? "c" : flag ? "f" : value ? "v" : "p";
-    value = TAKES_VALUE.has(token);
+    const cls = i === 0 ? "c" : /^--?[A-Za-z]/.test(token) ? "f" : value || /^["h]/.test(token) ? "v" : "p";
+    value = /^-(Preset|Persona)$/.test(token);
     return [cls, token];
   });
   host.replaceChildren(...parts.flatMap(([cls, token], i) => [i ? " " : "", el("span", { className: cls, textContent: token })]));
 }
 
+function save() {
+  const q = toQuery(catalog, state);
+  history.replaceState(null, "", q ? `?${q}` : location.pathname);
+  try {
+    localStorage.setItem(SAVED, q);
+  } catch {
+    // Private windows may refuse storage; the address bar still holds the choices.
+  }
+}
+
 function render() {
   const keep = document.activeElement?.dataset?.key;
-  const linux = state.os === "linux";
-  for (const os of ["linux", "windows"]) {
-    $(`tab-${os}`).setAttribute("aria-selected", String(state.os === os));
-    $(`tab-${os}`).tabIndex = state.os === os ? 0 : -1;
-    $(`panel-${os}`).hidden = state.os !== os;
-  }
-  $("shell-name").textContent = linux ? "bash" : "powershell";
-  let changed = false;
-  if (linux) {
-    renderLinux();
-    const c = state.linux;
-    command = buildLinux(catalog, c, { plan: state.plan });
-    changed = customized(catalog, c);
-    const apps = visibleApps(catalog, c, state.family).filter((a) => !c.skip.includes(a.name)).length;
-    $("summary").textContent = `${c.preset || "custom"} · ${c.role} · ${c.personas.length || "no"} toolset${c.personas.length === 1 ? "" : "s"} · ${apps} apps`;
-  } else {
-    renderWindows();
-    const w = state.windows;
-    command = buildWindows(catalog, w.personas, { plan: state.plan, preset: w.preset });
-    changed = Boolean(w.preset) && !sameSet(w.personas, catalog.presets[w.preset].windows);
-    $("summary").textContent = `${w.preset || "custom"} · ${w.personas.length || "no"} toolset${w.personas.length === 1 ? "" : "s"} on top of the base apps`;
-  }
-  $("howto").replaceChildren(...HOWTO[state.os].map(([lead, rest]) => el("li", {}, el("b", { textContent: lead }), ` ${rest}`)));
+  presetCards();
+  renderSteps();
+  const win = isWindows(state);
+  cmd = command(catalog, state, { plan });
+  paint($("cmd"), cmd);
+  $("shell-name").textContent = win ? "powershell" : "bash";
+  const changed = customized(catalog, state);
   $("badge").hidden = !changed;
   $("preset-state").textContent = changed ? "customized" : "";
-  paint($("cmd"), command);
+  $("summary").textContent = steps(state).map((s) => summary(catalog, state, s.id)).slice(0, 5).join(" · ");
+  $("howto").replaceChildren(...HOWTO[win ? "windows" : "linux"].map(([lead, rest]) => el("li", {}, el("b", { textContent: lead }), ` ${rest}`)));
+  save();
   if (keep) document.querySelector(`[data-key="${CSS.escape(keep)}"]`)?.focus({ preventScroll: true });
 }
 
-async function copy() {
-  const btn = $("copy");
+async function copyText(text, btn, label) {
   try {
-    await navigator.clipboard.writeText(command);
+    await navigator.clipboard.writeText(text);
   } catch {
-    const range = document.createRange();
-    range.selectNodeContents($("cmd"));
-    const sel = getSelection();
-    sel.removeAllRanges();
-    sel.addRange(range);
+    const area = el("textarea", { value: text });
+    document.body.append(area);
+    area.select();
     document.execCommand("copy");
+    area.remove();
   }
   btn.textContent = "Copied ✓";
   btn.classList.add("done");
-  setTimeout(() => { btn.textContent = "Copy command"; btn.classList.remove("done"); }, 1800);
+  setTimeout(() => { btn.textContent = label; btn.classList.remove("done"); }, 1800);
 }
 
 async function main() {
@@ -202,21 +338,29 @@ async function main() {
     $("cmd").textContent = "Could not load the catalogue. Reload, or use: curl -fsSL https://dot.kamal.sh | bash";
     return;
   }
-  // Start from a ready-made preset: most people want one of them.
-  const first = presetsFor(catalog, "linux").includes("fullstack-developer") ? "fullstack-developer" : EMPTY;
-  if (first) state.linux = fromPreset(catalog, first);
-  for (const os of ["linux", "windows"]) {
-    $(`tab-${os}`).onclick = () => { state.os = os; render(); };
+  let saved = null;
+  try {
+    saved = localStorage.getItem(SAVED);
+  } catch {
+    saved = null;
   }
-  document.querySelector(".tabs").onkeydown = (e) => {
-    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-      state.os = state.os === "linux" ? "windows" : "linux";
-      render();
-      $(`tab-${state.os}`).focus();
+  state = restore(catalog, location.search, saved);
+  buildShells();
+  $("plan").onchange = (e) => { plan = e.target.checked; render(); };
+  $("copy").onclick = () => copyText(cmd, $("copy"), "Copy command");
+  $("share").onclick = () => copyText(shareUrl(catalog, state), $("share"), "Share link");
+  $("reset").onclick = () => {
+    try {
+      localStorage.removeItem(SAVED);
+    } catch {
+      // nothing saved to clear
     }
+    state = defaults(catalog);
+    open.clear();
+    open.add("os");
+    say("Started over: every step is back to its default.");
+    render();
   };
-  $("plan").onchange = (e) => { state.plan = e.target.checked; render(); };
-  $("copy").onclick = copy;
   render();
 }
 

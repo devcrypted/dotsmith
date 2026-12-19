@@ -380,9 +380,6 @@ def _context(args: argparse.Namespace) -> Context:
     return ctx
 
 
-LINK_OS = {"linuxmint": "mint", "ubuntu": "ubuntu", "debian": "debian", "fedora": "fedora"}
-
-
 NEEDS = {"which": 1, "edit": 1, "release": 1, "search": 1, "add": 1, "remove": 1, "scan": 0}
 
 
@@ -575,7 +572,7 @@ def _hardware(args: argparse.Namespace) -> int:
     except ConfigError:
         site = ""
     if site:
-        query = link_query(hw, os=LINK_OS.get(facts.distro_id, facts.distro))
+        query = link_query(hw, os=link.os_name(facts))
         print(f"\nOpen the configurator with this hardware:\n  {site.rstrip('/')}/?{query}")
     return 0
 

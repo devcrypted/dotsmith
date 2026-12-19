@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>dot.kamal.sh · set up a machine with one command</title>
-  <meta name="description" content="Pick a preset, tweak it, and get one command that sets up Linux, WSL or Windows the same way every time.">
+  <meta name="description" content="Choose step by step, get one command (and one link) that sets up Linux, WSL or Windows the same way every time.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#0b0d0c" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#f5f6f3" media="(prefers-color-scheme: light)">
@@ -14,7 +14,7 @@
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <a class="skip" href="#build">Skip to the options</a>
+  <a class="skip" href="#steps">Skip to the options</a>
   <header class="top">
     <a class="mark" href="/" aria-label="dot.kamal.sh"><span class="caret" aria-hidden="true">~/</span>dot.kamal.sh</a>
     <nav aria-label="Project">
@@ -28,52 +28,18 @@
       <div class="hero">
         <p class="prompt" aria-hidden="true"><span>$</span> curl -fsSL dot.kamal.sh | bash</p>
         <h1 id="h">One command sets up your whole machine.</h1>
-        <p class="lede">Pick a preset, change what you like, run the command. It is safe to run again, and nothing you type here leaves this page.</p>
+        <p class="lede">Pick a preset or go step by step, then run the command. It is safe to run again. Your choices live in this page's address and in your browser, nowhere else.</p>
       </div>
 
-      <div class="tabs" role="tablist" aria-label="Operating system">
-        <button role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="true" type="button">Linux · WSL</button>
-        <button role="tab" id="tab-windows" aria-controls="panel-windows" aria-selected="false" tabindex="-1" type="button">Windows 11</button>
-      </div>
-
-      <fieldset class="step">
-        <legend><span class="n">1</span> Start from <small id="preset-state" aria-live="polite"></small></legend>
+      <section class="quick" aria-labelledby="quick-h">
+        <h2 id="quick-h" class="quick-h">Quick start <small id="preset-state" aria-live="polite"></small></h2>
         <div class="presets" id="presets"></div>
-        <p class="hint">A preset is a shared starting point with nothing personal in it. Your git name and email are asked on the machine. <a href="https://github.com/devcrypted/dotsmith/blob/main/presets/_template.yaml" rel="noopener">Share your own ↗</a></p>
-      </fieldset>
+        <p class="hint">A preset fills every step; change anything after. Nothing personal is in it: your git name and email are asked on the machine. <a href="https://github.com/devcrypted/dotsmith/blob/main/presets/_template.yaml" rel="noopener">Share your own ↗</a></p>
+      </section>
 
-      <div id="panel-linux" role="tabpanel" aria-labelledby="tab-linux">
-        <fieldset class="step">
-          <legend><span class="n">2</span> Machine</legend>
-          <div class="seg" id="role"></div>
-          <div class="switches" id="switches"></div>
-          <div class="field">
-            <span class="label">Hardening <small>Linux Mint only</small></span>
-            <div class="seg" id="harden"></div>
-          </div>
-        </fieldset>
-        <fieldset class="step">
-          <legend><span class="n">3</span> Toolsets</legend>
-          <div class="chips" id="personas-linux"></div>
-        </fieldset>
-        <fieldset class="step">
-          <legend><span class="n">4</span> Apps <small id="app-count"></small></legend>
-          <div class="field field-first">
-            <span class="label">Distro <small>filters this list; the installer detects it</small></span>
-            <div class="seg" id="family"></div>
-          </div>
-          <p class="hint">Everything that fits your choices is on. Untick what you don't want.</p>
-          <ul class="apps" id="apps"></ul>
-        </fieldset>
-      </div>
-
-      <div id="panel-windows" role="tabpanel" aria-labelledby="tab-windows" hidden>
-        <fieldset class="step">
-          <legend><span class="n">2</span> Toolsets</legend>
-          <div class="chips" id="personas-windows"></div>
-          <p class="hint">A base set of apps through winget, plus each toolset. Hardening and WSL are asked on the machine when it runs.</p>
-        </fieldset>
-      </div>
+      <div class="steps" id="steps"></div>
+      <p class="note" id="note" role="status" aria-live="polite"></p>
+      <p class="reset"><button class="linkish" id="reset" type="button">Start over</button> <span class="fine">clears this page's saved choices</span></p>
     </section>
 
     <aside class="side" aria-label="Your command">
@@ -84,6 +50,7 @@
           <noscript><pre class="cmd">curl -fsSL https://dot.kamal.sh | bash</pre><p class="fine">Turn on JavaScript to choose a preset, or run the command above and answer the questions.</p></noscript>
           <div class="term-foot">
             <label class="toggle"><input type="checkbox" id="plan"><span>Preview only<span class="wide">, change nothing</span></span></label>
+            <button class="copy ghost" id="share" type="button">Share link</button>
             <button class="copy" id="copy" type="button">Copy command</button>
           </div>
         </div>

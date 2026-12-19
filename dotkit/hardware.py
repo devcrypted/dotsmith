@@ -145,4 +145,4 @@ def link_query(hw: Hardware, *, os: str) -> str:
     """The website's hardware step as a link query (spec 0014)."""
     kind = {"vm": "vm", "container": "vm", "wsl": "vm"}.get(hw.virt, "laptop" if hw.laptop else "desktop")
     gpu = "nvidia-legacy" if hw.gpu == "nvidia-unsupported" else hw.gpu
-    return f"os={os}&gpu={gpu}&hybrid={int(hw.hybrid)}&arch={hw.arch}&machine={kind}"
+    return f"os={os}&gpu={gpu}&hybrid={int(hw.hybrid)}&arch={hw.arch}&machine={kind}&ram={hw.ram_gb}"

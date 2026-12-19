@@ -138,7 +138,8 @@ def test_the_shipped_table_is_generated_from_nvidia_data():
 
 def test_link_query_describes_the_hardware_for_the_website(tmp_path):
     hw = detect(machine(tmp_path, [INTEL_IGPU, RTX_4060_LAPTOP], chassis="10"))
-    assert link_query(hw, os="fedora") == "os=fedora&gpu=nvidia&hybrid=1&arch=amd64&machine=laptop"
+    expected = f"os=fedora&gpu=nvidia&hybrid=1&arch=amd64&machine=laptop&ram={hw.ram_gb}"
+    assert link_query(hw, os="fedora") == expected
 
 
 def test_facts_give_rules_the_hardware_plus_distro_and_family():

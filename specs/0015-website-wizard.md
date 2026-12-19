@@ -1,6 +1,6 @@
 # 0015: A step-by-step website that remembers your choices
 
-Status: approved
+Status: done
 
 ## Why
 
@@ -48,12 +48,12 @@ options that fit what they already chose, and never lose their choices.
 
 ## Acceptance
 
-- [ ] URL ⇄ state round-trips for every option (unit tests in `logic.test.mjs`), and the URL equals the command's link.
-- [ ] Reloading restores the state; a link wins over `localStorage`; *Start over* clears both.
-- [ ] Rules from `catalog.json` disable options with the right reason (shared test cases with spec 0010); Fedora disables Debian-only apps and hardening; Server disables desktop apps; Windows shows its 3 steps.
-- [ ] Changing an earlier step unticks what no longer fits and says what was unticked.
-- [ ] *Next* closes the current step and opens the next; manual opening keeps others open; keyboard works; reduced motion has no movement.
-- [ ] Headless Chrome at 1440 px and 390 px, light and dark: one step open on load, no layout overflow.
+- [x] URL ⇄ state round-trips for every option (unit tests in `logic.test.mjs`), and the URL equals the command's link.
+- [x] Reloading restores the state; a link wins over `localStorage`; *Start over* clears both.
+- [x] Rules from `catalog.json` disable options with the right reason (shared test cases with spec 0010); Fedora disables Debian-only apps and hardening; Server disables desktop apps; Windows shows its 3 steps.
+- [x] Changing an earlier step unticks what no longer fits and says what was unticked.
+- [x] *Next* closes the current step and opens the next; manual opening keeps others open; keyboard works; reduced motion has no movement.
+- [x] Headless Chrome at 1440 px and 390 px, light and dark: one step open on load, no layout overflow.
 
 ## Out of scope
 

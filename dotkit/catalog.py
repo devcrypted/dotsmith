@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from typing import get_args
 
-from . import presets, rules
+from . import link, presets, rules
 from .config import App, ConfigError, HardenLevel, Profile, load, names_for
 
 FAMILIES = ("debian", "fedora")
@@ -49,6 +49,7 @@ def build(repo: Path) -> dict[str, object]:
         "rules": {**rules.labels(), "options": {name: _rule(r) for name, r in config.rules.items()}},
         "categories": dict(config.categories),
         "default_bundles": list(Profile().bundles),
+        "settings": link.describe(config),  # what a setup link may set (spec 0014), with defaults
         "bundles": {name: {"about": b.about, "apps": list(b.apps)} for name, b in config.bundles.items()},
         "windows": {"personas": {name: {"about": p["about"]} for name, p in windows.items()}},
         "presets": {

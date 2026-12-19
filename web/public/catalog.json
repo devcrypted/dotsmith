@@ -932,6 +932,74 @@
     "essentials",
     "developer"
   ],
+  "settings": {
+    "snapshots.keep.hourly": {
+      "kind": "int",
+      "default": 0
+    },
+    "snapshots.keep.daily": {
+      "kind": "int",
+      "default": 0
+    },
+    "snapshots.keep.weekly": {
+      "kind": "int",
+      "default": 2
+    },
+    "snapshots.keep.monthly": {
+      "kind": "int",
+      "default": 1
+    },
+    "snapshots.keep.boot": {
+      "kind": "int",
+      "default": 0
+    },
+    "btrfs.balance": {
+      "kind": "bool",
+      "default": true
+    },
+    "swap.enabled": {
+      "kind": "bool",
+      "default": true
+    },
+    "swap.size": {
+      "kind": "size",
+      "default": "auto"
+    },
+    "nvidia.flavor": {
+      "kind": "choice",
+      "choices": [
+        "auto",
+        "open",
+        "proprietary"
+      ],
+      "default": "auto"
+    },
+    "nvidia.container_toolkit": {
+      "kind": "bool",
+      "default": true
+    },
+    "nvidia.cuda": {
+      "kind": "bool",
+      "default": true
+    },
+    "shells.default": {
+      "kind": "choice",
+      "choices": [
+        "fish",
+        "zsh",
+        "bash"
+      ],
+      "default": "fish"
+    },
+    "prompt": {
+      "kind": "choice",
+      "choices": [
+        "starship",
+        "builtin"
+      ],
+      "default": "starship"
+    }
+  },
   "bundles": {
     "essentials": {
       "about": "Browser, passwords, snapshots, VPN, chat and notes",

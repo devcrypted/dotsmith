@@ -135,3 +135,46 @@ def test_a_bad_link_stops_before_anything(repo, capsys):
     assert cli.main(["--config", str(repo / "config.yaml"), "plan", "-y", "--link", "preset=$(id)"]) == 2
     assert "characters a setup link never has" in capsys.readouterr().err
     assert not (repo / "profile.yaml").exists()
+
+
+def test_ram_is_declared_hardware_and_the_hardware_link_parses_back():
+    from dotkit.hardware import Hardware, link_query
+
+    hw = Hardware(gpu="nvidia", hybrid=True, laptop=True, arch="amd64", ram_gb=16)
+    parsed = link.parse(link_query(hw, os="fedora"))
+    assert parsed.declared == {
+        "os": "fedora",
+        "gpu": "nvidia",
+        "hybrid": "1",
+        "arch": "amd64",
+        "machine": "laptop",
+        "ram": "16",
+    }
+    with pytest.raises(LinkError, match="ram: expected a whole number"):
+        link.parse("ram=lots")
+
+
+def test_the_website_learns_each_settings_kind_choices_and_default_from_python():
+    from dotkit.config import Config
+
+    described = link.describe(Config())
+    assert list(described) == list(link.SETTINGS)
+    assert described["snapshots.keep.weekly"] == {"kind": "int", "default": 0}
+    assert described["swap.size"] == {"kind": "size", "default": "auto"}
+    assert described["nvidia.flavor"] == {
+        "kind": "choice",
+        "choices": ["auto", "open", "proprietary"],
+        "default": "auto",
+    }
+    assert sorted(described["shells.default"]["choices"]) == ["bash", "fish", "zsh"]
+    assert described["btrfs.balance"] == {"kind": "bool", "default": False}
+
+
+def test_the_catalogue_carries_the_advanced_settings_for_the_website():
+    from pathlib import Path
+
+    from dotkit import catalog
+
+    settings = catalog.build(Path())["settings"]
+    assert set(settings) == set(link.SETTINGS)
+    assert settings["prompt"]["default"] == "starship"

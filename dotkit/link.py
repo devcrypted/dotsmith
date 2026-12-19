@@ -11,13 +11,16 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, get_args, get_type_hints
+
+from .config import Config
+from .hardware import link_query
 
 MAX_LENGTH = 2048
 SAFE = re.compile(r"^[A-Za-z0-9.,=&+\-_]*$")  # the Worker allows exactly the same characters
 NAME = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 GPU_TYPES = ("none", "nvidia", "nvidia-legacy", "amd", "intel")
-LINK_OS = {"linuxmint": "mint"}  # os-release ID -> the link's name for it
+LINK_OS = {"linuxmint": "mint"}  # os-release ID -> the link's name for it, where they differ
 
 
 class LinkError(ValueError):
@@ -81,19 +84,56 @@ DECLARED: dict[str, Callable[[str, str], str]] = {
     "hybrid": _choice("0", "1"),
     "arch": _choice("amd64", "arm64"),
     "machine": _choice("desktop", "laptop", "vm"),
+    "ram": lambda k, v: str(_int(k, v)),
 }
-# Advanced settings a link may set; anything else under `set.` is refused.
-SETTINGS: dict[str, Callable[[str, str], Any]] = {
-    **{f"snapshots.keep.{k}": _int for k in ("hourly", "daily", "weekly", "monthly", "boot")},
-    "btrfs.balance": lambda k, v: _bool(k, v),
-    "swap.enabled": lambda k, v: _bool(k, v),
-    "swap.size": _size,
-    "nvidia.flavor": _choice("auto", "open", "proprietary"),
-    "nvidia.container_toolkit": lambda k, v: _bool(k, v),
-    "nvidia.cuda": lambda k, v: _bool(k, v),
-    "shells.default": _choice("bash", "zsh", "fish"),
-    "prompt": _choice("starship", "builtin"),
+# Advanced settings a link may set, and the kind of value each takes; anything else under
+# `set.` is refused. A choice's values come from config.py's own Literal types.
+SETTINGS: dict[str, str] = {
+    **{f"snapshots.keep.{k}": "int" for k in ("hourly", "daily", "weekly", "monthly", "boot")},
+    "btrfs.balance": "bool",
+    "swap.enabled": "bool",
+    "swap.size": "size",
+    "nvidia.flavor": "choice",
+    "nvidia.container_toolkit": "bool",
+    "nvidia.cuda": "bool",
+    "shells.default": "choice",
+    "prompt": "choice",
 }
+
+
+def _owner(config: Any, key: str) -> tuple[Any, str]:
+    """The settings object holding `key` (e.g. config.snapshots.keep) and the field's name."""
+    *path, name = key.split(".")
+    for part in path:
+        config = getattr(config, part)
+    return config, name
+
+
+def _choices(key: str) -> list[str]:
+    owner, name = _owner(Config(), key)
+    return list(get_args(get_type_hints(type(owner))[name]))
+
+
+def _check(key: str, value: str) -> Any:
+    kind = SETTINGS[key]
+    full = f"set.{key}"
+    if kind == "int":
+        return _int(full, value)
+    if kind == "bool":
+        return _bool(full, value)
+    if kind == "size":
+        return _size(full, value)
+    return _choice(*_choices(key))(full, value)
+
+
+def describe(config: Any) -> dict[str, dict[str, Any]]:
+    """What the website shows for each advanced setting: its kind, choices and current default."""
+    found = {}
+    for key, kind in SETTINGS.items():
+        owner, name = _owner(config, key)
+        found[key] = {"kind": kind, **({"choices": _choices(key)} if kind == "choice" else {})}
+        found[key]["default"] = getattr(owner, name)
+    return found
 
 
 def parse(query: str) -> Parsed:
@@ -126,7 +166,7 @@ def parse(query: str) -> Parsed:
             setting = key[4:]
             if setting not in SETTINGS:
                 raise LinkError(f"{key} can't be set from a link (allowed: {', '.join(SETTINGS)})")
-            _nest(parsed.settings, setting.split("."), SETTINGS[setting](key, value))
+            _nest(parsed.settings, setting.split("."), _check(setting, value))
         else:
             raise LinkError(f"unknown key {key!r}")
     return parsed
@@ -153,19 +193,16 @@ def apply(parsed: Parsed, args: Any) -> None:
             setattr(args, key, value)
 
 
+def os_name(facts: Any) -> str:
+    return LINK_OS.get(facts.distro_id, facts.distro_id)
+
+
 def mismatches(declared: dict[str, str], facts: Any) -> list[str]:
     """Where the link describes different hardware than this machine has (detected wins)."""
-    hw = facts.hardware
-    here = {
-        "os": LINK_OS.get(facts.distro_id, facts.distro_id),
-        "gpu": hw.gpu,
-        "hybrid": "1" if hw.hybrid else "0",
-        "arch": hw.arch,
-        "machine": "vm" if hw.virt != "none" else ("laptop" if hw.laptop else "desktop"),
-    }
+    here = dict(pair.split("=", 1) for pair in link_query(facts.hardware, os=os_name(facts)).split("&"))
     notes = []
     for key, value in declared.items():
         if here.get(key) not in (None, value):
-            verb = "has" if key in ("gpu",) else "is"
+            verb = "has" if key in ("gpu", "ram") else "is"
             notes.append(f"link said {key}={value}; this machine {verb} {here[key]}: using what is here")
     return notes
