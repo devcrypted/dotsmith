@@ -1,0 +1,13 @@
+# The folders a user's checkout holds (spec 0018). `dotsmith update` checks out exactly these,
+# and the PyPI launcher does on the first run. web/, tests/, specs/, windows/ and .github/ are
+# for contributors and stay out. dotkit and user are always included. One folder per line.
+dotkit
+home
+seed
+presets
+skills
+etc
+data
+desktop
+scripts
+user

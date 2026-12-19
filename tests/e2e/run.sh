@@ -183,4 +183,22 @@ expect 'permissions: ok'
 rm -rf /tmp/e2e-key
 pass "ssh: apply makes no key, an existing one is installed with 700/600/644 and never overwritten"
 
+# The PyPI package (spec 0018): a wheel with no ~/.dotfiles clones one, sparse, then runs the repo's code.
+export PATH="$HOME/.local/bin:$PATH"
+command -v uv >/dev/null || fail "uv is not installed"
+rm -rf /tmp/e2e-dist /tmp/e2e-up.git /tmp/e2e-wheel-dots
+uv build --out-dir /tmp/e2e-dist . >/dev/null
+git clone -q --bare . /tmp/e2e-up.git && git -C /tmp/e2e-up.git config uploadpack.allowFilter true
+uv tool install --force /tmp/e2e-dist/*.whl >/dev/null
+[[ ! -e ~/.local/share/uv/tools/dotsmith/config.yaml ]] || fail "the wheel carries data it should not"
+if DOTFILES_DIR=/tmp/e2e-wheel-dots DOTFILES_REPO=file:///tmp/e2e-up.git dotsmith --config "$cfg" plan </dev/null >/tmp/out 2>&1; then
+  fail "the launcher cloned without a terminal or --yes"
+fi
+[[ ! -e /tmp/e2e-wheel-dots ]] || fail "the launcher cloned without being allowed to"
+DOTFILES_DIR=/tmp/e2e-wheel-dots DOTFILES_REPO=file:///tmp/e2e-up.git dotsmith --config "$cfg" plan --yes </dev/null | tee /tmp/out
+[[ -f /tmp/e2e-wheel-dots/config.yaml && -f /tmp/e2e-wheel-dots/runtime-paths.txt && -d /tmp/e2e-wheel-dots/home ]] || fail "the clone lacks what a user needs"
+for gone in web tests specs windows .github; do [[ ! -e /tmp/e2e-wheel-dots/$gone ]] || fail "the clone holds $gone/"; done
+[[ ! -e /tmp/e2e-wheel-dots/.git/shallow ]] || fail "the clone is shallow: update could not merge"
+pass "pypi: the wheel clones a sparse ~/.dotfiles on first use and plans from it"
+
 echo "All end-to-end checks passed."

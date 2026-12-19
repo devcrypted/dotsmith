@@ -1,6 +1,6 @@
 # 0018: `dotsmith` on PyPI, as a thin launcher
 
-Status: draft
+Status: done
 
 ## Why
 
@@ -63,17 +63,17 @@ finds nothing to apply.
 
 ## Acceptance
 
-- [ ] Packaged mode is detected by the missing `config.yaml` and only then; a checkout and the editable install are unchanged.
-- [ ] Repo order `$DOTFILES_DIR`, then `~/.dotfiles`; a found repo is re-run with its own code and the arguments and exit code pass through (test with a fake repo and `execve`).
-- [ ] No repo: asks on a terminal, clones on yes, exits 2 with the command on no terminal, clones silently with `--yes`; missing `git` is a clear exit 2.
-- [ ] The clone uses `--filter=blob:none --sparse` (never `--depth`), checks out `dotkit` then the folders in `runtime-paths.txt`, and a folder added to the file is checked out by the next `dotsmith update`.
-- [ ] `runtime-paths.txt` always lists `user/` and the folders the code reads at runtime, and never `web`, `tests`, `specs`, `windows` or `.github` (a test scans the code for `REPO /` paths and checks both ways).
-- [ ] A commit in `user/` and an upstream merge both work in a sparse clone (test with a local bare repo).
-- [ ] The clone URL is `$DOTFILES_REPO`, else the metadata Source; other schemes are refused; `install.sh`'s default equals `[project.urls] Source`.
-- [ ] The wheel and sdist contain `dotkit/`, the license and the readme, and no personal data (a test lists them).
-- [ ] `release.yml`: tag must match the version, publish jobs use environments and `id-token: write` only there, no secrets referenced, every action SHA-pinned.
-- [ ] e2e (Ubuntu, Debian, Fedora): build the wheel, `uv tool install` it with no `~/.dotfiles`, point `DOTFILES_REPO` at a local copy of the repo, and `dotsmith plan --yes` clones it (sparse: no `web/` or `tests/` afterwards) and plans.
-- [ ] `MANAGING.md` has the release steps and the owner's one-time setup (pending publisher on pypi.org and test.pypi.org, the two GitHub environments); `README.md`/`USAGE.md` show `uv tool install dotsmith`.
+- [x] Packaged mode is detected by the missing `config.yaml` and only then; a checkout and the editable install are unchanged.
+- [x] Repo order `$DOTFILES_DIR`, then `~/.dotfiles`; a found repo is re-run with its own code and the arguments and exit code pass through (test with a fake repo and `execve`).
+- [x] No repo: asks on a terminal, clones on yes, exits 2 with the command on no terminal, clones silently with `--yes`; missing `git` is a clear exit 2.
+- [x] The clone uses `--filter=blob:none --sparse` (never `--depth`), checks out `dotkit` then the folders in `runtime-paths.txt`, and a folder added to the file is checked out by the next `dotsmith update`.
+- [x] `runtime-paths.txt` always lists `user/` and the folders the code reads at runtime, and never `web`, `tests`, `specs`, `windows` or `.github` (a test scans the code for `REPO /` paths and checks both ways).
+- [x] A commit in `user/` and an upstream merge both work in a sparse clone (test with a local bare repo).
+- [x] The clone URL is `$DOTFILES_REPO`, else the metadata Source; other schemes are refused; `install.sh`'s default equals `[project.urls] Source`.
+- [x] The wheel and sdist contain `dotkit/`, the license and the readme, and no personal data (a test lists them).
+- [x] `release.yml`: tag must match the version, publish jobs use environments and `id-token: write` only there, no secrets referenced, every action SHA-pinned.
+- [x] e2e (Ubuntu, Debian, Fedora): build the wheel, `uv tool install` it with no `~/.dotfiles`, point `DOTFILES_REPO` at a local copy of the repo, and `dotsmith plan --yes` clones it (sparse: no `web/` or `tests/` afterwards) and plans.
+- [x] `MANAGING.md` has the release steps and the owner's one-time setup (pending publisher on pypi.org and test.pypi.org, the two GitHub environments); `README.md`/`USAGE.md` show `uv tool install dotsmith`.
 
 ## Out of scope
 

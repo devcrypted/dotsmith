@@ -131,6 +131,11 @@ The installer installs **`dotsmith`** (with `uv tool install`, from your `~/.dot
 (for scripts and AI assistants) and `-y`; exit codes are 0 ok, 1 error, 2 needs confirmation.
 Plan and apply print Terraform-style changes: `+` add, `~` change, `-` remove.
 
+From PyPI (`uv tool install dotsmith`) the command is a launcher: with no `~/.dotfiles` it asks,
+then clones `$DOTFILES_REPO` (default: this project) there, partial and sparse, and runs the
+repo's own code. `--yes` skips the question and `--ref v1.2.0` pins a tag. Details:
+[MANAGING.md](MANAGING.md#releasing).
+
 | | |
 | --- | --- |
 | Machine | `dots plan`, `dots apply`, `dots upgrade`, `dots status`, `dots hardware`, `dots doctor` |

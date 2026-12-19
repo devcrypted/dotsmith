@@ -1,0 +1,55 @@
+name: release
+
+# Pushing a tag vX.Y.Z publishes that version of `dotsmith` (spec 0018): TestPyPI first, then PyPI after
+# a person approves the `pypi` environment. Trusted Publishing: PyPI trusts this workflow by identity,
+# so no token is stored anywhere. One-time setup is in MANAGING.md#releasing.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      # Actions are pinned to commits (Dependabot keeps them current).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: The tag must be the version in pyproject.toml
+        run: |
+          version="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME is not pyproject.toml's version v$version"; exit 1; }
+      - run: uv build --out-dir dist
+      - name: What is being released
+        run: |
+          python3 -m zipfile -l dist/*.whl
+          tar -tzf dist/*.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: {name: dist, path: dist/, if-no-files-found: error}
+
+  testpypi:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: {name: testpypi, url: "https://test.pypi.org/p/dotsmith"}
+    permissions:
+      id-token: write # PyPI's Trusted Publishing: this job's identity, not a token
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: dist, path: dist/}
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with: {repository-url: "https://test.pypi.org/legacy/"}
+
+  pypi:
+    needs: [build, testpypi]
+    runs-on: ubuntu-24.04
+    # Add a required reviewer to this environment in the repo settings: that is the approval step.
+    environment: {name: pypi, url: "https://pypi.org/p/dotsmith"}
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: dist, path: dist/}
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

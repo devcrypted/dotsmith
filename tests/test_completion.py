@@ -19,7 +19,7 @@ REPO = Path(__file__).resolve().parent.parent
 def test_the_package_and_command_are_dotsmith_with_completion_support():
     project = tomllib.loads((REPO / "pyproject.toml").read_text())["project"]
     assert project["name"] == "dotsmith"
-    assert project["scripts"] == {"dotsmith": "dotkit.cli:main"}
+    assert project["scripts"] == {"dotsmith": "dotkit.launcher:main"}
     assert "argcomplete>=3.9.1" in project["dependencies"]
 
 

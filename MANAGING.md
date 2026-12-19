@@ -233,6 +233,25 @@ service), add a task:
 4. Add a row to [FEATURES.md](FEATURES.md). A test fails until you do.
 5. Run the tests (see [Development](#development)).
 
+## Releasing
+
+`dotsmith` is on PyPI as a thin launcher (spec 0018): the wheel holds only `dotkit/`, and the first
+run clones your repo to `~/.dotfiles` (partial and sparse: only the folders in
+[`runtime-paths.txt`](runtime-paths.txt), never `web/`, `tests/` or `specs/`). Put a new folder a
+user needs into that file; `dotsmith update` then checks it out.
+
+To release: raise `version` in `pyproject.toml`, commit, then `git tag vX.Y.Z && git push --tags`.
+`release.yml` checks the tag equals the version, publishes to TestPyPI, and waits for your approval
+before PyPI. No token exists anywhere: PyPI trusts the workflow (Trusted Publishing).
+
+One-time setup, by the owner (needs your PyPI account):
+
+1. On pypi.org and test.pypi.org: *Publishing* → *Add a pending publisher*: project `dotsmith`,
+   owner `devcrypted`, repository `dotsmith`, workflow `release.yml`, environment `pypi`
+   (`testpypi` on TestPyPI).
+2. In the GitHub repo: *Settings* → *Environments* → create `testpypi` and `pypi`; on `pypi` add
+   yourself as a required reviewer. That is the approval step.
+
 ## Development
 
 Changes follow three rules, spelled out for AI agents in [AGENTS.md](AGENTS.md):

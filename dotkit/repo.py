@@ -12,6 +12,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from . import sparse
+
 USER_LAYOUT = ("modules", "presets")
 USER_CONFIG = """\
 # Your own settings, shared by all your machines (spec 0011). Merged over config.yaml and the
@@ -140,6 +142,11 @@ def update(repo: Path) -> dict[str, Any]:
                 f"conflict with {ref} in {', '.join(files) or 'the merge'}: those files were edited both "
                 "here and upstream. Nothing was changed; move your edits into user/ (`dots edit`) and rerun"
             )
+    if sparse.is_sparse(repo):  # a sparse clone: check out the folders the merged list names (spec 0018)
+        try:
+            sparse.apply(repo)
+        except sparse.SparseError as exc:
+            raise RepoError(str(exc)) from None
     return {"merged": count, "from": ref}
 
 

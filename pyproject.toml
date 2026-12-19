@@ -4,11 +4,26 @@
 name = "dotsmith"
 version = "0.1.0"
 description = "One command for your machine: packages, apps, dotfiles and settings, from your own repo"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["dotfiles", "linux", "fedora", "debian", "ubuntu", "setup", "provisioning"]
+classifiers = [
+  "Environment :: Console",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Topic :: System :: Installation/Setup",
+]
 requires-python = ">=3.11"
 dependencies = ["pyyaml>=6.0.5", "argcomplete>=3.9.1"]
 
+[project.urls]
+Source = "https://github.com/devcrypted/dotsmith"  # the launcher clones this (spec 0018); install.sh's default equals it
+Issues = "https://github.com/devcrypted/dotsmith/issues"
+
 [project.scripts]
-dotsmith = "dotkit.cli:main"  # `dots` is a shell alias of it (aliases in config.yaml)
+dotsmith = "dotkit.launcher:main"  # runs the CLI; from a wheel it finds or clones ~/.dotfiles first. `dots` is a shell alias
 
 [build-system]
 requires = ["uv_build>=0.13.17,<0.14"]
