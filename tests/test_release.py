@@ -27,10 +27,9 @@ def test_it_runs_only_on_version_tags(flow):
     assert triggers == {"push": {"tags": ["v*"]}}
 
 
-def test_build_checks_the_tag_against_the_version_then_the_two_publishes_follow(flow):
+def test_build_checks_the_tag_against_the_version_then_pypi_publishes(flow):
     jobs = flow["jobs"]
-    assert list(jobs) == ["build", "testpypi", "pypi"]
-    assert jobs["testpypi"]["needs"] == "build" and jobs["pypi"]["needs"] == ["build", "testpypi"]
+    assert list(jobs) == ["build", "pypi"] and jobs["pypi"]["needs"] == "build"
     build = "\n".join(str(step.get("run", "")) for step in jobs["build"]["steps"])
     assert "GITHUB_REF_NAME" in build and "pyproject.toml" in build and "uv build" in build
 
@@ -39,12 +38,9 @@ def test_publishing_uses_environments_and_oidc_only_where_it_publishes(flow):
     assert flow["permissions"] == {"contents": "read"}
     jobs = flow["jobs"]
     assert "permissions" not in jobs["build"] or "id-token" not in jobs["build"]["permissions"]
-    for name, env in (("testpypi", "testpypi"), ("pypi", "pypi")):
-        assert jobs[name]["environment"]["name"] == env
-        assert jobs[name]["permissions"]["id-token"] == "write"
-    publish = jobs["testpypi"]["steps"][-1]["with"]
-    assert publish["repository-url"] == "https://test.pypi.org/legacy/"
-    assert "repository-url" not in jobs["pypi"]["steps"][-1].get("with", {})
+    assert jobs["pypi"]["environment"]["name"] == "pypi"
+    assert jobs["pypi"]["permissions"]["id-token"] == "write"
+    assert "repository-url" not in jobs["pypi"]["steps"][-1].get("with", {})  # the real index
 
 
 def test_no_secret_or_token_is_referenced():

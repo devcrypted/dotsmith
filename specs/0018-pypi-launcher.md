@@ -23,8 +23,8 @@ finds nothing to apply.
   checkout (git refuses to track a file outside it; found while testing).
 - **The wheel stays a stdlib launcher** around today's argparse CLI. No Typer: argcomplete already
   gives completion, and a rewrite of the 700-line CLI would add dependencies for no user-visible gain.
-- **Publishing** (asked): Trusted Publishing from GitHub Actions on a `vX.Y.Z` tag; TestPyPI first,
-  PyPI after a manual approval. No token anywhere. The owner registers the project once.
+- **Publishing** (asked): Trusted Publishing from GitHub Actions on a `vX.Y.Z` tag, straight to
+  PyPI after a manual approval (the owner dropped a TestPyPI stage). No token anywhere. The owner registers the project once.
 - **Version** (asked): `version` in `pyproject.toml`; the workflow refuses a tag that differs.
   First release 0.1.0.
 - Name `dotsmith` is free on PyPI (404 on the lookup). No author name or email in the metadata
@@ -54,8 +54,8 @@ finds nothing to apply.
 - **After the first `apply`** the `dots` task installs the editable command (`uv tool install
   --editable ~/.dotfiles`) over the PyPI one; the name is the same, nothing to undo.
 - **Release workflow** `.github/workflows/release.yml`, on tags `v*`: `build` (checks the tag equals
-  the `pyproject.toml` version, `uv build`, lists the wheel and sdist, uploads them), `testpypi`
-  (environment `testpypi`), then `pypi` (environment `pypi`, required reviewer = the approval).
+  the `pyproject.toml` version, `uv build`, lists the wheel and sdist, uploads them), then `pypi`
+  (environment `pypi`, required reviewer = the approval).
   `id-token: write` only in the two publish jobs; actions pinned to commit SHAs like `ci.yml`.
 - **Metadata**: `readme`, `license`, `classifiers`, `[project.urls]` Source/Issues; the page's text
   is `README.md`. `requires-python >=3.11` already covers Debian 12 through Fedora 43.
@@ -73,7 +73,7 @@ finds nothing to apply.
 - [x] The wheel and sdist contain `dotkit/`, the license and the readme, and no personal data (a test lists them).
 - [x] `release.yml`: tag must match the version, publish jobs use environments and `id-token: write` only there, no secrets referenced, every action SHA-pinned.
 - [x] e2e (Ubuntu, Debian, Fedora): build the wheel, `uv tool install` it with no `~/.dotfiles`, point `DOTFILES_REPO` at a local copy of the repo, and `dotsmith plan --yes` clones it (sparse: no `web/` or `tests/` afterwards) and plans.
-- [x] `MANAGING.md` has the release steps and the owner's one-time setup (pending publisher on pypi.org and test.pypi.org, the two GitHub environments); `README.md`/`USAGE.md` show `uv tool install dotsmith`.
+- [x] `MANAGING.md` has the release steps and the owner's one-time setup (the trusted publisher on pypi.org, the `pypi` GitHub environment); `README.md`/`USAGE.md` show `uv tool install dotsmith`.
 
 ## Out of scope
 

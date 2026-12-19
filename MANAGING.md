@@ -241,16 +241,14 @@ run clones your repo to `~/.dotfiles` (partial and sparse: only the folders in
 user needs into that file; `dotsmith update` then checks it out.
 
 To release: raise `version` in `pyproject.toml`, commit, then `git tag vX.Y.Z && git push --tags`.
-`release.yml` checks the tag equals the version, publishes to TestPyPI, and waits for your approval
-before PyPI. No token exists anywhere: PyPI trusts the workflow (Trusted Publishing).
+`release.yml` checks the tag equals the version and waits for your approval before publishing to PyPI. No token exists anywhere: PyPI trusts the workflow (Trusted Publishing).
 
 One-time setup, by the owner (needs your PyPI account):
 
-1. On pypi.org and test.pypi.org: *Publishing* → *Add a pending publisher*: project `dotsmith`,
-   owner `devcrypted`, repository `dotsmith`, workflow `release.yml`, environment `pypi`
-   (`testpypi` on TestPyPI).
-2. In the GitHub repo: *Settings* → *Environments* → create `testpypi` and `pypi`; on `pypi` add
-   yourself as a required reviewer. That is the approval step.
+1. On pypi.org: the project's *Publishing* settings → add a trusted publisher: owner `devcrypted`,
+   repository `dotsmith`, workflow `release.yml`, environment `pypi`.
+2. In the GitHub repo: *Settings* → *Environments* → `pypi`; add yourself as a required reviewer.
+   That is the approval step.
 
 ## Development
 
