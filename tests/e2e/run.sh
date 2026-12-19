@@ -185,6 +185,8 @@ pass "ssh: apply makes no key, an existing one is installed with 700/600/644 and
 
 # The PyPI package (spec 0018): a wheel with no ~/.dotfiles clones one, sparse, then runs the repo's code.
 export PATH="$HOME/.local/bin:$PATH"
+# uv is not in the test config (it comes from mise); a pinned release stands in for it.
+command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/0.13.1/install.sh | sh >/dev/null
 command -v uv >/dev/null || fail "uv is not installed"
 rm -rf /tmp/e2e-dist /tmp/e2e-up.git /tmp/e2e-wheel-dots
 uv build --out-dir /tmp/e2e-dist . >/dev/null
