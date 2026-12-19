@@ -1,6 +1,6 @@
 # 0020: Repo layout by scope, enforced
 
-Status: draft
+Status: approved
 
 ## Why
 
@@ -18,7 +18,7 @@ Taken as the recommended default (owner did not answer; change before approving 
 
 - Guard hook **blocks** out-of-order edits (not warn-only).
 - PyPI 0.1.0 is **yanked** after 0.2.0 is published.
-- Every scope is owned by the repository owner now; teams are a one-line change in `scopes.yaml` later.
+- Every scope is owned by the repository owner now; teams are a one-line change in `scopes.toml` later.
 - One shot, no compatibility release: the owner reruns `install.sh` once per machine.
 
 ## Behaviour
@@ -27,24 +27,26 @@ Taken as the recommended default (owner did not answer; change before approving 
 
 | Path | Scope | Holds |
 | --- | --- | --- |
-| `dotsmith/` | code | Linux CLI and engine (was `dotkit/`): `cli/`, `commands/`, `core/`, `host/`, `tasks/`, `scripts/` |
+| `dotsmith/` | code | Linux CLI and engine (was `dotkit/`): `host/`, `core/`, `pkg/`, `tasks/`, `commands/`, `cli/`, `scripts/` |
 | `windows/` | code | PowerShell only: `install.ps1`, `harden.ps1`, `ssh.ps1` |
-| `web/` | code | `worker.js`, `wrangler.toml`, `public/`, JS tests beside their file's scope |
+| `web/` | code | `worker.js`, `wrangler.toml`, `public/` (its JS tests live in `tests/web/`) |
 | `config/` | data | Everything installed or placed: `config.yaml`, `cloud.yaml`, `presets/`, `modules/` (was `home/`), `seed/`, `etc/`, `desktop/`, `skills/`, `data/`, `windows/` (JSON data, `home/`) |
 | `user/` | data | The owner's layer, same shape as `config/` |
 | `tests/` | quality | Mirrors the source tree; `tests/repo/` holds governance tests |
 | `docs/` | knowledge | `architecture.md`, `usage.md`, `managing.md`, `features.md`, `cloud.md`, `contributing.md`, `specs/` |
 | `tools/` | ops | Maintainer-only generators (`nvidia-gpu-table.py`) |
-| `.claude/` `.github/` | agents / repo | Rules, hooks, skills; CI, CODEOWNERS, `scopes.yaml` |
+| `.claude/` `.github/` | agents / repo | Rules, hooks, skills; CI, CODEOWNERS, `scopes.toml` |
 
 Root keeps only what tools require there: `AGENTS.md`, `CLAUDE.md`, `README.md`, `LICENSE`,
 `install.sh`, `pyproject.toml`, `uv.lock`, and tool dotfiles. `runtime-paths.txt` is deleted; a
-sparse checkout is `dotsmith config user`.
+sparse checkout is `dotsmith config user` (one constant in `host/sparse.py`, which `install.sh` runs).
 
 Rules of the layout: data only in `config/` and `user/`; code only in `dotsmith/`, `windows/`, `web/`;
 the test for `X/a/b.py` lives in `tests/X/a/`; no `.py` in `config/`, no `.ps1` outside `windows/`.
-Python layering is `host` ← `core` ← `tasks` ← `commands` ← `cli`, and an import against that
-direction is a failure. `launcher`, `paths`, `sparse`, `layout` import only the standard library.
+Python layering is `host` ← `core` ← `pkg` ← `tasks` ← `commands` ← `cli` (a package may import only
+packages to its left), and an import against that direction is a failure. The bootstrap modules
+(`cli/launcher`, `core/paths`, `core/layout`, `host/sparse`, `commands/repo`) import only the standard
+library, because they run before anything is installed.
 
 ### `core/layout.py`
 
@@ -52,9 +54,14 @@ The only module that writes a repo path (`config/config.yaml`, `config/modules`,
 asks it. Replaces the hard-coded joins in `cli`, `hooks`, `launcher`, `catalog`, `config`, `files`,
 `skills`, `software`, `adopt`, `hardware` and the `tasks/` modules.
 
-### `.github/scopes.yaml` (single source of truth)
+### `.github/scopes.toml` (single source of truth)
 
-Per scope: `paths`, `kind`, `owner`, `test_dir`, `docs` (files it must keep current), `commit_prefix`.
+TOML, not YAML (amendment 1): the Claude hooks, the commit check and CI must read it with the standard
+library alone, and Python 3.11 ships `tomllib`.
+
+Per scope: `id`, `kind`, `paths`, `owner`, `gate` (`free`, `spec`, `tdd`), `test_dir`, `docs` (files it
+must keep current), `commit_prefix`, `forbid_ext`. The root allowlist is the first path component of
+every scope path.
 Read by: the generated `.github/CODEOWNERS`, `tests/repo/`, the Claude hooks, the commit-msg check, CI.
 
 ### Work order (in `AGENTS.md`, always loaded, kept short)
@@ -73,7 +80,7 @@ Read by: the generated `.github/CODEOWNERS`, `tests/repo/`, the Claude hooks, th
 - `.claude/rules/<scope>.md` per scope, with `paths:` frontmatter: what belongs, what to read first,
   which tests to run, which docs to update.
 - `.claude/hooks/guard.py`, PreToolUse on Write, Edit, MultiEdit, NotebookEdit. Denies: a new root
-  entry not in `scopes.yaml`; code or test edits with no approved spec in `.claude/active-spec`
+  entry not in `scopes.toml`; code or test edits with no approved spec in `.claude/active-spec`
   (gitignored); code edits before a test in the matching test dir has changed; code or test edits
   before every doc the spec lists is modified on the branch. `config/` and `docs/` edits are always
   allowed. `DOTSMITH_GUARD=off` is the owner's override and `AGENTS.md` forbids agents from setting it.
@@ -84,7 +91,7 @@ Read by: the generated `.github/CODEOWNERS`, `tests/repo/`, the Claude hooks, th
 
 ### Migration (one shot, docs first)
 
-1. `docs:` this spec, `architecture.md`, `scopes.yaml`. Approval point.
+1. `docs:` this spec, `architecture.md`, `scopes.toml`. Approval point.
 2. `repo:` governance tests, run and seen failing.
 3. `repo:` pure `git mv` commit, no content edits, so `git log --follow` works.
 4. `dotsmith:` `layout.py`, rename `dotkit` → `dotsmith`, subpackages, `install.sh`, `install.ps1` data URL, `pyproject` 0.2.0.
@@ -97,17 +104,20 @@ Manual after merge: rerun `~/.dotfiles/install.sh` on each machine (relinks `$HO
 
 ## Acceptance
 
-- [ ] Root contains only entries listed in `scopes.yaml`; a test fails on any other.
+- [ ] Root contains only entries listed in `scopes.toml`; a test fails on any other.
 - [ ] Every top-level folder maps to exactly one scope; every scope has an owner, a `test_dir` and a `commit_prefix`.
-- [ ] `.github/CODEOWNERS` equals what `scopes.yaml` generates.
+- [ ] `.github/CODEOWNERS` equals what `scopes.toml` generates.
 - [ ] No `.py` under `config/` or `user/`; no `.ps1` outside `windows/`; no data files under `dotsmith/` except `scripts/`.
-- [ ] Every `tests/test_*.py` sits in the directory mirroring the source it tests.
+- [ ] Every Python test sits in `tests/<scope>/…`; one under `tests/dotsmith/<pkg>/` imports from `dotsmith.<pkg>`.
+- [ ] The `dots` task reinstalls the command when its entry point differs from `pyproject.toml`'s.
+- [ ] `install.sh` on an existing sparse clone re-applies the runtime folder list before running.
+- [ ] `windows/install.ps1 -ListPackages` still lists the same packages (data read from `config/windows/`).
 - [ ] An import against the layering direction fails a test; the stdlib-only modules import nothing else.
 - [ ] No module outside `core/layout.py` joins a repo path by literal (`"home"`, `"seed"`, `"presets"`, `"config.yaml"`, …).
 - [ ] `dotsmith plan` and `apply` give the same results as before on the e2e images; links in `$HOME` point into `config/modules/`.
 - [ ] `sparse` checkout of `dotsmith config user` is enough to run `dotsmith plan`.
 - [ ] Every doc link and every path named in a doc exists (test).
-- [ ] `docs/architecture.md` names every scope in `scopes.yaml`, and nothing else.
+- [ ] `docs/architecture.md` names every scope in `scopes.toml`, and nothing else.
 - [ ] The guard hook denies a code edit with no approved spec, a code edit before its test, and an edit before the spec's docs; it allows `docs/` and `config/` edits. Tested with fixture stdin payloads.
 - [ ] The commit-msg check rejects a subject without a known scope prefix.
 - [ ] The `docs-first` CI job fails on a code-only push and passes with the trailer.
@@ -124,10 +134,28 @@ Manual after merge: rerun `~/.dotfiles/install.sh` on each machine (relinks `$HO
 
 ## Docs to update
 
-`docs/architecture.md` (new), `docs/README.md` (new index), `AGENTS.md`, `README.md`, `usage.md`,
-`managing.md`, `features.md`, `cloud.md`, `contributing.md` (from `TESTING.md` and the developer part
-of `MANAGING.md`), `.claude/skills/spec/SKILL.md`, `.claude/skills/add-app/SKILL.md`,
-`docs/specs/README.md` (new path and template).
+`docs/architecture.md` (new), `docs/README.md` (new index), `docs/contributing.md` (new, from
+`TESTING.md` and the developer half of `MANAGING.md`), `docs/usage.md`, `docs/managing.md`,
+`docs/features.md`, `docs/cloud.md`, `docs/specs/README.md`, `AGENTS.md`, `README.md`,
+`.claude/skills/spec/SKILL.md`, `.claude/skills/add-app/SKILL.md`.
+
+## Amendments (found while building, each changes what is above)
+
+1. **TOML for the scope map** (see above).
+2. **A `pkg/` layer.** The real import graph has `config → system` and `apt/dnf/pm → config`, so
+   `pm`, `apt`, `dnf` cannot sit in `host/` and above `core/`. They get `pkg/`. `completion` joins
+   `core/` (no dependencies; `render` is its neighbour); `output` joins `cli/`; `hooks` and `onboard`
+   join `commands/`; `catalog` and `link` join `core/`.
+3. **`skills.py` and `sshkey.py` live in `tasks/`** (as `skill_links.py` and `ssh_key.py`): a task and a
+   CLI command share them, and `commands/` must not be imported by `tasks/`.
+4. **JS tests move to `tests/web/`**, so tests mirror the source for every scope and `.assetsignore`
+   no longer needs to hide them.
+5. **The `dots` task also reinstalls when the installed command's entry point differs from
+   `pyproject.toml`'s**, so a renamed entry point repairs itself.
+6. **`install.sh` re-applies the sparse folder list on an existing clone**, so a pulled layout change
+   needs no manual `git sparse-checkout`.
+7. **`windows/install.ps1` finds data at `config/windows/` and code at `windows/`** through one
+   repo-relative lookup, locally or from the raw GitHub URL.
 
 ## Open points to verify while building
 
