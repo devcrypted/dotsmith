@@ -4,7 +4,7 @@ Sets up a fresh machine in one command. Safe to run again: it only changes what 
 
 ## Linux
 
-Debian-based systems (Debian 12+, Ubuntu 24.04+, Linux Mint 22+, WSL) and Fedora 42+. The same `config.yaml` drives both: [what differs](MANAGING.md#debian-family-and-fedora).
+Debian-based systems (Debian 12+, Ubuntu 24.04+, Linux Mint 22+, WSL) and Fedora 42+. The same `config.yaml` drives both: [what differs](docs/managing.md#debian-family-and-fedora).
 
 1. Open a terminal as your normal user (not `sudo`).
 
@@ -15,19 +15,19 @@ Debian-based systems (Debian 12+, Ubuntu 24.04+, Linux Mint 22+, WSL) and Fedora
    ```
 
 3. Pick a preset (or customize) and answer the few questions left. The repo is cloned to `~/.dotfiles`,
-   and the `dots` command (`dotsmith`) is installed: [USAGE.md](USAGE.md#the-dots-command).
+   and the `dots` command (`dotsmith`) is installed: [docs/usage.md](docs/usage.md#the-dots-command).
 
 Presets are shared starting points, such as `fullstack-developer` or `minimal-server`:
 `curl -fsSL https://dot.kamal.sh | bash -s -- --preset fullstack-developer`. Choose and tweak one
-on [dot.kamal.sh](https://dot.kamal.sh); [USAGE.md](USAGE.md#presets) has the rest.
+on [dot.kamal.sh](https://dot.kamal.sh); [docs/usage.md](docs/usage.md#presets) has the rest.
 
 AI assistants on the machine get a skill that makes their changes through it too:
-[USAGE.md](USAGE.md#ai-assistants).
+[docs/usage.md](docs/usage.md#ai-assistants).
 
 Or from PyPI, once `git` is installed: `uv tool install dotsmith`, then `dotsmith plan`. It asks which
 repo this machine uses (your fork, a private repo, or a new private copy it makes with `gh`), clones it
 to `~/.dotfiles` (only the folders a machine needs) and remembers the choice. See
-[USAGE.md](USAGE.md#the-dots-command).
+[docs/usage.md](docs/usage.md#the-dots-command).
 
 To run it again later:
 
@@ -57,4 +57,4 @@ To run it again later:
 ~\dotfiles\windows\install.ps1
 ```
 
-All options: [USAGE.md](USAGE.md). Licensed under the [MIT License](LICENSE).
+All options: [docs/usage.md](docs/usage.md). Licensed under the [MIT License](LICENSE).

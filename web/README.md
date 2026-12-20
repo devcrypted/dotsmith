@@ -33,7 +33,7 @@ Nothing is stored or sent; names come only from `public/catalog.json`.
 - A setup link's query (spec 0014) is checked here (2 KB, `A-Za-z0-9.,=&+-_`), then added to the
   served `install.sh` as one `DOT_LINK='…'` line; PowerShell gets a one-line wrapper calling
   `install.ps1 -Link`. Without a query the script is served unchanged.
-- `catalog.json` is generated: `./install.sh catalog > web/public/catalog.json`
+- `catalog.json` is generated: `dotsmith catalog > web/public/catalog.json`
   (a test fails when it is stale). Add an app or persona in `config.yaml` (with `about:`),
   regenerate, redeploy.
 - `logic.js` builds the commands; `app.js` draws the page. Tests: `node --test web/public/logic.test.mjs web/worker.test.mjs`.
@@ -52,5 +52,5 @@ curl -fsSL https://dot.kamal.sh | head -3   # should print the top of install.sh
 ```
 
 Redeploy after editing `worker.js`, `wrangler.toml` or anything in `public/`. To use another hostname,
-change `routes` in `wrangler.toml` and the URLs in README.md, USAGE.md, `install.sh`
+change `routes` in `wrangler.toml` and the URLs in README.md, docs/usage.md, `install.sh`
 and `windows/install.ps1`.

@@ -33,7 +33,7 @@
       updates    no forced restarts while signed in, no peer-to-peer update sharing
       cleanup    temp files, Delivery Optimization cache, component store cleanup
 
-    -Level aggressive adds these (lists in harden.json; -Keep spares device groups):
+    -Level aggressive adds these (lists in config\windows\harden.json; -Keep spares device groups):
       storeapps  remove every store/inbox app except harden.json's appxKeep (winget,
                  Windows Security, frameworks, codecs, driver panels). The Store goes too.
                  This can't be undone with -Restore.
@@ -84,7 +84,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$RawBase = 'https://raw.githubusercontent.com/devcrypted/dotsmith/main/windows'
+$RawBase = 'https://raw.githubusercontent.com/devcrypted/dotsmith/main'
 $StateDir = [IO.Path]::Combine("$env:ProgramData", 'dotsmith')  # Combine: tests run on Linux, without ProgramData
 # One local folder (spec 0019): an install from before moves from %ProgramData%\dotfiles, once, never over an existing one.
 $OldStateDir = [IO.Path]::Combine("$env:ProgramData", 'dotfiles')
@@ -196,10 +196,10 @@ function Write-StateFile([string]$Path, [string]$Content) {
 function Get-HardenData {
     if (-not $script:HardenData) {
         $path = $DataFile
-        if (-not $path -and $PSScriptRoot) { $path = Join-Path $PSScriptRoot 'harden.json' }
+        if (-not $path -and $PSScriptRoot) { $path = [IO.Path]::Combine($PSScriptRoot, '..', 'config', 'windows', 'harden.json') }
         if (-not $path -or -not (Test-Path -LiteralPath $path)) {
             $path = Join-Path $env:TEMP 'dotfiles-harden.json'
-            Invoke-WebRequest "$RawBase/harden.json" -OutFile $path -UseBasicParsing
+            Invoke-WebRequest "$RawBase/config/windows/harden.json" -OutFile $path -UseBasicParsing
         }
         $script:HardenData = Get-Content -Raw -LiteralPath $path | ConvertFrom-Json
     }

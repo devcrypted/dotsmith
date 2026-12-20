@@ -4,7 +4,7 @@
 #   Invoke-Pester tests/windows
 
 BeforeAll {
-    $script:Profile = Join-Path $PSScriptRoot '..' '..' 'windows' 'home' 'powershell' 'profile.ps1'
+    $script:Profile = Join-Path $PSScriptRoot '..' '..' 'config' 'windows' 'home' 'powershell' 'profile.ps1'
     $env:USERPROFILE = Join-Path $TestDrive 'user'
     $installer = Join-Path $env:USERPROFILE 'dotfiles' 'windows' 'install.ps1'
     New-Item -ItemType Directory -Force -Path (Split-Path $installer) | Out-Null

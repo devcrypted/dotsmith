@@ -3,12 +3,19 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
 
-from dotkit.apt import Apt
-from dotkit.config import Config, Shells
-from dotkit.state import State
-from dotkit.system import Facts
-from dotkit.tasks import Context
+from dotsmith.cli import main as cli
+from dotsmith.commands import onboard
+from dotsmith.commands.onboard import Hardware
+from dotsmith.core.config import Config, Shells, User
+from dotsmith.core.state import State
+from dotsmith.host import layout
+from dotsmith.host.system import Facts
+from dotsmith.pkg.apt import Apt
+from dotsmith.tasks import Context
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"  # shared test data
 
 FACTS = Facts(
     distro="ubuntu",
@@ -28,7 +35,7 @@ def make_ctx(tmp_path: Path):
     home = tmp_path / "home"
     repo = tmp_path / "repo"
     home.mkdir()
-    (repo / "home").mkdir(parents=True)
+    layout.modules_dir(repo).mkdir(parents=True)
 
     def _make(config: Config | None = None) -> Context:
         config = config or Config(shells=Shells(default="bash", install=("bash",)))
@@ -60,3 +67,46 @@ def apply(changes) -> None:
 def _own_machine_dir(tmp_path_factory, monkeypatch):
     """Every test gets its own machine dir (spec 0011), so none can touch ~/.config/dotfiles."""
     monkeypatch.setenv("DOTFILES_MACHINE_DIR", str(tmp_path_factory.mktemp("machine")))
+
+
+# --- a throwaway repo and HOME for tests that drive the command line (no tty) ---------------------
+HW = Hardware(ram_gb=16, cpus=8, desktop=True, gpu="")
+CONFIG = """\
+packages: [git]
+personas:
+  node: {about: Node.js, packages: [nodejs]}
+  python: {about: Python, packages: [python3]}
+apps:
+  jan: {about: AI app, when: [desktop], apt: [jan]}
+"""
+NODE = """\
+about: A Node.js developer machine
+profile: {role: desktop, personas: [node], docker: true, skip_apps: [jan]}
+"""
+SERVER = "about: A small server\nprofile: {role: server, docker: false}\n"
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    layout.modules_dir(repo).mkdir(parents=True)
+    layout.presets_dir(repo).mkdir(parents=True)
+    layout.config_file(repo).write_text(CONFIG)
+    (layout.presets_dir(repo) / "node-dev.yaml").write_text(NODE)
+    (layout.presets_dir(repo) / "small-server.yaml").write_text(SERVER)
+    monkeypatch.setattr(cli, "REPO", repo)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("DOTFILES_MACHINE_DIR", str(repo))  # profile.yaml beside the test config
+    monkeypatch.setattr(cli, "detect", lambda: FACTS)
+    monkeypatch.setattr(onboard.Hardware, "probe", classmethod(lambda cls, facts: HW))
+    monkeypatch.setattr(onboard, "git_identity", lambda: User(name="Ada Lovelace", email="ada@example.com"))
+    monkeypatch.setattr(onboard, "terminal", lambda: None)
+    return repo
+
+
+def run_cli(repo: Path, *argv: str):
+    return cli._context(cli._parse(["--config", str(layout.config_file(repo)), *argv]))
+
+
+def saved_profile(repo: Path) -> dict:
+    return yaml.safe_load((repo / "profile.yaml").read_text())

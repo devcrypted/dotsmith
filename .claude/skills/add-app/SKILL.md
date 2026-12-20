@@ -42,7 +42,7 @@ ones were ruled out.
 - `category:` (one of `categories` in config.yaml) on every app; add it to a `bundles` entry only
   when it belongs in that ready-made set. Never add to `essentials` or `developer` lightly: every
   existing machine gets those.
-- Compatibility rules ([MANAGING.md](../../../MANAGING.md#compatibility-rules)): check which
+- Compatibility rules ([docs/managing.md](../../../docs/managing.md#compatibility-rules)): check which
   CPU architectures each source publishes (Flathub: `curl -s https://flathub.org/api/v2/summary/<id>`
   lists `arches`; a vendor repo: its `Release` file; a download: its arm64 URL). x86-64 only
   means `requires: {arch: [amd64]}`. Add `needs`, `conflicts` or `warns: {ram_gb: N}` when
@@ -50,10 +50,10 @@ ones were ruled out.
 - Short trailing comment when the name doesn't say what it is.
 - `python3 -m pytest -q` (tests load the real `config.yaml`), then `./install.sh plan`
   if a machine is available.
-- New persona: also add its row to the table in `USAGE.md#personas`.
-- Windows: a winget ID goes in `windows/packages.json` (every machine) or
-  `windows/personas.json` (one persona), never both. Confirm the ID exists first
+- New persona: also add its row to the table in `docs/usage.md#personas`.
+- Windows: a winget ID goes in `config/windows/packages.json` (every machine) or
+  `config/windows/personas.json` (one persona), never both. Confirm the ID exists first
   (`winget search --id <id> --exact` on Windows, or the vendor's install docs); an
-  unconfirmed ID is left out and noted in `USAGE.md`. Preview with
+  unconfirmed ID is left out and noted in `docs/usage.md`. Preview with
   `pwsh windows/install.ps1 -ListPackages -Persona <name>`.
 - Not wanted: kitty.

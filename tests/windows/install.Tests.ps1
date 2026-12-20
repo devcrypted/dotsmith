@@ -5,8 +5,8 @@
 
 BeforeAll {
     $script:Install = Join-Path $PSScriptRoot '..' '..' 'windows' 'install.ps1'
-    $script:Base = (Get-Content -Raw (Join-Path $PSScriptRoot '..' '..' 'windows' 'packages.json') | ConvertFrom-Json).Sources.Packages.PackageIdentifier
-    $script:Personas = Get-Content -Raw (Join-Path $PSScriptRoot '..' '..' 'windows' 'personas.json') | ConvertFrom-Json
+    $script:Base = (Get-Content -Raw (Join-Path $PSScriptRoot '..' '..' 'config' 'windows' 'packages.json') | ConvertFrom-Json).Sources.Packages.PackageIdentifier
+    $script:Personas = Get-Content -Raw (Join-Path $PSScriptRoot '..' '..' 'config' 'windows' 'personas.json') | ConvertFrom-Json
 
     # Run the installer against a throwaway %ProgramData% so a real machine's answers
     # are never read or written.

@@ -53,9 +53,15 @@ repos:
         # Own venv: `python3` on PATH may be a mise/pyenv build without PyYAML.
         language: python
         additional_dependencies: [pyyaml]
-        entry: python -m dotkit.hooks
+        entry: python -m dotsmith.commands.hooks
         types: [text]
         stages: [pre-commit, commit-msg]
+      - id: commit-message-scope
+        name: commit message starts with a scope prefix and holds one scope (spec 0020)
+        language: python # standard library only; runs from the repo root
+        entry: python -m tools.check_commit_msg
+        stages: [commit-msg]
+        always_run: true
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
@@ -147,4 +153,4 @@ repos:
         additional_dependencies: [pytest, pyyaml, argcomplete]
         entry: python -m pytest -q
         pass_filenames: false
-        files: ^(dotkit/|tests/|home/|config\.yaml|cloud\.yaml|FEATURES\.md)
+        files: ^(dotsmith/|tests/|config/|docs/features\.md)

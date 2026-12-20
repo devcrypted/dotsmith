@@ -1,8 +1,8 @@
 # `dotsmith` (spec 0011): installed with `uv tool install --editable ~/.dotfiles` by the `dots` task,
-# so the command always runs this repo's code. ./install.sh still runs dotkit straight from here.
+# so the command always runs this repo's code. ./install.sh still runs dotsmith straight from here.
 [project]
 name = "dotsmith"
-version = "0.1.0"
+version = "0.2.0"
 description = "One command for your machine: packages, apps, dotfiles and settings, from your own repo"
 readme = "README.md"
 license = "MIT"
@@ -23,14 +23,14 @@ Source = "https://github.com/devcrypted/dotsmith"  # the launcher clones this (s
 Issues = "https://github.com/devcrypted/dotsmith/issues"
 
 [project.scripts]
-dotsmith = "dotkit.launcher:main"  # runs the CLI; from a wheel it finds or clones ~/.dotfiles first. `dots` is a shell alias
+dotsmith = "dotsmith.cli.launcher:main"  # runs the CLI; from a wheel it finds or clones ~/.dotfiles first. `dots` is a shell alias
 
 [build-system]
 requires = ["uv_build>=0.13.17,<0.14"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "dotkit"
+module-name = "dotsmith"
 module-root = ""
 
 [tool.ruff]
@@ -47,4 +47,4 @@ ignore = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = [".", "tests"]
-addopts = "-q"
+addopts = "-q --import-mode=importlib"

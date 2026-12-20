@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Bootstrap: make sure git, Python >= 3.11 and PyYAML exist, then hand over to dotkit.
+# Bootstrap: make sure git, Python >= 3.11 and PyYAML exist, then hand over to dotsmith.
 #
 #   ./install.sh [apply|plan|status|upgrade] [options]   # from a clone
 #   curl -fsSL https://dot.kamal.sh | bash          # fresh machine: clones first
 #   curl -fsSL https://dot.kamal.sh | bash -s -- plan --role server   # with arguments
 #
-# All real work lives in dotkit/ (Python); see README.md and USAGE.md.
+# All real work lives in dotsmith/ (Python); see README.md and docs/usage.md.
 set -euo pipefail
 
 REPO_URL="${DOTFILES_REPO:-https://github.com/devcrypted/dotsmith.git}"
@@ -17,20 +17,19 @@ die() {
   exit 1
 }
 
-# Clone only what a machine needs (spec 0018): full history, files on demand, and the folders in
-# runtime-paths.txt checked out. Remember the repo for this machine (spec 0019).
+# Which folders a machine checks out is decided in one place, dotsmith/host/sparse.py (RUNTIME):
+# this script only gets the code far enough to ask it (specs 0018, 0020).
+sparse_checkout() {
+  local repo="$1"
+  git -C "$repo" sparse-checkout set dotsmith
+  PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}" "$PY3" -m dotsmith.host.sparse "$repo"
+}
+
+# Clone only what a machine needs (spec 0018): full history, files on demand, and the runtime
+# folders checked out. Remember the repo for this machine (spec 0019).
 clone_sparse() {
   git clone --filter=blob:none --sparse "$REPO_URL" "$CLONE_DIR"
-  git -C "$CLONE_DIR" sparse-checkout set dotkit
-  local folders=() line
-  while IFS= read -r line; do
-    line="${line%%#*}"
-    line="${line//[[:space:]]/}"
-    [[ -z "$line" ]] && continue
-    [[ "$line" =~ ^[A-Za-z0-9_][A-Za-z0-9._/-]*$ && "$line" != *..* ]] || die "runtime-paths.txt: '$line' is not a plain folder name"
-    folders+=("$line")
-  done <"$CLONE_DIR/runtime-paths.txt"
-  git -C "$CLONE_DIR" sparse-checkout set "${folders[@]}" dotkit user
+  sparse_checkout "$CLONE_DIR"
   local home_dir="${DOTSMITH_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/dotsmith}"
   if [[ ! -e "$home_dir/source.yaml" ]]; then
     mkdir -p "$home_dir"
@@ -90,7 +89,7 @@ main() {
   if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
     here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   fi
-  if [[ -n "$here" && -f "$here/dotkit/__main__.py" ]]; then
+  if [[ -n "$here" && -f "$here/dotsmith/__main__.py" ]]; then
     repo="$here"
   else
     if [[ ! -e "$CLONE_DIR" && -d "$OLD_CLONE_DIR/.git" && -z "${DOTFILES_DIR:-}" ]]; then
@@ -99,6 +98,12 @@ main() {
     fi
     [[ -d "$CLONE_DIR/.git" ]] || clone_sparse
     repo="$CLONE_DIR"
+  fi
+
+  # A sparse clone made before the layout of spec 0020 lacks dotsmith/ after a `git pull`:
+  # check out what the runtime needs, which also picks up any folder added since.
+  if [[ -d "$repo/.git" && "$(git -C "$repo" config --get core.sparseCheckout || true)" == true ]]; then
+    sparse_checkout "$repo"
   fi
 
   # `upgrade` starts with the dotfiles themselves. A clone with local commits or changes
@@ -111,7 +116,7 @@ main() {
   # A setup link (spec 0014): the Worker adds `DOT_LINK='…'` as the script's second line. It
   # goes first, so flags typed after `bash -s --` still win.
   if [[ -n "${DOT_LINK:-}" ]]; then set -- --link "$DOT_LINK" "$@"; fi
-  PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}" exec "$PY3" -m dotkit "$@"
+  PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}" exec "$PY3" -m dotsmith "$@"
 }
 
 main "$@"
