@@ -13,6 +13,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tools import live_check, release
+
 REPO = Path(__file__).resolve().parents[2]
 FLOW = REPO / ".github/workflows/deploy.yaml"
 
@@ -22,34 +24,61 @@ def flow() -> dict:
     return yaml.safe_load(FLOW.read_text())
 
 
-def test_it_runs_only_on_version_tags(flow):
-    triggers = flow.get("on") or flow[True]  # YAML 1.1 reads a bare `on` as True
-    assert triggers == {"push": {"tags": ["v*"]}}
+def _runs(job: dict) -> str:
+    return "\n".join(str(step.get("run", "")) for step in job["steps"])
 
 
-def test_build_checks_the_tag_against_the_version_then_pypi_publishes(flow):
+def test_a_push_to_main_releases_and_ci_leaves_main_to_it(flow):
+    assert (flow.get("on") or flow[True]) == {"push": {"branches": ["main"]}}
+    ci = yaml.safe_load((REPO / ".github/workflows/ci.yml").read_text())
+    triggers = ci.get("on") or ci[True]
+    assert triggers["push"] == {"branches-ignore": ["main"]} and "workflow_call" in triggers
+
+
+def test_one_release_goes_out_in_order_and_each_step_waits_for_the_one_before(flow):
     jobs = flow["jobs"]
-    assert list(jobs) == ["build", "pypi"] and jobs["pypi"]["needs"] == "build"
-    build = "\n".join(str(step.get("run", "")) for step in jobs["build"]["steps"])
-    assert "GITHUB_REF_NAME" in build and "pyproject.toml" in build and "uv build" in build
+    assert list(jobs) == ["checks", "version", "build", "pypi", "tag", "website", "release"]
+    assert jobs["checks"]["uses"] == "./.github/workflows/ci.yml"
+    order = ["build", "pypi", "tag", "website", "release"]
+    for before, job in zip(["version", *order], order, strict=False):
+        assert before in jobs[job]["needs"], job
+    assert "checks" in jobs["build"]["needs"]
+    assert "outputs.todo == 'true'" in jobs["build"]["if"]  # a released version does nothing
+    assert flow["concurrency"]["cancel-in-progress"] is False
 
 
-def test_publishing_uses_environments_and_oidc_only_where_it_publishes(flow):
+def test_a_rerun_carries_on(flow):
+    jobs = flow["jobs"]
+    assert jobs["pypi"]["steps"][-1]["with"]["skip-existing"] is True
+    assert "ls-remote" in _runs(jobs["tag"])  # a tag that is there already is kept
+    for job in ("build", "website", "release"):  # everything comes from the released commit
+        checkout = next(x for x in jobs[job]["steps"] if "checkout" in x.get("uses", ""))
+        assert "needs.version.outputs.ref" in checkout["with"]["ref"], job
+
+
+def test_the_website_is_deployed_with_the_version_and_checked_live(flow):
+    run = _runs(flow["jobs"]["website"])
+    assert "wrangler@" in run and "--var" in run and "VERSION" in run and "tools.live_check" in run
+
+
+def test_each_job_can_do_only_its_own_part(flow):
     assert flow["permissions"] == {"contents": "read"}
     jobs = flow["jobs"]
-    assert "permissions" not in jobs["build"] or "id-token" not in jobs["build"]["permissions"]
+    writers = {n for n, j in jobs.items() if (j.get("permissions") or {}).get("contents") == "write"}
+    assert writers == {"tag", "release"}
+    assert {n for n, j in jobs.items() if "id-token" in (j.get("permissions") or {})} == {"pypi"}
     assert jobs["pypi"]["environment"]["name"] == "pypi"
-    assert jobs["pypi"]["permissions"]["id-token"] == "write"
     assert "repository-url" not in jobs["pypi"]["steps"][-1].get("with", {})  # the real index
 
 
-def test_no_secret_or_token_is_referenced():
-    text = FLOW.read_text()
-    assert "secrets." not in text and not re.search(r"\b(password|api-token|api_token)\b", text, re.I)
+def test_cloudflare_is_the_only_secret_and_only_the_website_job_sees_it(flow):
+    assert set(re.findall(r"secrets\.(\w+)", FLOW.read_text())) == {"CLOUDFLARE_API_TOKEN"}
+    holders = [n for n, j in flow["jobs"].items() if "secrets." in yaml.safe_dump(j)]
+    assert holders == ["website"]
 
 
 def test_every_action_is_pinned_to_a_commit():
-    uses = re.findall(r"uses:\s*(\S+)", FLOW.read_text())
+    uses = [u for u in re.findall(r"uses:\s*(\S+)", FLOW.read_text()) if not u.startswith("./")]
     assert uses and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", u) for u in uses), uses
 
 
@@ -84,3 +113,66 @@ def test_the_wheel_and_sdist_hold_the_code_and_the_license_and_nothing_else(tmp_
     with tarfile.open(next(tmp_path.glob("*.tar.gz"))) as sdist:
         listed = sdist.getnames()
     assert any(n.endswith("/LICENSE") for n in listed) and not any("/tests/" in n for n in listed)
+
+
+# --- one version for everything (spec 0022) -----------------------------------------------------------
+
+
+def test_the_current_version_has_a_changelog_entry_and_it_is_the_newest():
+    version = release.version((REPO / "pyproject.toml").read_text())
+    text = (REPO / "CHANGELOG.md").read_text()
+    assert release.notes(text, version)
+    assert re.search(r"^## (\S+)", text, re.M).group(1) == version
+
+
+@pytest.mark.parametrize(
+    "file",
+    [
+        "dotsmith/cli/main.py",
+        "config/config.yaml",
+        "windows/install.ps1",
+        "web/worker.js",
+        "install.sh",
+        "README.md",
+        "docs/usage.md",
+    ],
+)
+def test_a_change_users_get_needs_a_new_version(file):
+    (problem,) = release.problems([file], "0.3.0", "0.3.0", "## 0.3.0\n\n- x\n")
+    assert file in problem and "version" in problem
+    assert release.problems([file], "0.3.0", "0.3.1", "## 0.3.1\n\n- x\n") == []
+
+
+def test_what_users_never_get_needs_none():
+    files = [
+        "tests/repo/test_release.py",
+        "docs/specs/0022.md",
+        ".github/workflows/ci.yml",
+        "docs/contributing.md",
+    ]
+    assert release.problems(files, "0.3.0", "0.3.0", "") == []
+
+
+def test_the_version_only_goes_up_and_needs_its_changelog_entry():
+    assert "older" in release.problems(["install.sh"], "0.10.0", "0.9.0", "## 0.9.0\n\n- x\n")[0]
+    assert "CHANGELOG" in release.problems(["install.sh"], "0.3.0", "0.4.0", "## 0.3.0\n\n- x\n")[0]
+
+
+def test_notes_are_the_entry_and_nothing_else():
+    text = "# Changelog\n\n## 0.4.0\n\n- new\n\n## 0.3.0\n\n- old\n"
+    assert release.notes(text, "0.4.0") == "- new"
+    assert release.notes(text, "0.4") == ""
+
+
+def test_the_live_check_wants_this_version_from_every_door():
+    good = {
+        ("/version", "curl"): "0.4.0\n",
+        ("/", "browser"): "<title>dotsmith</title>",
+        ("/", "curl"): "SH",
+        ("/", "powershell"): "PS",
+    }
+    want = {"linux": "SH", "windows": "PS"}
+    assert live_check.problems("0.4.0", want, lambda path, who: good[(path, who)]) == []
+    for key in good:
+        bad = {**good, key: "old"}
+        assert live_check.problems("0.4.0", want, lambda path, who, bad=bad: bad[(path, who)]), key
