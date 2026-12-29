@@ -67,7 +67,7 @@ One top-level folder per purpose; the full table with owners, gates and commit p
 | `tests/` | Mirrors the source: `tests/dotsmith/<package>/`, `windows/`, `web/`, `config/`, `repo/` (governance), `e2e/`. |
 | `docs/` | Index: `docs/README.md`. For users: `get-started.md`, `customize.md`, `usage.md` (commands), `windows.md`, `troubleshooting.md`, `features.md` (one row per task; a test checks it), `cloud.md`. For us: `architecture.md`, `managing.md` (where each change goes, releasing), `contributing.md`, `specs/`. |
 | `.claude/`, `.github/` | Rules, hooks, skills for agents; CI, `scopes.toml`, generated `CODEOWNERS`. |
-| `~/.config/dotsmith/` | The one local folder, never in git: `profile.yaml`, `config.local.yaml`, `source.yaml`, `presets/`, `state/`, `backups/`, `shell/`. The fork clone (`~/.dotfiles`) is never inside it. |
+| `~/.config/dotsmith/` | The one local folder, never in git: `profile.yaml`, `config.local.yaml`, `source.yaml`, `presets/`, `state/`, `backups/`, `shell/`. The user's repo (`~/.dotfiles`) is never inside it. |
 
 ## Where a change goes
 
