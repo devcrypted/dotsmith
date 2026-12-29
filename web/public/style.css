@@ -186,7 +186,7 @@ input[type="number"] { width: 6em; }
   transition: transform 120ms var(--ease-out), opacity 150ms ease; }
 .copy:active { transform: scale(0.97); }
 .copy.done { opacity: 0.85; }
-.chosen + .safe { margin-top: 0; }
+.chosen:not([hidden]) + .safe { margin-top: 0; }
 .safe, .chosen { margin: 12px 0 0; color: var(--muted); font-size: 15px; }
 .chosen { color: var(--text); }
 .safe a { white-space: nowrap; }
