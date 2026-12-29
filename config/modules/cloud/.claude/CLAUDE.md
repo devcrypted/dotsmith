@@ -1,6 +1,6 @@
 # Cloud VM
 
-This is a Claude Code cloud VM set up from github.com/devcrypted/dotfiles (`~/dotfiles`,
+This is a Claude Code cloud VM set up from github.com/devcrypted/dotsmith (`~/dotfiles`,
 overrides in `cloud.yaml`, setup log `~/dotfiles-setup.log`). From mise (`mise ls`):
 node (LTS), pnpm, supabase, wrangler, kubectl, kind, helm, terraform and rtk.
 

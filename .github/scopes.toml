@@ -35,7 +35,7 @@ gate = "tdd"
 owner = "@devcrypted"
 paths = ["windows/"]
 test_dir = "tests/windows/"
-docs = ["docs/usage.md"]
+docs = ["docs/windows.md"]
 commit_prefix = "windows"
 forbid_ext = [".json", ".yaml", ".yml", ".toml", ".py"]
 
@@ -47,7 +47,7 @@ gate = "tdd"
 owner = "@devcrypted"
 paths = ["web/"]
 test_dir = "tests/web/"
-docs = ["docs/usage.md"]
+docs = ["web/README.md", "docs/get-started.md"]
 commit_prefix = "web"
 forbid_ext = [".py", ".ps1"]
 
@@ -108,7 +108,7 @@ title = "Documentation and specs"
 kind = "knowledge"
 gate = "free"
 owner = "@devcrypted"
-paths = ["docs/", "README.md"]
+paths = ["docs/", "README.md", "CHANGELOG.md"]
 test_dir = "tests/repo/"
 docs = ["docs/README.md"]
 commit_prefix = "docs"

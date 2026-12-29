@@ -6,10 +6,14 @@
 // The same URL serves the right script by User-Agent (PowerShell's contains
 // "PowerShell/"); a browser gets the configurator page from public/ (static assets).
 // /linux and /windows pick a script explicitly. Anything else is looked up in public/,
-// then sent to the GitHub repo. Deploy: cd web && wrangler deploy (see web/README.md).
+// then sent to the GitHub repo. /version says which release is live. Deployed by
+// .github/workflows/deploy.yaml with every release (see web/README.md).
 
 const REPO = "https://github.com/devcrypted/dotsmith";
-const RAW = "https://raw.githubusercontent.com/devcrypted/dotsmith/main";
+// One release for everything (spec 0022): deploy.yaml passes the version, and both scripts come from
+// its tag. Without one (a local preview) they come from `main`.
+const version = (env) => (/^\d+\.\d+\.\d+$/.test(env.VERSION ?? "") ? env.VERSION : "");
+const raw = (env) => `https://raw.githubusercontent.com/devcrypted/dotsmith/${version(env) ? `v${version(env)}` : "main"}`;
 const SCRIPTS = {
   linux: "/install.sh",
   windows: "/windows/install.ps1",
@@ -55,6 +59,10 @@ export default {
     const ua = request.headers.get("user-agent") || "";
     const path = url.pathname.replace(/\/+$/, "").toLowerCase();
 
+    if (path === "/version") {
+      return new Response(`${version(env) || "preview"}\n`, { headers: { ...SCRIPT_HEADERS, "cache-control": "no-store" } });
+    }
+
     let script;
     if (path === "/linux" || path === "/sh") script = SCRIPTS.linux;
     else if (path === "/windows" || path === "/win" || path === "/ps1") script = SCRIPTS.windows;
@@ -75,7 +83,7 @@ export default {
       const wrapper = `& ([scriptblock]::Create((irm '${url.origin}/windows'))) -Link '${query}'\n`;
       return new Response(wrapper, { headers: SCRIPT_HEADERS });
     }
-    const upstream = await fetch(RAW + script, { cf: { cacheTtl: 300, cacheEverything: true } });
+    const upstream = await fetch(raw(env) + script, { cf: { cacheTtl: 300, cacheEverything: true } });
     if (!upstream.ok) {
       return new Response(`echo "dot.kamal.sh: could not fetch ${script} (${upstream.status})" >&2; exit 1\n`, {
         status: 502,

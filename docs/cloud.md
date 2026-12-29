@@ -270,4 +270,4 @@ files. If something's missing:
 | `dotfiles: clone failed` in the log | The GitHub proxy refused the clone. Attach the dotfiles repo to the session too |
 | A `403` or `blocked` download in the log | A domain is missing from the allowlist. Add the host named in the error |
 | `kubectl: command not found`, but `~/.local/share/mise/shims/kubectl` exists | `CLAUDE_ENV_FILE` isn't set, or is set to a different path |
-| `dotfiles: setup failed` | Ask Claude to run `cd ~/dotfiles && ./install.sh -v` to see the failing command |
+| `dotfiles: setup failed` | Ask Claude to run `cd ~/dotfiles && ./install.sh cloud -v` to see the failing command |

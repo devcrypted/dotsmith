@@ -1,14 +1,10 @@
-# Managing your setup
+# Managing the project
 
-The rule: **anything you want on every machine goes into this repo**. Either as a
-line in `config.yaml` (what to install) or as a file under `home/` (how it's
-configured). Then commit. A new machine is just `git clone` + `./install.sh`.
+For people who change dotsmith itself. To change your own setup, see [customize.md](customize.md).
 
-## Your own layer
-
-Keep your changes in `user/` and use `dots` ([docs/usage.md](usage.md#the-dots-command)): it is how a
-fork stays mergeable with this project. Maintainers change the shared files directly;
-`dots adopt --upstream PATH` brings a file into the shared `home/`.
+The rule: what every user should get goes in `config/`, either as a line in `config/config.yaml` (what to
+install) or as a file under `config/modules/` (how it is configured). `dots adopt --upstream PATH` brings a
+file into the shared modules.
 
 ## Where each change goes
 
@@ -26,9 +22,9 @@ fork stays mergeable with this project. Maintainers change the shared files dire
 | Add an alias, env var or PATH entry | `aliases:` / `env:` / `path:` in `config.yaml` | Applies to bash, zsh and fish. |
 | Add a shell function or setting | `config/modules/shell/.config/shell/common.sh` (bash+zsh), `config/modules/fish/.config/fish/` (fish) | A shell-specific setting goes in `config/modules/<shell>/`. |
 | Change the login shell or prompt | `shells.default`, `prompt` in `config.yaml` | |
-| Change what this machine is (desktop or server, personas, GPU, Docker, heavy apps) or its git identity | `./install.sh setup` | Rewrites `profile.yaml` (gitignored). |
-| Change something on one machine only | `config.local.yaml` (gitignored) | Merged over `config.yaml`; `key: null` removes a key. |
-| Add a Windows app | `config/windows/packages.json` (every machine) or `config/windows/personas.json` (one kind of work) | Then rerun `windows/install.ps1`; `-ListPackages` previews. Store-only apps aren't used (a test checks). A package is in one place, never both (a test checks). |
+| Change what this machine is (desktop or server, personas, GPU, Docker, heavy apps) or its git identity | `./install.sh setup` | Rewrites `~/.config/dotsmith/profile.yaml`. |
+| Change something on one machine only | `~/.config/dotsmith/config.local.yaml` | Merged over `config.yaml`; `key: null` removes a key. |
+| Add a Windows app | `config/windows/packages.json` (every machine) or `config/windows/personas.json` (one kind of work) | Then rerun `windows/install.ps1`; `-Plan` previews. Store-only apps aren't used (a test checks). A package is in one place, never both (a test checks). |
 | Keep a Cinnamon desktop change (Linux Mint) | `dotsmith/scripts/mint/cinnamon-capture.sh` | Saves settings into `config/desktop/cinnamon/`; Spices applets and themes go in `cinnamon:` in `config.yaml`. |
 | Remove a preinstalled app or harden something | `dotsmith/scripts/mint/harden.sh`, `windows/harden.ps1` | Lists at the top of each script. `./install.sh` (the `harden` task) and `windows/install.ps1` run them again when the script changes. |
 | Automate something none of the above covers | A new task in `dotsmith/tasks/` | See [Adding a task](#adding-a-task). |
@@ -60,17 +56,6 @@ After any change: `./install.sh plan` to preview, `./install.sh` to apply, then 
    Its links are removed and its mise install is deleted. Delete `config/modules/<tool>/` and
    commit if you don't want it back.
 
-## A new machine
-
-```bash
-git clone https://github.com/devcrypted/dotsmith.git ~/.dotfiles
-cd ~/dotfiles && ./install.sh plan && ./install.sh
-```
-
-Existing files that would be replaced are moved to
-`~/.config/dotsmith/backups/<run>/`, not deleted. Things that need a reboot
-or re-login (NVIDIA driver, docker group, login shell) are listed at the end.
-
 ## What is *not* tracked here, by design
 
 | What | Where it lives | Why |
@@ -94,7 +79,7 @@ phone numbers, hostnames, public IPs, account or tenant IDs, tokens, keys or pas
 
 - Personal values a machine needs (git name and email) are asked by the installer and
   live in `profile.yaml`. Anything else machine-specific goes in `config.local.yaml`.
-  Both are gitignored and refused by the commit checks.
+  Both live in `~/.config/dotsmith/`, and the commit checks refuse them.
 - If a tool mixes settings and secrets in one file, adopt only the settings file, or
   keep the secret part in an untracked file the tool can include (many support an
   `include` directive, like `~/.gitconfig` does here).
@@ -242,15 +227,28 @@ folder a user needs goes into `RUNTIME` and into a scope with `runtime = true` i
 [`.github/scopes.toml`](../.github/scopes.toml) (a test keeps the two equal); `install.sh` then checks
 it out on every machine.
 
-To release: raise `version` in `pyproject.toml`, commit, then `git tag vX.Y.Z && git push --tags`.
-`deploy.yaml` checks the tag equals the version and waits for your approval before publishing to PyPI. No token exists anywhere: PyPI trusts the workflow (Trusted Publishing).
+**One release for everything.** `version` in `pyproject.toml` is the one version of the package, the
+website, both installers and the docs. To release:
 
-One-time setup, by the owner (needs your PyPI account):
+1. Raise `version`, run `uv lock`, and add a `## X.Y.Z` entry to [`CHANGELOG.md`](../CHANGELOG.md), in the
+   same pull request as the change. CI fails when something users get changed and the version did not
+   (`tools/release.py`).
+2. Merge to `main`. [`deploy.yaml`](../.github/workflows/deploy.yaml) runs every check, then publishes to PyPI,
+   tags the commit, deploys [dot.kamal.sh](https://dot.kamal.sh), checks that the live site serves this
+   version (`tools/live_check.py`), and makes the GitHub release from the changelog entry.
 
-1. On pypi.org: the project's *Publishing* settings → add a trusted publisher: owner `devcrypted`,
-   repository `dotsmith`, workflow `deploy.yaml`, environment `pypi` (or any).
-2. In the GitHub repo: *Settings* → *Environments* → `pypi`; add yourself as a required reviewer.
-   That is the approval step.
+Did a step fail? Fix the cause and choose *Re-run failed jobs*: what is done is not done again. A published
+version can't be replaced, so a mistake in one is fixed in the next.
+
+One-time setup, by the owner:
+
+1. **PyPI:** the project's *Publishing* settings → a trusted publisher: owner `devcrypted`, repository
+   `dotsmith`, workflow `deploy.yaml`, environment `pypi`. No token is stored.
+2. **Cloudflare:** create an API token from the *Edit Cloudflare Workers* template, limited to the account
+   and zone of `kamal.sh`. In the GitHub repo's *Settings* → *Secrets and variables* → *Actions*, save it as
+   the secret `CLOUDFLARE_API_TOKEN`, and the account's ID as the variable `CLOUDFLARE_ACCOUNT_ID`.
+3. **Optional:** to approve each release by hand, add yourself as a required reviewer in *Settings* →
+   *Environments* → `pypi`.
 
 ## Development
 

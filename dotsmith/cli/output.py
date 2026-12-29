@@ -145,7 +145,7 @@ class Output:
     def note(self, line: str) -> None:
         self.notes.append(line)
 
-    def finish(self, *, applying: bool) -> None:
+    def finish(self, *, applying: bool, failed: bool = False) -> None:
         c = self.counts
         n = len(self.tasks)
         tasks = f"({n} task{'' if n == 1 else 's'})"
@@ -161,6 +161,11 @@ class Output:
         self._print()
         if not any(c.values()):
             self._print("No changes. This machine matches the configuration.")
+        elif failed:
+            self._print(
+                self.paint("31", "Stopped")
+                + f" at change {sum(c.values())}. What was done before it is kept."
+            )
         elif applying:
             done = f"{c['add']} added, {c['change']} changed, {c['remove']} removed {tasks}."
             self._print(self.paint("32", "Apply complete!") + f" {done}")

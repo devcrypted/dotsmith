@@ -32,7 +32,7 @@ class Shells(Task):
         changes = [c for shell in ctx.config.shells.install if (c := _rc_change(ctx, shell))]
         want = ctx.config.shells.default
         if Path(pwd.getpwnam(ctx.facts.user).pw_shell).name != want:
-            changes.append(Change(f"set login shell to {want}", partial(_chsh, ctx, want)))
+            changes.append(Change(f"set login shell to {want}", partial(_set_login_shell, ctx, want)))
         return changes
 
 
@@ -69,11 +69,11 @@ def _skeleton(shell: str) -> str:
     return skel.read_text() if skel.is_file() else ""
 
 
-def _chsh(ctx: Context, shell: str) -> None:
+def _set_login_shell(ctx: Context, shell: str) -> None:
     path = shutil.which(shell)
     if path is None:
-        raise CommandError(["chsh"], 1, f"{shell} is not installed (run the packages task)")
+        raise CommandError(["usermod"], 1, f"{shell} is not installed (run the packages task)")
     if path not in Path("/etc/shells").read_text().split():
         run(["tee", "-a", "/etc/shells"], root=True, input=f"{path}\n")
-    run(["chsh", "-s", path, ctx.facts.user], root=True)
+    run(["usermod", "--shell", path, ctx.facts.user], root=True)
     ctx.note(f"Login shell is now {shell}; it applies to new logins.")

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>dot.kamal.sh · set up a machine with one command</title>
+  <title>dotsmith · set up a machine with one command</title>
   <meta name="description" content="Choose step by step, get one command (and one link) that sets up Linux, WSL or Windows the same way every time.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#0b0d0c" media="(prefers-color-scheme: dark)">
@@ -16,10 +16,12 @@
 <body>
   <a class="skip" href="#steps">Skip to the options</a>
   <header class="top">
-    <a class="mark" href="/" aria-label="dot.kamal.sh"><span class="caret" aria-hidden="true">~/</span>dot.kamal.sh</a>
+    <a class="mark" href="/" aria-label="dotsmith"><span class="caret" aria-hidden="true">~/</span>dotsmith</a>
     <nav aria-label="Project">
-      <a href="https://github.com/devcrypted/dotsmith/tree/main/presets" rel="noopener">presets</a>
+      <a href="https://github.com/devcrypted/dotsmith/blob/main/docs/get-started.md" rel="noopener">docs</a>
+      <a href="https://github.com/devcrypted/dotsmith/tree/main/config/presets" rel="noopener">presets</a>
       <a href="https://github.com/devcrypted/dotsmith" rel="noopener">source ↗</a>
+      <a id="version" href="https://github.com/devcrypted/dotsmith/blob/main/CHANGELOG.md" rel="noopener" hidden></a>
     </nav>
   </header>
 
@@ -28,13 +30,13 @@
       <div class="hero">
         <p class="prompt" aria-hidden="true"><span>$</span> curl -fsSL dot.kamal.sh | bash</p>
         <h1 id="h">One command sets up your whole machine.</h1>
-        <p class="lede">Pick a preset or go step by step, then run the command. It is safe to run again. Your choices live in this page's address and in your browser, nowhere else.</p>
+        <p class="lede">Pick a preset or go step by step, then run the command. It shows what it will change and asks before it starts. Your choices live in this page's address and in your browser, nowhere else.</p>
       </div>
 
       <section class="quick" aria-labelledby="quick-h">
         <h2 id="quick-h" class="quick-h">Quick start <small id="preset-state" aria-live="polite"></small></h2>
         <div class="presets" id="presets"></div>
-        <p class="hint">A preset fills every step; change anything after. Nothing personal is in it: your git name and email are asked on the machine. <a href="https://github.com/devcrypted/dotsmith/blob/main/presets/_template.yaml" rel="noopener">Share your own ↗</a></p>
+        <p class="hint">A preset fills every step; change anything after. Nothing personal is in it: your git name and email are asked on the machine. <a href="https://github.com/devcrypted/dotsmith/blob/main/config/presets/_template.yaml" rel="noopener">Share your own ↗</a></p>
       </section>
 
       <div class="steps" id="steps"></div>

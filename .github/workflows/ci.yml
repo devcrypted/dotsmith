@@ -1,9 +1,9 @@
 name: ci
 
+# `main` is tested by deploy.yaml, which calls this before it releases.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -33,6 +33,13 @@ jobs:
           [ "${{ github.event_name }}" = push ] && base="${{ github.event.before }}"
           git rev-parse --verify --quiet "$base" >/dev/null || exit 0
           python3 -m tools.docs_first "$base"
+      - name: A change users get raises the version (spec 0022; dependency bumps are exempt)
+        if: github.actor != 'dependabot[bot]'
+        run: |
+          base=origin/main
+          [ "$GITHUB_REF" = refs/heads/main ] && base="${{ github.event.before }}"
+          git rev-parse --verify --quiet "$base" >/dev/null || exit 0
+          python3 -m tools.release check "$base"
       - name: Secrets and PII in the full history (same gitleaks as the hooks)
         run: pre-commit run --hook-stage manual gitleaks-history
 
@@ -41,7 +48,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        base: ["ubuntu:24.04", "ubuntu:26.04", "debian:12", "debian:13", "fedora:42", "fedora:43"]
+        base: ["ubuntu:24.04", "ubuntu:26.04", "debian:12", "debian:13", "fedora:42", "fedora:43", "fedora:45"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}

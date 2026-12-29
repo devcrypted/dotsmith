@@ -9,7 +9,7 @@ Gate **tdd**: approved spec, docs changed, a failing Pester test in `tests/windo
 
 ## Check first
 
-- `docs/usage.md` (Windows section) and `config/windows/` (the data it reads).
+- `docs/windows.md` and `config/windows/` (the data it reads).
 - The script must keep working piped through `iex`: it finds files by `Get-RepoFile 'config/windows/…'`
   (a checkout beside it, or the raw GitHub URL). One lookup function, no second one.
 

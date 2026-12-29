@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
         except ConfigError as exc:
             _error(str(exc))
             return 2
-        args.command = "apply"
+        args.command, args.yes = "apply", True  # a VM's setup script has nobody to ask
     try:
         ctx = _context(args)
         tasks = _select(args)
@@ -109,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "reinstall":
             return _reinstall(ctx, args.names)
-        return Runner(ctx, args).run(tasks)
+        return run(ctx, args, tasks)
     except KeyboardInterrupt:
         print("\ninterrupted")
         return 130
@@ -228,7 +228,9 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
         metavar="NAME|FILE",
         help="start from a preset in presets/ (or ~/.config/dotsmith/presets/, or a file); `none` clears it",
     )
-    prof.add_argument("-y", "--yes", action="store_true", help="don't ask: use detected defaults")
+    prof.add_argument(
+        "-y", "--yes", action="store_true", help="don't ask: use defaults, apply without confirming"
+    )
     if "_ARGCOMPLETE" in os.environ:  # a shell asking for completions (argcomplete); exits
         import argcomplete
 
@@ -713,12 +715,58 @@ def _select(args: argparse.Namespace) -> list[Task]:
     return tasks
 
 
+NEXT_STEPS = """
+Your machine is ready. Open a new terminal, then:
+  dots status        what is set up, and what is pending
+  dots add <app>     add an app to your setup
+  dots edit <file>   change a config file
+  dots save --push   back your changes up to your repo
+  dots update        get the newest improvements"""
+
+
+def run(ctx: Context, args: argparse.Namespace, tasks: list[Task]) -> int:
+    """Run the command. One that changes the machine shows its plan and asks first (spec 0021);
+    --yes shows the plan and goes on. Exit 2: not confirmed, nothing changed."""
+    if args.command not in ("apply", "upgrade"):
+        return Runner(ctx, args).run(tasks)
+    first = not ctx.state.path.exists()
+    if not (args.json and args.yes):
+        kept = list(ctx.notes)
+        preview = Runner(ctx, args, preview=True)
+        code = preview.run(tasks)
+        if code:
+            return code
+        if any(preview.out.counts.values()) and not args.yes:
+            tty = None if args.json else onboard.terminal()
+            if tty is None:
+                _error("nothing was changed: rerun with --yes to apply these changes")
+                return 2
+            print()
+            if not onboard.confirm(tty, "Apply these changes?"):
+                print("Nothing was changed.")
+                return 2
+        if not any(preview.out.counts.values()):
+            if args.json:
+                return 0
+            args.quiet = True  # the preview already said there is nothing to do
+        ctx.notes[:] = kept  # planning again says them again
+    code = Runner(ctx, args).run(tasks)
+    if args.json:
+        return code
+    if code:
+        print(f"Fix the error above, then run `dotsmith {args.command}` again: it carries on from there.")
+    elif first:
+        print(NEXT_STEPS)
+    return code
+
+
 class Runner:
-    def __init__(self, ctx: Context, args: argparse.Namespace) -> None:
+    def __init__(self, ctx: Context, args: argparse.Namespace, *, preview: bool = False) -> None:
         self.ctx = ctx
         self.command = args.command
         self.rerun = set(args.rerun)
-        self.applying = self.command in ("apply", "upgrade")
+        self.applying = self.command in ("apply", "upgrade") and not preview
+        self.quiet = getattr(args, "quiet", False)
         self._current: Change | None = None
         if self.command == "upgrade":
             self.rerun.add("upgrade")  # the one-time system full-upgrade task
@@ -759,10 +807,7 @@ class Runner:
                 self.out.failed(task.name, self._current or Change("plan", lambda: None), detail)
                 ctx.state.save()
                 self._finish_notes()
-                self.out.finish(applying=self.applying)
-                self._say(
-                    self._paint("31", "Failed.") + " Fix the error above and rerun; finished work is kept."
-                )
+                self.out.finish(applying=self.applying, failed=True)
                 return 1
             changed += did_change
             unchanged += not did_change
@@ -771,6 +816,8 @@ class Runner:
             ctx.state.save()
         if self.command == "status":
             print(f"Status: {changed} with pending changes, {unchanged} up to date.")
+            return 0
+        if self.quiet and not any(self.out.counts.values()):
             return 0
         self._finish_notes()
         self.out.finish(applying=self.applying)
@@ -784,7 +831,7 @@ class Runner:
                 self.out.note(note)
 
     def _say(self, text: str) -> None:
-        if not self.out.json:
+        if not self.out.json and not self.quiet:
             print(text, flush=True)
 
     def _run_task(self, task: Task) -> bool:

@@ -40,3 +40,12 @@ def test_zsh_plugins_requested_only_with_zsh(make_ctx):
     assert "zsh-autosuggestions" in shells.Shells().packages(_ctx(make_ctx))
     bash_only = make_ctx(Config())
     assert shells.Shells().packages(bash_only) == ["bash"]
+
+
+def test_the_login_shell_is_set_with_usermod_which_every_supported_system_has(make_ctx, monkeypatch):
+    """A clean Fedora has no chsh (it is in a package of its own)."""
+    calls = []
+    monkeypatch.setattr(shells, "run", lambda argv, **kwargs: calls.append(argv))
+    monkeypatch.setattr(shells.shutil, "which", lambda name: "/bin/sh")
+    shells._set_login_shell(make_ctx(), "sh")
+    assert calls[-1] == ["usermod", "--shell", "/bin/sh", "tester"]

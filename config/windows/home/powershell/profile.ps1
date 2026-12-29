@@ -29,7 +29,7 @@ function dots {
     $rest = @($Rest | Where-Object { $null -ne $_ })
     switch ($Command) {
         'apply' { & $installer @rest }
-        { $_ -in 'plan', 'status' } { & $installer -ListPackages @rest }
+        { $_ -in 'plan', 'status' } { & $installer -Plan @rest }
         'setup' { & $installer -Setup @rest }
         'upgrade' {
             winget upgrade --all --accept-package-agreements --accept-source-agreements

@@ -19,6 +19,7 @@
 # docs: Documentation and specs
 /docs/ @devcrypted
 /README.md @devcrypted
+/CHANGELOG.md @devcrypted
 # agents: Rules, hooks and skills for AI agents
 /.claude/ @devcrypted
 /AGENTS.md @devcrypted

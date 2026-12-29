@@ -10,7 +10,7 @@ fail() {
   printf '\033[31mFAIL\033[0m %s\n' "$*"
   exit 1
 }
-install() { ./install.sh --config "$cfg" | tee /tmp/out; }
+install() { ./install.sh --config "$cfg" --yes | tee /tmp/out; }
 expect() { grep -qE "$1" /tmp/out || fail "expected output matching: $1"; }
 # Is every named package installed? (dpkg on Debian-family systems, rpm on Fedora.)
 has() {
@@ -29,8 +29,16 @@ ln -s /nonexistent ~/.zshrc
 [[ ! -e ~/.config/dotsmith/shell/aliases.sh && ! -e ~/.config/dotsmith/state && -L ~/.zshrc ]] || fail "plan modified the system"
 pass "plan is read-only"
 
+# Without a yes nothing is applied (spec 0021): no terminal exits 2, and so does answering no.
+code=0
+./install.sh --config "$cfg" </dev/null >/tmp/out 2>&1 || code=$?
+[[ $code == 2 && ! -e ~/.config/dotsmith/state && -L ~/.zshrc ]] || fail "apply without a yes: exit $code"
+expect 'rerun with --yes'
+pass "apply asks first"
+
 install
 expect '^Apply complete! .* \([1-9][0-9]* tasks?\)\.$'
+expect 'Your machine is ready'
 pass "first run applied changes"
 if ! [[ -x ~/.local/bin/dotsmith ]] || ! ~/.local/bin/dotsmith hardware >/dev/null; then fail "dotsmith doesn't run"; fi
 # doctor exits 1 while something needs fixing (here: no user layer yet); its report must still come out
@@ -190,7 +198,7 @@ command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/0.13.1/install.sh | 
 command -v uv >/dev/null || fail "uv is not installed"
 rm -rf /tmp/e2e-dist /tmp/e2e-up.git /tmp/e2e-wheel-dots
 uv build --out-dir /tmp/e2e-dist . >/dev/null
-git clone -q --bare . /tmp/e2e-up.git && git -C /tmp/e2e-up.git config uploadpack.allowFilter true
+git clone -q --no-hardlinks --bare . /tmp/e2e-up.git && git -C /tmp/e2e-up.git config uploadpack.allowFilter true
 uv tool install --force /tmp/e2e-dist/*.whl >/dev/null
 [[ -z "$(find ~/.local/share/uv/tools/dotsmith -path '*/site-packages/config' -o -path '*/site-packages/user' 2>/dev/null)" ]] || fail "the wheel carries data it should not"
 if DOTFILES_DIR=/tmp/e2e-wheel-dots DOTFILES_REPO=file:///tmp/e2e-up.git dotsmith --config "$cfg" plan </dev/null >/tmp/out 2>&1; then
@@ -212,7 +220,8 @@ done
 [[ ! -e ~/.config/dotfiles && ! -e ~/.local/state/dotfiles ]] || fail "the old folders are still there"
 # The curl | bash route clones sparse too, and leaves a source.yaml for its machine.
 rm -rf /tmp/e2e-curl-dots /tmp/e2e-curl-home
-cat install.sh | DOTSMITH_HOME=/tmp/e2e-curl-home DOTFILES_DIR=/tmp/e2e-curl-dots DOTFILES_REPO=file:///tmp/e2e-up.git bash -s -- --config "$cfg" plan >/tmp/out 2>&1 || {
+wheel=(/tmp/e2e-dist/*.whl)
+cat install.sh | DOTSMITH_PACKAGE="${wheel[0]}" DOTSMITH_HOME=/tmp/e2e-curl-home DOTFILES_DIR=/tmp/e2e-curl-dots DOTFILES_REPO=file:///tmp/e2e-up.git bash -s -- --config "$cfg" plan --yes >/tmp/out 2>&1 || {
   cat /tmp/out
   fail "install.sh could not clone and plan"
 }
