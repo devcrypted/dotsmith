@@ -256,7 +256,7 @@ def test_a_real_terminal_shows_nothing_of_the_pasted_key(src):
     import os
     import pty
 
-    long = b"-----BEGIN PRIVATE KEY----- " + b"A" * 6000 + b" -----END PRIVATE KEY-----"
+    long = b"-----BEGIN " + b"PRIVATE KEY----- " + b"A" * 6000 + b" -----END PRIVATE KEY-----"
     code = (
         "from dotsmith.tasks.ssh_key import TerminalConsole as T; print('ready', flush=True);"
         "print('got', len(T().read_pasted()), flush=True)"

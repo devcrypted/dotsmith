@@ -9,6 +9,7 @@ import os
 import shlex
 import subprocess
 import sys
+import traceback
 from dataclasses import fields, replace
 from datetime import datetime
 from pathlib import Path
@@ -21,7 +22,7 @@ from dotsmith.core import catalog, completion, link, paths, presets, rules
 from dotsmith.core.config import Config, ConfigError, Profile, apply_rules, gaps, load, resolve
 from dotsmith.core.paths import machine_dir
 from dotsmith.core.state import State, fingerprint
-from dotsmith.host import layout, system
+from dotsmith.host import layout, python, system
 from dotsmith.host.fsops import display
 from dotsmith.host.hardware import link_query
 from dotsmith.host.system import CommandError, Facts, UnsupportedSystem, detect, sudo
@@ -777,13 +778,19 @@ Your machine is ready. Open a new terminal, then:
   dots update        get the newest improvements"""
 
 
+RESUMED = "DOTSMITH_RESUMED"  # set for the process that carries on after Python was replaced
+
+
 def run(ctx: Context, args: argparse.Namespace, tasks: list[Task]) -> int:
     """Run the command. One that changes the machine shows its plan and asks first (spec 0021);
     --yes shows the plan and goes on. Exit 2: not confirmed, nothing changed."""
     if args.command not in ("apply", "upgrade"):
         return Runner(ctx, args).run(tasks)
     first = not ctx.state.path.exists()
-    if not (args.json and args.yes):
+    resumed = os.environ.pop(RESUMED, "")  # the second half of a run that was already agreed to
+    if resumed and args.yes:
+        first = resumed == "first"
+    elif not (args.json and args.yes):
         kept = list(ctx.notes)
         preview = Runner(ctx, args, preview=True)
         code = preview.run(tasks)
@@ -803,7 +810,7 @@ def run(ctx: Context, args: argparse.Namespace, tasks: list[Task]) -> int:
                 return 0
             args.quiet = True  # the preview already said there is nothing to do
         ctx.notes[:] = kept  # planning again says them again
-    code = Runner(ctx, args).run(tasks)
+    code = Runner(ctx, args, first=first).run(tasks)
     if args.json:
         return code
     if code:
@@ -814,8 +821,13 @@ def run(ctx: Context, args: argparse.Namespace, tasks: list[Task]) -> int:
 
 
 class Runner:
-    def __init__(self, ctx: Context, args: argparse.Namespace, *, preview: bool = False) -> None:
+    def __init__(
+        self, ctx: Context, args: argparse.Namespace, *, preview: bool = False, first: bool = False
+    ) -> None:
         self.ctx = ctx
+        self.args = args
+        self.first = first
+        self.python = python.stamp()
         self.command = args.command
         self.rerun = set(args.rerun)
         self.applying = self.command in ("apply", "upgrade") and not preview
@@ -846,7 +858,7 @@ class Runner:
             )
 
         changed = unchanged = 0
-        for task in tasks:
+        for at, task in enumerate(tasks):
             if not task.enabled(ctx):
                 if self.command == "status":
                     self._line("-", task.name, "disabled")
@@ -855,8 +867,12 @@ class Runner:
                 did_change = self._run_task(task)
             except BrokenPipeError:
                 raise  # nobody is reading the output: not a task failure
-            except (CommandError, OSError) as exc:  # OSError covers network failures too
+            except (
+                Exception
+            ) as exc:  # one step's failure, even a bug, ends in a message, never in a traceback
                 detail = f"{exc}\n{getattr(exc, 'output', '')}"
+                if not isinstance(exc, (CommandError, OSError)):  # those two are the network and the system
+                    detail = f"{type(exc).__name__}: {exc}\nDetails for a bug report: {self._keep(exc)}"
                 self.out.failed(task.name, self._current or Change("plan", lambda: None), detail)
                 ctx.state.save()
                 self._finish_notes()
@@ -864,6 +880,8 @@ class Runner:
                 return 1
             changed += did_change
             unchanged += not did_change
+            if self.applying and not self.out.json and python.stamp() != self.python:
+                return self._start_again(tasks[at + 1 :])
 
         if self.applying:
             ctx.state.save()
@@ -875,6 +893,33 @@ class Runner:
         self._finish_notes()
         self.out.finish(applying=self.applying)
         return 0
+
+    def _keep(self, exc: Exception) -> str:
+        path = self.ctx.state.path.with_name("last-error.txt")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(traceback.format_exception(exc)))
+        return display(path, self.ctx.home)
+
+    def _start_again(self, left: list[Task]) -> int:
+        """That task replaced the Python this runs on: do the rest in a new process."""
+        self.ctx.state.save()
+        self._finish_notes()
+        if not left:
+            self.out.finish(applying=True)
+            return 0
+        if not python.usable():
+            self._say("\nThe system's Python was replaced by a new version, so dotsmith has to start again.")
+            return 1
+        self._say("\nPython itself was updated. Starting again on the new one, to do the rest.\n")
+        args = [self.command, "--yes", "--only", ",".join(t.name for t in left)]
+        if rerun := [t.name for t in left if t.name in self.rerun]:
+            args += ["--rerun", ",".join(rerun)]
+        if config := getattr(self.args, "config", None):
+            args += ["--config", str(config)]
+        if system.verbose:
+            args.append("--verbose")
+        python.start_again(args, {RESUMED: "first" if self.first else "again"})
+        return 0  # not reached: this process was replaced
 
     def _finish_notes(self) -> None:
         notes = self.ctx.notes
