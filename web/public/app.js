@@ -1,7 +1,7 @@
-// The step-by-step page (spec 0015). Every decision is in logic.js; this file draws it and keeps
+// The page: one command first, every choice behind one closed section (specs 0015 and 0023). Every decision is in logic.js; this file draws it and keeps
 // the state in the address bar and localStorage (the same link the command uses, spec 0014).
 import {
-  ARCHES, GPUS, MACHINES, OSES, RAMS, appStatus, change, command, customized, defaults, fromPreset,
+  ARCHES, GPUS, MACHINES, OSES, RAMS, appStatus, change, command, customized, defaults, fromPreset, hasChoices,
   isWindows, optionStatus, presetsFor, restore, shareUrl, steps, summary, toggleApp, toggleSetting, toQuery,
 } from "./logic.js";
 
@@ -12,25 +12,35 @@ const el = (tag, props = {}, ...kids) => {
   return node;
 };
 
-const SAVED = "dot.v1";
+const SAVED = "dot.v2";
 let catalog;
 let state;
 let plan = false;
 let cmd = "";
 let category = "";
-const open = new Set(["os"]);
+let linux = "ubuntu"; // the Linux to go back to from Windows
+const open = new Set();
 
 const HOWTO = {
   linux: [
-    ["Run it", "in a terminal as your normal user, not with sudo. It installs what it needs, then asks which repo is yours."],
-    ["Check the plan.", "It lists every change and waits for your yes."],
-    ["Rerun anytime.", "Only what differs is changed. Later, use dots plan and dots apply."],
+    ["Open a terminal", "and paste the command."],
+    ["Answer a few questions", "and check the list of changes."],
+    ["Say yes.", "It does the rest. You can run it again anytime."],
   ],
   windows: [
-    ["Open PowerShell", "and paste the command. It asks for Administrator rights itself."],
-    ["Check the plan.", "It lists what it will set up and waits for your yes."],
-    ["Restart when it asks.", "The Linux setup in Ubuntu starts by itself when you sign in again."],
+    ["Open PowerShell", "and paste the command. Say yes when Windows asks for permission."],
+    ["Answer a few questions,", "check the list, then say yes."],
+    ["Restart when it asks.", "It carries on by itself when you sign in again."],
   ],
+};
+// True to each script: on Linux the plan needs git, uv and dotsmith first.
+const SAFE = {
+  linux: "It installs git, uv and dotsmith, then lists every other change and waits for your yes.",
+  windows: "It lists what it will set up first and waits for your yes.",
+};
+const SCRIPT = {
+  linux: "https://github.com/devcrypted/dotsmith/blob/main/install.sh",
+  windows: "https://github.com/devcrypted/dotsmith/blob/main/windows/install.ps1",
 };
 
 function say(text) {
@@ -87,29 +97,30 @@ function check(key, title, sub, checked, onToggle, { disabled = false, reason = 
 const field = (label, hint, ...kids) =>
   el("div", { className: "field" }, el("span", { className: "label" }, label, hint ? el("small", { textContent: ` ${hint}` }) : null), ...kids);
 
+const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+const presetTitle = (name) => capital(name).replaceAll("-", " ").replace(/^Ai\b/, "AI").replace(/^Devops/, "DevOps").replace(/^Fullstack/, "Full-stack");
+
 function presetCards() {
-  const os = isWindows(state) ? "windows" : "linux";
-  const cards = [["", "start empty", "Answer every step yourself.", []], ...presetsFor(catalog, os).map((n) => {
-    const p = catalog.presets[n];
-    return [n, n, p.about, os === "windows" ? p.windows : (p.profile.personas ?? [])];
-  })];
+  const names = presetsFor(catalog, isWindows(state) ? "windows" : "linux");
+  const cards = [["", "No preset", "The installer asks what you need."], ...names.map((n) => [n, presetTitle(n), capital(catalog.presets[n].about.split(" - ").pop())])];
   const host = $("presets");
   host.setAttribute("role", "radiogroup");
-  host.setAttribute("aria-label", "Preset");
+  host.setAttribute("aria-labelledby", "presets-h");
   host.replaceChildren(
-    ...cards.map(([value, title, about, tags]) => {
+    ...cards.map(([value, title, about]) => {
       const input = el("input", { type: "radio", name: "preset", value, checked: value === state.preset });
       input.dataset.key = `preset:${value}`;
       input.onchange = () => set(fromPreset(catalog, value, state));
-      return el(
-        "label",
-        { className: "preset" },
-        input,
-        el("span", { className: "preset-body" }, el("b", { textContent: title }), el("span", { textContent: about }),
-          el("span", { className: "tags" }, ...tags.map((t) => el("span", { className: "tag", textContent: t })))),
-      );
+      return el("label", { className: "preset" }, input,
+        el("span", { className: "preset-body" }, el("b", { textContent: title }), el("span", { textContent: about })));
     }),
   );
+}
+
+/** The one question of the first view. */
+function systemSwitch() {
+  const pick = (system) => update({ os: system === "windows" ? "windows" : linux });
+  $("system").replaceChildren(radios("system", [["linux", "Linux"], ["windows", "Windows 11"]], isWindows(state) ? "windows" : "linux", pick));
 }
 
 const BODIES = {
@@ -306,16 +317,19 @@ function save() {
 
 function render() {
   const keep = document.activeElement?.dataset?.key;
+  const win = isWindows(state);
+  if (!win) linux = state.os;
+  systemSwitch();
   presetCards();
   renderSteps();
-  const win = isWindows(state);
   cmd = command(catalog, state, { plan });
   paint($("cmd"), cmd);
-  $("shell-name").textContent = win ? "powershell" : "bash";
-  const changed = customized(catalog, state);
-  $("badge").hidden = !changed;
-  $("preset-state").textContent = changed ? "customized" : "";
-  $("summary").textContent = steps(state).map((s) => summary(catalog, state, s.id)).slice(0, 5).join(" · ");
+  const chosen = hasChoices(catalog, state);
+  $("chosen").hidden = !chosen;
+  const from = state.preset ? `${presetTitle(state.preset)}${customized(catalog, state) ? ", changed" : ""}` : "your choices";
+  $("chosen-text").textContent = `This command includes: ${from}.`;
+  $("safe").textContent = SAFE[win ? "windows" : "linux"];
+  $("script").href = SCRIPT[win ? "windows" : "linux"];
   $("howto").replaceChildren(...HOWTO[win ? "windows" : "linux"].map(([lead, rest]) => el("li", {}, el("b", { textContent: lead }), ` ${rest}`)));
   save();
   if (keep) document.querySelector(`[data-key="${CSS.escape(keep)}"]`)?.focus({ preventScroll: true });
@@ -348,12 +362,17 @@ async function showVersion() {
   }
 }
 
+const onWindows = () => /Windows/.test(navigator.userAgent);
+
 async function main() {
   showVersion();
   try {
     catalog = await (await fetch("catalog.json")).json();
   } catch {
-    $("cmd").textContent = "Could not load the catalogue. Reload, or use: curl -fsSL https://dot.kamal.sh | bash";
+    $("customize").hidden = true; // the plain commands still work
+    const windows = onWindows();
+    $("cmd").textContent = windows ? "irm https://dot.kamal.sh | iex" : "curl -fsSL https://dot.kamal.sh | bash";
+    $("copy").onclick = () => copyText($("cmd").textContent, $("copy"), "Copy");
     return;
   }
   let saved = null;
@@ -362,22 +381,25 @@ async function main() {
   } catch {
     saved = null;
   }
-  state = restore(catalog, location.search, saved);
+  state = restore(catalog, location.search, saved, onWindows());
+  $("customize").open = location.search.length > 1 && hasChoices(catalog, state);
   buildShells();
   $("plan").onchange = (e) => { plan = e.target.checked; render(); };
-  $("copy").onclick = () => copyText(cmd, $("copy"), "Copy command");
-  $("share").onclick = () => copyText(shareUrl(catalog, state), $("share"), "Share link");
+  $("copy").onclick = () => copyText(cmd, $("copy"), "Copy");
+  $("share").onclick = () => copyText(shareUrl(catalog, state), $("share"), "Copy link");
   $("reset").onclick = () => {
     try {
       localStorage.removeItem(SAVED);
     } catch {
       // nothing saved to clear
     }
-    state = defaults(catalog);
+    state = { ...defaults(catalog), os: isWindows(state) ? "windows" : "ubuntu" };
+    plan = false;
+    $("plan").checked = false;
     open.clear();
-    open.add("os");
-    say("Started over: every step is back to its default.");
+    say("");
     render();
+    $("copy").focus(); // the button just used is gone
   };
   render();
 }
