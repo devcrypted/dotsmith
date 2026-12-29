@@ -42,7 +42,8 @@ class Dnf:
     @staticmethod
     def available(package: str) -> bool:
         """True when some enabled repo offers ``package``."""
-        found = output(["dnf", "-q", "repoquery", "--available", "--latest-limit=1", package])
+        # -y: dnf asks each user once about the signing key of a repo root has already set up.
+        found = output(["dnf", "-q", "-y", "repoquery", "--available", "--latest-limit=1", package])
         return bool(found.strip())
 
     @staticmethod

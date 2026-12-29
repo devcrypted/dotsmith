@@ -400,9 +400,9 @@ def choose_preset(tty: TextIO, options: dict[str, str], current: str) -> str:
     return picked
 
 
-def confirm(tty: TextIO, question: str) -> bool:
+def confirm(tty: TextIO, question: str, *, default: bool = False) -> bool:
     """A yes/no question, no by default."""
-    return _Asker(tty).yes(question, False)
+    return _Asker(tty).yes(question, default)
 
 
 def confirm_changes(tty: TextIO) -> bool:

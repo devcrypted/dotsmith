@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import shutil
 import tempfile
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -118,7 +119,11 @@ def _carry(repo: Path, new: Path, *, everything: bool) -> None:
             target.unlink(missing_ok=True)
 
 
-def split(repo: Path, upstream: str, engine: Path) -> dict[str, Any]:
+def split(
+    repo: Path, upstream: str, engine: Path, relink: Callable[[], None] = lambda: None
+) -> dict[str, Any]:
+    """``relink`` renews what still points into the old folder. It runs before the push: git's own settings,
+    with the login, are among those links."""
     why = problem(repo, upstream)
     if why:
         raise r.RepoError(why)
@@ -142,6 +147,7 @@ def split(repo: Path, upstream: str, engine: Path) -> dict[str, Any]:
     repo.rename(backup)
     new.rename(repo)
     r.join(engine, repo)
+    relink()
     failed = ""
     if origin:
         try:

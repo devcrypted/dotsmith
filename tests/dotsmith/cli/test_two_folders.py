@@ -250,6 +250,27 @@ def test_split_keeps_files_history_and_unsaved_work(older, machine):
     assert machine.calls[-1][1]["PYTHONPATH"].startswith(str(_engine(machine)))
 
 
+def test_links_are_renewed_before_the_push_which_needs_gits_own_settings(older, machine):
+    own, bare = older
+    before = _git(bare, "rev-parse", "main")
+    seen = []
+
+    def relink():
+        seen.append(_git(bare, "rev-parse", "main") == before and layout.is_split(_engine(machine)))
+
+    assert split.split(own, PROJECT, _engine(machine), relink)["push_failed"] == ""
+    assert seen == [True] and _git(bare, "rev-parse", "main") != before
+
+
+def test_git_never_asks_behind_captured_output_and_knows_ghs_login(monkeypatch):
+    monkeypatch.setattr(repo.shutil, "which", lambda name: "/usr/bin/gh")
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "2")
+    env = repo._login(ask=False)
+    assert env["GIT_TERMINAL_PROMPT"] == "0" and env["GIT_CONFIG_COUNT"] == "3"
+    assert env["GIT_CONFIG_VALUE_2"] == "!gh auth git-credential"
+    assert "GIT_TERMINAL_PROMPT" not in repo._login(ask=True)
+
+
 def test_a_second_machine_ends_at_the_same_commit(older, machine, tmp_path):
     own, bare = older
     second = tmp_path / "second"

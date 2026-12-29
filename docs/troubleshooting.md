@@ -18,6 +18,7 @@ carries on from there. `dots doctor` checks your repo and setup; `dots apply -v`
 | `nothing was changed: rerun with --yes` | There is no terminal to ask on. Add `--yes` if you want the changes. |
 | `files in dotsmith's own folder were edited`, or `local edits outside user/` | Keep your version with `dots edit <path>`; it says how to undo the edit. |
 | GitHub runs `deploy` or `ci` in your repo, or Dependabot opens pull requests | It still holds the whole project (made before 0.3.2). Run `dotsmith update`, then `dotsmith split`. |
+| `dotsmith split` (0.3.2, 0.3.3) asked for a password, and now the prompt or `dotsmith` is broken | Your files are safe. Run `PYTHONPATH=~/.local/share/dotsmith ~/.local/share/uv/tools/dotsmith/bin/python -P -m dotsmith apply --yes --only links,hooks,dots,skill`, then `dotsmith save --push`. |
 | `without workflow scope` when it pushes | `gh auth refresh -h github.com -s workflow`, then `dots save --push`. |
 | An app is listed as `# skipped` | It can't run on this machine; the line says why. |
 | Windows: nothing starts after the restart | Open Ubuntu and run `curl -fsSL https://dot.kamal.sh \| bash`. |

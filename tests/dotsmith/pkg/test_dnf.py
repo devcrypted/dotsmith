@@ -86,7 +86,7 @@ def test_update_makes_the_cache(calls):
 
 
 def test_available_means_a_repo_offers_the_package(calls):
-    key = ("dnf", "-q", "repoquery", "--available", "--latest-limit=1", "fd")
+    key = ("dnf", "-q", "-y", "repoquery", "--available", "--latest-limit=1", "fd")
     calls.answers[key] = "fd-0:10.2.0-1.fc43.x86_64\n"
     assert Dnf(FEDORA).available("fd") is True
     assert Dnf(FEDORA).available("ghost") is False

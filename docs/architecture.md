@@ -38,7 +38,7 @@ A package may import only packages to its left. `tests/repo/` checks every impor
 | Package | Holds | Rule |
 | --- | --- | --- |
 | `host/` | `layout`, `system`, `hardware`, `progress`, `fsops`, `sparse`, `python` | The lowest layer: the machine, the filesystem, where the repo's files are. Knows nothing of config. |
-| `core/` | `paths`, `checks`, `rules`, `state`, `config`, `presets`, `link`, `render`, `completion`, `catalog` | The model: schema, rules, rendering. No installs. |
+| `core/` | `paths`, `checks`, `rules`, `state`, `config`, `presets`, `link`, `render`, `completion`, `catalog`, `release` | The model: schema, rules, rendering. No installs. |
 | `pkg/` | `pm`, `apt`, `dnf` | Package-manager backends; tasks use `ctx.pm`, never apt or dnf directly. |
 | `tasks/` | `base`, one file per task, `skill_links`, `ssh_key` | Plan, then apply. `__init__.py` holds the run order. |
 | `commands/` | `repo`, `split`, `files`, `adopt`, `software`, `reinstall`, `onboard`, `hooks` | What a subcommand does. |

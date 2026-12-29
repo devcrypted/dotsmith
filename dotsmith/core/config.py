@@ -372,6 +372,7 @@ class Config:
     categories: dict[str, str] = field(default_factory=dict)  # id -> label (spec 0013)
     bundles: dict[str, Bundle] = field(default_factory=dict)
     skill: SkillSettings = field(default_factory=SkillSettings)
+    updates: Literal["ask", "auto", "never"] = "ask"  # a newer dotsmith (spec 0027)
     site: str = ""  # the configurator website, for links such as `./install.sh hardware`
     profile: Profile | None = None
     preset: str = ""  # name of the preset layered in (set by load(), never in a file)

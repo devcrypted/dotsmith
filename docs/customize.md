@@ -45,6 +45,7 @@ working. To leave only your own files in it: `dotsmith update`, then `dotsmith s
 ```yaml
 shells: {default: bash}          # keep bash as the login shell
 tools: {atuin: null}             # don't install atuin here
+updates: auto                    # get a newer dotsmith before each apply (ask | auto | never)
 upgrade: false                   # no full system upgrade on the first run
 swap: {enabled: false}           # don't create a swap file (or: {size: 8G})
 harden: {skip: [firewall]}       # Mint: leave ufw alone

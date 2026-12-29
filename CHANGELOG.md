@@ -3,6 +3,18 @@
 What changed for users, newest first. A new version here and in `pyproject.toml` releases the package,
 the website and the GitHub release together ([how](docs/managing.md#releasing)).
 
+## 0.3.4
+
+- **dotsmith tells you when a newer version is out**, and `apply` offers to update first. `updates: auto` in your
+  `config.yaml` does it without asking, `updates: never` turns it off. On 0.3.3 or older, run `dotsmith update`
+  once to get this.
+- `dotsmith --version` prints the version you have.
+- Fixed: `dotsmith split` asked for a GitHub password and left links pointing at the old folder. It now renews
+  the links first and uses your `gh` login. Stopped halfway? See [troubleshooting](docs/troubleshooting.md).
+- Fixed: `apply` stopped when NVIDIA has no CUDA toolkit for your release yet (Fedora 45 today). It says so, goes
+  on, and looks again once a week.
+- Fixed: `dots add` and `dots search` could wait forever on Fedora for an answer to a question they didn't show.
+
 ## 0.3.3
 
 - **The website shows what you can choose.** Pick your exact system, then go through the groups beside the
