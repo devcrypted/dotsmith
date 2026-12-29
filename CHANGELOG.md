@@ -3,6 +3,11 @@
 What changed for users, newest first. A new version here and in `pyproject.toml` releases the package,
 the website and the GitHub release together ([how](docs/managing.md#releasing)).
 
+## 0.3.1
+
+- **A simpler website.** [dot.kamal.sh](https://dot.kamal.sh) shows one command, a Copy button and three
+  short steps. Presets, apps and settings are in one optional section. Existing links still work.
+
 ## 0.3.0
 
 - **One command installs everything.** `curl -fsSL https://dot.kamal.sh | bash` gets git, uv and
