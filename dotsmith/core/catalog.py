@@ -26,6 +26,7 @@ def _families(app: App) -> list[str]:
 def build(repo: Path) -> dict[str, object]:
     config = load(layout.config_file(repo), repo=repo)
     windows = json.loads(layout.windows_data(repo, "personas.json").read_text())
+    base = json.loads(layout.windows_data(repo, "packages.json").read_text())
     return {
         "linux": {
             "harden": list(get_args(HardenLevel)),
@@ -54,7 +55,10 @@ def build(repo: Path) -> dict[str, object]:
         "default_bundles": list(Profile().bundles),
         "settings": link.describe(config),  # what a setup link may set (spec 0014), with defaults
         "bundles": {name: {"about": b.about, "apps": list(b.apps)} for name, b in config.bundles.items()},
-        "windows": {"personas": {name: {"about": p["about"]} for name, p in windows.items()}},
+        "windows": {
+            "personas": {name: {"about": p["about"], "apps": p["packages"]} for name, p in windows.items()},
+            "apps": [p["PackageIdentifier"] for s in base["Sources"] for p in s["Packages"]],
+        },
         "presets": {
             name: {
                 "about": p.about,
