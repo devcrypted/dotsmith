@@ -12,6 +12,8 @@ the website and the GitHub release together ([how](docs/managing.md#releasing)).
   and the old folder. Without it everything works as before.
 - The first run can also keep your settings on this machine only; `dots init --private` puts them on GitHub.
 - `dotsmith ssh --paste`: paste your private key; it isn't shown, and the public key is made from it.
+- Fixed: the first run stopped with a Python traceback when the system upgrade replaced Python itself. It now
+  starts again on the new Python and does the rest. Any other unexpected error is one clear message, too.
 - Fixed: `dots check` and `dots save` missed secrets in files that weren't staged yet.
 - Fixed: `dots add` of a plain apt or dnf package left a config that every command refused.
 - Fixed: `dots save` failed on this project's own commit-message rule.

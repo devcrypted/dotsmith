@@ -6,6 +6,8 @@ carries on from there. `dots doctor` checks your repo and setup; `dots apply -v`
 | What you see | What to do |
 | --- | --- |
 | `… is not supported` | The system is too old or has no apt or dnf. Nothing was changed. |
+| `Details for a bug report: …` | Run the command again. If it stops at the same place, open an issue with that file's text. |
+| `LookupError: unknown encoding: idna` (0.3.1 and older) | The upgrade replaced Python during the run. Run `dotsmith apply`: it carries on. |
 | `sudo is not installed` | Run the command it names as root (`su -c '…'`), then run the installer again. |
 | `could not download …` | Check the network. Behind a proxy: `export https_proxy=http://proxy:port` first. |
 | `dotsmith: command not found` | Open a new terminal, or run `~/.local/bin/dotsmith`. |
