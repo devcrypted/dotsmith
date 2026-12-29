@@ -107,6 +107,29 @@ def test_cuda_task_follows_resolved_config(make_ctx, monkeypatch):
     assert [c.summary for c in Cuda().plan(ctx)] == ["install cuda-toolkit (several GB)"]
 
 
+def test_a_release_without_a_toolkit_yet_is_skipped_for_a_week(make_ctx, monkeypatch):
+    """NVIDIA's Fedora 45 repo existed for weeks without cuda-toolkit in it."""
+    monkeypatch.setattr(cuda, "interrupted", lambda: [])
+    monkeypatch.setattr(cuda, "nvcc_version", lambda: "")
+    monkeypatch.setattr(cuda, "add_repo", lambda ctx: None)
+    ctx = make_ctx(Config(nvidia=Nvidia(cuda=True)))
+
+    def install(packages):
+        raise cuda.CommandError(["dnf"], 1, said)
+
+    monkeypatch.setattr(ctx.pm, "install", install, raising=False)
+    said = "Failed to resolve the transaction:\nNo match for argument: cuda-toolkit"
+    [change] = Cuda().plan(ctx)
+    change.apply()
+    assert "NVIDIA has no CUDA toolkit" in ctx.notes[0]
+    assert Cuda().plan(ctx) == []
+    ctx.state.put("cuda_not_there", cuda.time.time() - cuda.LOOK_AGAIN - 1)
+    [change] = Cuda().plan(ctx)
+    said = "Curl error (6): Could not resolve hostname"  # a real failure still stops
+    with pytest.raises(cuda.CommandError):
+        change.apply()
+
+
 def test_any_working_nvcc_means_cuda_is_installed(make_ctx, monkeypatch):
     monkeypatch.setattr(cuda, "interrupted", lambda: [])
     monkeypatch.setattr(cuda, "nvcc_version", lambda: "12.4")  # e.g. cuda-toolkit-12-4 or the runfile

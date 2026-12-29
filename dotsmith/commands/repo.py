@@ -11,6 +11,7 @@ Standard library only at import: the PyPI launcher uses it before anything is in
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -69,6 +70,23 @@ class RepoError(Exception):
     pass
 
 
+def _login(*, ask: bool) -> dict[str, str]:
+    """Environment for git: the GitHub CLI's login as a last resort, since git's own settings may be a link
+    that isn't there yet. Without ``ask``, git fails instead of asking a question behind captured output."""
+    env = {} if ask else {"GIT_TERMINAL_PROMPT": "0"}
+    if shutil.which("gh"):
+        try:
+            at = int(os.environ.get("GIT_CONFIG_COUNT", "0"))
+        except ValueError:
+            return env
+        env |= {
+            "GIT_CONFIG_COUNT": str(at + 1),
+            f"GIT_CONFIG_KEY_{at}": "credential.https://github.com.helper",
+            f"GIT_CONFIG_VALUE_{at}": "!gh auth git-credential",
+        }
+    return env
+
+
 def _git(repo: Path, *argv: str, check: bool = True, env: dict[str, str] | None = None) -> str:
     result = subprocess.run(
         ["git", *argv],
@@ -76,7 +94,7 @@ def _git(repo: Path, *argv: str, check: bool = True, env: dict[str, str] | None 
         capture_output=True,
         text=True,
         check=False,
-        env={**os.environ, **(env or {})},
+        env={**os.environ, **_login(ask=False), **(env or {})},
     )
     if check and result.returncode != 0:
         raise RepoError(f"`git {' '.join(argv)}` failed: {(result.stderr or result.stdout).strip()}")
@@ -135,7 +153,9 @@ def _identity(repo: Path) -> dict[str, str]:
 def clone(url: str, folder: Path, ref: str = "") -> None:
     """Partial (no file contents until needed) and sparse: only the root files until the caller says."""
     argv = ["git", "clone", "--filter=blob:none", "--sparse", *(["--branch", ref] if ref else [])]
-    done = subprocess.run([*argv, "--", url, str(folder)], check=False)
+    done = subprocess.run(
+        [*argv, "--", url, str(folder)], check=False, env={**os.environ, **_login(ask=True)}
+    )
     if done.returncode != 0:
         raise RepoError(
             f"git clone failed (exit {done.returncode}); nothing was set up. For a private repo, run "

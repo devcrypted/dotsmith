@@ -6,9 +6,11 @@ import os
 import re
 import shutil
 import tempfile
+import time
 from functools import partial
 from pathlib import Path
 
+from dotsmith.host import system
 from dotsmith.host.system import CommandError, fetch, install_file, output, run
 from dotsmith.pkg.apt import STATUS_FD, apt_status
 
@@ -19,6 +21,8 @@ REPOS = "https://developer.download.nvidia.com/compute/cuda/repos"
 UBUNTU_RELEASES = {"jammy": "2204", "noble": "2404", "resolute": "2604"}
 ARCHES = {"amd64": "x86_64", "arm64": "sbsa"}
 YUM_REPOS = Path("/etc/yum.repos.d")
+LOOK_AGAIN = 7 * 24 * 60 * 60  # seconds, when NVIDIA has no toolkit for this release yet
+NOT_THERE = ("No match for argument", "Unable to locate package")  # dnf, apt
 
 
 class Cuda(Task):
@@ -39,6 +43,9 @@ class Cuda(Task):
         # Any working nvcc counts, however it was installed (NVIDIA's repo, a versioned
         # cuda-toolkit-X-Y package, Ubuntu's nvidia-cuda-toolkit or the runfile).
         if nvcc_version():
+            return []
+        if 0 <= time.time() - ctx.state.get("cuda_not_there", 0) < LOOK_AGAIN:
+            ctx.note(_not_there(ctx))
             return []
         return [Change("install cuda-toolkit (several GB)", partial(_install, ctx))]
 
@@ -111,8 +118,24 @@ def add_repo(ctx: Context) -> None:
 
 def _install(ctx: Context) -> None:
     add_repo(ctx)
-    ctx.pm.install(["cuda-toolkit"])
+    try:
+        ctx.pm.install(["cuda-toolkit"])
+    except CommandError as exc:
+        # A new Fedora or Ubuntu gets its repo weeks before the toolkit is in it: that is no failure of ours.
+        known = any(text in exc.output for text in NOT_THERE)
+        if not known and not (system.verbose and not ctx.pm.available("cuda-toolkit")):
+            raise
+        ctx.state.put("cuda_not_there", time.time())
+        ctx.note(_not_there(ctx))
+        return
     _verify(ctx)
+
+
+def _not_there(ctx: Context) -> str:
+    return (
+        f"skipped cuda: NVIDIA has no CUDA toolkit for {ctx.facts.pretty} yet; "
+        "`dots apply` looks again once a week"
+    )
 
 
 def _repair(ctx: Context) -> None:

@@ -196,3 +196,20 @@ def test_version_before_anything_is_set_up(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("DOTSMITH_ENGINE", str(tmp_path / "engine"))
     assert launcher._from_wheel(["--version"]) == 0
     assert capsys.readouterr().out.startswith("dotsmith ") and not (tmp_path / "engine").exists()
+
+
+def test_update_shows_the_plan_with_the_new_code(repo, old, monkeypatch):
+    """The process that updated is still the old code, which may refuse a key in the new config."""
+    monkeypatch.setattr(
+        cli.repo, "update", lambda r: {"merged": 1, "from": "origin/main", "older_copy": False}
+    )
+    with pytest.raises(SystemExit):
+        _main(repo, "update")
+    assert old == [(["plan", "--config", str(layout.config_file(repo))], {cli.UPDATED: "1"})]
+
+
+def test_the_shipped_config_has_no_key_that_0_3_3_refuses():
+    """0.3.3 and older read the new config with their old code right after `dotsmith update`."""
+    import yaml
+
+    assert "updates" not in yaml.safe_load(layout.config_file(layout.REPO).read_text())

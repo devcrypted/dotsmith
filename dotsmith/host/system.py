@@ -148,7 +148,10 @@ def output(argv: Sequence[str], *, any_exit: bool = False) -> str:
     as dpkg-query, still print useful results when they fail for one argument).
     """
     try:
-        result = subprocess.run(list(argv), text=True, capture_output=True, check=False)
+        # No stdin: a question nobody can see would wait forever.
+        result = subprocess.run(
+            list(argv), text=True, capture_output=True, check=False, stdin=subprocess.DEVNULL
+        )
     except FileNotFoundError:
         return ""
     return result.stdout if result.returncode == 0 or any_exit else ""

@@ -614,6 +614,9 @@ def _repo_command(args: argparse.Namespace) -> int:
     except (repo.RepoError, ConfigError) as exc:
         _error(str(exc))
         return 1
+    except KeyboardInterrupt:
+        print("\ninterrupted")
+        return 130
     ok = result.get("ok", True) and all(c["ok"] for c in result.get("checks", []))
     if args.json:
         print(json.dumps(result, indent=2))
@@ -621,7 +624,11 @@ def _repo_command(args: argparse.Namespace) -> int:
         _print_repo_result(args.command, result)
     if args.command == "update" and result["merged"] and not args.json:
         print("\nWhat the update changes on this machine:")
-        return main(["plan"])
+        if (
+            python.usable()
+        ):  # by the new code: this process is still the old one, and may not know the new config
+            config = ["--config", str(args.config)] if args.config else []
+            python.start_again(["plan", *config], {UPDATED: "1"})
     return 0 if ok else 1
 
 
@@ -653,18 +660,22 @@ def _split(args: argparse.Namespace, upstream: str) -> int:
         if not onboard.confirm(tty, "Go on?"):
             return 2
     linked = bool(State(paths.state_file()).get("links", []))
-    result = split.split(REPO, upstream, paths.engine_dir())
+    code = 0
+
+    def relink() -> None:  # links in $HOME and the command itself still point at the old folder
+        nonlocal code
+        env = {**os.environ, "PYTHONPATH": str(paths.engine_dir())}
+        argv = [sys.executable, "-P", "-m", "dotsmith", "apply", "--yes", "--only", "links,hooks,dots,skill"]
+        code = subprocess.call(argv, env=env, stdout=sys.stderr if args.json else None)
+
+    result = split.split(REPO, upstream, paths.engine_dir(), *([relink] if linked else []))
     if args.json:
         print(json.dumps(result, indent=2))
     else:
         print(f"Done. Yours: {old}. The folder as it was: {result['backup']}")
         if result["push_failed"]:
             print(f"Not pushed yet: {result['push_failed']}\nWhen that is fixed: dotsmith save --push")
-    if linked:  # links in $HOME and the command itself still point at the old folder
-        env = {**os.environ, "PYTHONPATH": str(paths.engine_dir())}
-        argv = [sys.executable, "-P", "-m", "dotsmith", "apply", "--yes", "--only", "links,hooks,dots,skill"]
-        return subprocess.call(argv, env=env, stdout=sys.stderr if args.json else None)
-    return 0
+    return code
 
 
 def _print_repo_result(command: str, result: dict) -> None:
