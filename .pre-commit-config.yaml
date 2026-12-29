@@ -34,6 +34,7 @@ repos:
         alias: gitleaks-user
         name: secrets and PII in user/ (dots check)
         stages: [manual] # `dots check` and `dots save`: the user's layer, staged or not
+        always_run: true # or pre-commit skips it when nothing is staged
         pass_filenames: false
         entry: gitleaks dir --config .gitleaks.toml --redact --no-banner user
       - id: gitleaks

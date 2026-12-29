@@ -18,9 +18,11 @@ concurrency:
 
 jobs:
   checks:
+    if: github.repository == 'devcrypted/dotsmith' # a fork releases nothing
     uses: ./.github/workflows/ci.yml
 
   version:
+    if: github.repository == 'devcrypted/dotsmith'
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.look.outputs.version }}

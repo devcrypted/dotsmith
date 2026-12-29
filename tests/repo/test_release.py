@@ -47,6 +47,11 @@ def test_one_release_goes_out_in_order_and_each_step_waits_for_the_one_before(fl
     assert flow["concurrency"]["cancel-in-progress"] is False
 
 
+def test_a_fork_releases_nothing(flow):
+    for job in ("checks", "version"):  # every other job needs one of these
+        assert flow["jobs"][job]["if"] == "github.repository == 'devcrypted/dotsmith'"
+
+
 def test_a_rerun_carries_on(flow):
     jobs = flow["jobs"]
     assert jobs["pypi"]["steps"][-1]["with"]["skip-existing"] is True

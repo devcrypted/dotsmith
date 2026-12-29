@@ -2,7 +2,7 @@
 # so the command always runs this repo's code. ./install.sh still runs dotsmith straight from here.
 [project]
 name = "dotsmith"
-version = "0.3.1"
+version = "0.3.2"
 description = "One command for your machine: packages, apps, dotfiles and settings, from your own repo"
 readme = "README.md"
 license = "MIT"
