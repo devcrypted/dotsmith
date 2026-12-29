@@ -1,103 +1,153 @@
 #!/usr/bin/env bash
-# Bootstrap: make sure git, Python >= 3.11 and PyYAML exist, then hand over to dotsmith.
+# Set up this machine with dotsmith. Safe to run again.
 #
-#   ./install.sh [apply|plan|status|upgrade] [options]   # from a clone
-#   curl -fsSL https://dot.kamal.sh | bash          # fresh machine: clones first
-#   curl -fsSL https://dot.kamal.sh | bash -s -- plan --role server   # with arguments
+#   curl -fsSL https://dot.kamal.sh | bash                    # a new machine
+#   curl -fsSL https://dot.kamal.sh | bash -s -- plan         # with arguments: only preview
+#   ./install.sh [apply|plan|status|upgrade] [options]        # from a clone
 #
-# All real work lives in dotsmith/ (Python); see README.md and docs/usage.md.
+# From the web it installs what is missing (git, uv), then `dotsmith`, and starts it: dotsmith asks
+# which repo to use, shows the plan and asks before it changes anything (spec 0021). From a clone it
+# runs that clone's code with the system's Python. All real work lives in dotsmith/ (Python).
 set -euo pipefail
 
 REPO_URL="${DOTFILES_REPO:-https://github.com/devcrypted/dotsmith.git}"
 CLONE_DIR="${DOTFILES_DIR:-$HOME/.dotfiles}"
-OLD_CLONE_DIR="$HOME/dotfiles" # before spec 0011
+MACHINE_DIR="${DOTSMITH_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/dotsmith}"
+PACKAGE="${DOTSMITH_PACKAGE:-dotsmith}"              # tests install a local wheel
+OS_RELEASE="${DOTSMITH_OS_RELEASE:-/etc/os-release}" # tests describe another system
+UV_INSTALLER=https://astral.sh/uv/install.sh
 
 die() {
   printf 'error: %s\n' "$*" >&2
   exit 1
 }
 
-# Which folders a machine checks out is decided in one place, dotsmith/host/sparse.py (RUNTIME):
-# this script only gets the code far enough to ask it (specs 0018, 0020).
+say() { printf '==> %s\n' "$*"; }
+
+# Which folders a machine checks out is decided in one place, dotsmith/host/sparse.py (RUNTIME).
 sparse_checkout() {
   local repo="$1"
   git -C "$repo" sparse-checkout set dotsmith
   PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}" "$PY3" -m dotsmith.host.sparse "$repo"
 }
 
-# Clone only what a machine needs (spec 0018): full history, files on demand, and the runtime
-# folders checked out. Remember the repo for this machine (spec 0019).
-clone_sparse() {
-  git clone --filter=blob:none --sparse "$REPO_URL" "$CLONE_DIR"
-  sparse_checkout "$CLONE_DIR"
-  local home_dir="${DOTSMITH_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/dotsmith}"
-  if [[ ! -e "$home_dir/source.yaml" ]]; then
-    mkdir -p "$home_dir"
-    printf '# Which dotfiles repo this machine uses (spec 0019). Never in git; no secrets here.\nurl: "%s"\n' "$REPO_URL" >"$home_dir/source.yaml"
-    [[ "$CLONE_DIR" == "$HOME/.dotfiles" ]] || printf 'path: "%s"\n' "$CLONE_DIR" >>"$home_dir/source.yaml"
-  fi
-}
-
-as_root() { if [[ $EUID -eq 0 ]]; then "$@"; else sudo "$@"; fi; }
-
-# Debian family (apt) or Fedora family (dnf); anything else is not supported.
-package_manager() {
-  if [[ -r /etc/debian_version ]]; then
-    echo apt
-  elif command -v dnf >/dev/null && grep -qiE '^ID(_LIKE)?=.*fedora' /etc/os-release 2>/dev/null; then
-    echo dnf
+as_root() {
+  if [[ $EUID -eq 0 ]]; then
+    "$@"
+  elif command -v sudo >/dev/null; then
+    sudo "$@"
   else
-    die "only Debian/Ubuntu and Fedora based systems are supported"
+    die "sudo is not installed, so this can't run: $*
+Run that as root (su -c '...'), then run this again."
   fi
 }
 
-# Everything runs from main(), so `curl | bash` parses the whole script before running it.
-main() {
-  pm="$(package_manager)"
-  [[ $EUID -ne 0 || -z "${SUDO_USER:-}" ]] || die "run as your normal user, not with sudo"
+os_value() { (
+  # shellcheck disable=SC1090 # the system's own file
+  . "$OS_RELEASE" 2>/dev/null && printf '%s' "${!1:-}"
+) || true; }
 
+# True when version $1 is at least $2.
+at_least() { [[ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -1)" == "$2" ]]; }
+
+# Debian family (apt) or Fedora family (dnf). Anything else is refused before a change is made.
+package_manager() {
+  local id like version need="" found=""
+  id="$(os_value ID)" like="$(os_value ID_LIKE)" version="$(os_value VERSION_ID)"
+  case " $id $like " in
+    *" debian "* | *" ubuntu "*) found=apt ;;
+    *" fedora "*) found=dnf ;;
+  esac
+  case "$id" in
+    debian) need=12 ;;
+    ubuntu) need=24.04 ;;
+    linuxmint) need=22 ;;
+    fedora) need=42 ;;
+  esac
+  if [[ -z "$found" ]] || { [[ -n "$need" && -n "$version" ]] && ! at_least "$version" "$need"; }; then
+    die "$(os_value PRETTY_NAME) is not supported. dotsmith needs Debian 12, Ubuntu 24.04, Linux Mint 22 or Fedora 42, or newer. Nothing was changed."
+  fi
+  echo "$found"
+}
+
+install_packages() {
+  local pm="$1"
+  shift
+  say "Installing $*"
+  if [[ $pm == apt ]]; then
+    as_root apt-get update -qq || die "apt could not update its lists: check the network, then run this again"
+    as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" >/dev/null ||
+      die "apt could not install: $*"
+  else
+    as_root dnf install -y -q "$@" >/dev/null || die "dnf could not install: $*"
+  fi
+}
+
+# --- from the web -------------------------------------------------------------------------------
+
+install_uv() {
+  command -v uv >/dev/null && return
+  say "Installing uv"
+  local script
+  script="$(curl -fsSL "$UV_INSTALLER")" ||
+    die "could not download $UV_INSTALLER: check the network (behind a proxy, set https_proxy), then run this again"
+  UV_NO_MODIFY_PATH=1 sh -c "$script" >/dev/null || die "the uv installer failed"
+  command -v uv >/dev/null || die "uv was installed, but not in ~/.local/bin"
+}
+
+# Unattended (or with nobody to ask), the project's own repo is the default, unless one was chosen.
+needs_repo() {
+  [[ -z "${DOTFILES_REPO:-}" && ! -e "$MACHINE_DIR/source.yaml" ]] || return 1
+  local arg yes=no
+  for arg in "$@"; do
+    case "$arg" in
+      --repo | --repo=*) return 1 ;;
+      -y | --yes) yes=yes ;;
+    esac
+  done
+  [[ $yes == yes ]]
+}
+
+from_web() {
+  local pm="$1"
+  shift
+  export PATH="$HOME/.local/bin:$PATH"
+  local missing=()
+  command -v git >/dev/null || missing+=(git)
+  command -v curl >/dev/null || missing+=(curl ca-certificates)
+  ((${#missing[@]} == 0)) || install_packages "$pm" "${missing[@]}"
+  install_uv
+
+  # Keep a dotsmith that belongs to a working clone: `dotsmith apply` looks after that one itself.
+  if [[ ! -x "$HOME/.local/bin/dotsmith" || ! -f "$CLONE_DIR/dotsmith/__main__.py" || ! -f "$CLONE_DIR/config/config.yaml" ]]; then
+    say "Installing dotsmith"
+    uv tool install --quiet --force --refresh-package dotsmith "$PACKAGE" || die "uv could not install dotsmith (see above)"
+  fi
+
+  if needs_repo "$@"; then set -- "$@" --repo "$REPO_URL"; fi
+  # stdin is this script, so questions are asked on the terminal itself, when there is one.
+  if { : </dev/tty; } 2>/dev/null; then exec "$HOME/.local/bin/dotsmith" "$@" </dev/tty; fi
+  exec "$HOME/.local/bin/dotsmith" "$@" </dev/null
+}
+
+# --- from a clone -------------------------------------------------------------------------------
+
+from_clone() {
+  local pm="$1" repo="$2"
+  shift 2
   # The distro's Python, which is where apt installs python3-yaml. A `python3` earlier on
   # PATH (mise, pyenv, conda) usually lacks PyYAML, so only fall back to it if needed.
   PY3=/usr/bin/python3
   [[ -x "$PY3" ]] || PY3="$(command -v python3 || echo /usr/bin/python3)"
-
-  missing=()
-  command -v git >/dev/null || missing+=(git)
-  if ! "$PY3" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
-    missing+=(python3)
-  fi
-  yaml_package=python3-yaml
+  local missing=() yaml_package=python3-yaml
   [[ $pm == apt ]] || yaml_package=python3-pyyaml
+  command -v git >/dev/null || missing+=(git)
+  "$PY3" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null || missing+=(python3)
   "$PY3" -c 'import yaml' 2>/dev/null || missing+=("$yaml_package")
   if ((${#missing[@]})); then
-    echo "Installing bootstrap packages: ${missing[*]}"
-    if [[ $pm == apt ]]; then
-      as_root apt-get update -qq
-      as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${missing[@]}" >/dev/null
-    else
-      as_root dnf install -y -q "${missing[@]}" >/dev/null
-    fi
+    install_packages "$pm" "${missing[@]}"
     PY3=/usr/bin/python3
-    "$PY3" -c 'import sys; sys.exit(sys.version_info < (3, 11))' ||
-      die "Python 3.11+ is required (Debian 12 / Ubuntu 24.04 / Fedora 40 or newer)"
     "$PY3" -c 'import yaml' 2>/dev/null || die "$yaml_package is installed but $PY3 can't import it"
-  fi
-
-  # Run from the clone this script lives in. Piped from curl there is no script file:
-  # use (or make) the clone in $CLONE_DIR.
-  here=""
-  if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
-    here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  fi
-  if [[ -n "$here" && -f "$here/dotsmith/__main__.py" ]]; then
-    repo="$here"
-  else
-    if [[ ! -e "$CLONE_DIR" && -d "$OLD_CLONE_DIR/.git" && -z "${DOTFILES_DIR:-}" ]]; then
-      echo "Moving $OLD_CLONE_DIR to $CLONE_DIR (links are repaired by this run)"
-      mv "$OLD_CLONE_DIR" "$CLONE_DIR"
-    fi
-    [[ -d "$CLONE_DIR/.git" ]] || clone_sparse
-    repo="$CLONE_DIR"
   fi
 
   # A sparse clone made before the layout of spec 0020 lacks dotsmith/ after a `git pull`:
@@ -112,11 +162,28 @@ main() {
     git -C "$repo" pull --ff-only --quiet 2>/dev/null ||
       echo "note: could not fast-forward $repo (local changes or no upstream); using it as is" >&2
   fi
+  PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}" exec "$PY3" -m dotsmith "$@"
+}
+
+# Everything runs from main(), so `curl | bash` parses the whole script before running it.
+main() {
+  [[ $EUID -ne 0 || -z "${SUDO_USER:-}" ]] || die "run as your normal user, not with sudo"
+  local pm here=""
+  pm="$(package_manager)"
 
   # A setup link (spec 0014): the Worker adds `DOT_LINK='…'` as the script's second line. It
   # goes first, so flags typed after `bash -s --` still win.
   if [[ -n "${DOT_LINK:-}" ]]; then set -- --link "$DOT_LINK" "$@"; fi
-  PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}" exec "$PY3" -m dotsmith "$@"
+
+  # Piped from curl there is no script file.
+  if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
+    here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  fi
+  if [[ -n "$here" && -f "$here/dotsmith/__main__.py" ]]; then
+    from_clone "$pm" "$here" "$@"
+  else
+    from_web "$pm" "$@"
+  fi
 }
 
 main "$@"

@@ -10,9 +10,11 @@ install the `dots` task makes, it just runs the CLI. Standard library only until
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from dotsmith.commands import repo
@@ -59,6 +61,10 @@ def _terminal() -> bool:
     return sys.stdin.isatty() and sys.stdout.isatty()
 
 
+def _today() -> str:
+    return datetime.now().strftime("%Y%m%d-%H%M%S")
+
+
 def _ask(question: str) -> str:
     return input(question + " ").strip().lower()
 
@@ -103,20 +109,37 @@ def _from_wheel(args: list[str]) -> int:
     if {"-h", "--help", "--version"} & set(args):
         print(HELP.format(url=project_url() or "the dotsmith project"), end="")
         return 0
-    if folder.exists() and any(folder.iterdir()):
-        return _error(
-            f"{folder} exists but is not a dotsmith checkout (no {layout.CONFIG}/); not cloning into it"
-        )
     if not shutil.which("git"):
         return _error("git is not installed: install it (apt install git / dnf install git) and rerun")
     args, ref = _take_flag(args, "--ref")
     args, repo_url = _take_flag(args, "--repo")
-    url, create = repo_url or known_url(), False
+    yes = bool({"-y", "--yes"} & set(args))
+    if _halfway(folder):
+        return _finish_clone(folder, args)
+    replaced = ""  # the origin of an older clone set aside: never cloned again
+    home_clone = Path.home() / "dotfiles"  # where the older installer put it
+    older = [folder]
+    if folder == Path.home() / ".dotfiles":
+        older.append(home_clone)
+    for old in older:
+        if _is_older(old):
+            done = _set_aside(old, yes)
+            if isinstance(done, int):
+                return done
+            replaced = replaced or done
+    if folder.exists() and any(folder.iterdir()):
+        return _error(
+            f"{folder} exists but is not a dotsmith checkout (no {layout.CONFIG}/); not cloning into it"
+        )
+    known = known_url()
+    if replaced and known and repo._same(known, replaced):
+        known = project_url() if yes else ""
+    url, create = repo_url or known, False
     shown = str(folder).replace(str(Path.home()), "~", 1)
     if url:
         if not URL_OK.match(url):
             return _error(f"{url!r} is not a clone URL dotsmith accepts (https://, git@host:path or file://)")
-        if not ({"-y", "--yes"} & set(args)):
+        if not yes and not repo_url:
             if not _terminal():
                 return _error(f"no dotfiles at {shown}: run `dotsmith --yes <command>` to clone {url} there")
             if _ask(f"No dotfiles at {shown}. Clone {url} there? [Y/n]") not in ("", "y", "yes"):
@@ -133,11 +156,18 @@ def _from_wheel(args: list[str]) -> int:
         url, create = chosen
     if not URL_OK.match(url):
         return _error(f"{url!r} is not a clone URL dotsmith accepts (https://, git@host:path or file://)")
+    name = "" if not create else _copy_name()
     code = _clone(url, folder, ref, partial=not create)
     if code:
         return code
+    if not layout.config_file(folder).is_file():
+        shutil.rmtree(folder, ignore_errors=True)  # we just made it
+        return _error(
+            f"{url} has an older layout (no {layout.CONFIG}/), which this version can't use. "
+            "Choose the project's repo or make a new copy of it; nothing was set up"
+        )
     if create:
-        code = _make_copy(folder, url)
+        code = _make_copy(folder, url, name)
         if code:
             shutil.rmtree(folder, ignore_errors=True)  # we just made it: a half-set-up clone would be reused
             return code
@@ -147,6 +177,89 @@ def _from_wheel(args: list[str]) -> int:
     except (ValueError, OSError) as exc:
         print(f"warning: could not remember the repo ({exc})", file=sys.stderr)
     return _rerun(folder, args)
+
+
+def _run_git(folder: Path, *argv: str) -> str | None:
+    """git's output, or None when it failed."""
+    done = subprocess.run(["git", *argv], cwd=folder, capture_output=True, text=True, check=False)
+    return done.stdout if done.returncode == 0 else None
+
+
+def _halfway(folder: Path) -> bool:
+    """A clone in today's layout whose folders were never checked out (a run that was cut short)."""
+    if not (folder / ".git").exists():
+        return False
+    entry = layout.config_file(folder).relative_to(folder).as_posix()
+    return bool(_run_git(folder, "ls-tree", "--name-only", "HEAD", "--", entry))
+
+
+def _finish_clone(folder: Path, args: list[str]) -> int:
+    print(f"Finishing the setup of {folder}, which was cut short.")
+    try:
+        sparse.apply(folder)
+    except sparse.SparseError as exc:
+        return _error(str(exc))
+    if not layout.config_file(folder).is_file():
+        return _error(f"{folder} is missing files it tracks: see `git -C {folder} status`")
+    origin = (_run_git(folder, "remote", "get-url", "origin") or "").strip()
+    if not known_url() and URL_OK.match(origin):
+        paths.write_source(origin, str(folder) if folder != Path.home() / ".dotfiles" else "")
+    return _rerun(folder, args)
+
+
+def _is_older(folder: Path) -> bool:
+    """A clone from before the current layout: the installer and config.yaml both at its root."""
+    if not (folder / ".git").exists():
+        return False
+    marks = [layout.installer(folder).name, layout.config_file(folder).name]
+    found = _run_git(folder, "ls-tree", "--name-only", "HEAD", "--", *marks) or ""
+    return sorted(found.split()) == sorted(marks)
+
+
+def _unsaved(folder: Path) -> list[str]:
+    """Work that exists only in this clone: edits, new files, stashes, commits on no remote."""
+    out = (_run_git(folder, "status", "--porcelain") or "").splitlines()
+    out += (_run_git(folder, "stash", "list") or "").splitlines()
+    unpushed = _run_git(folder, "log", "--oneline", "--branches", "HEAD", "--not", "--remotes")
+    out += (unpushed or "").splitlines()
+    return out
+
+
+def _set_aside(folder: Path, yes: bool) -> str | int:
+    """Rename an older clone so a new one can take its place. Returns its origin, or an exit code."""
+    unsaved = _unsaved(folder)
+    if unsaved:
+        listed = "".join(f"\n  {line}" for line in unsaved[:20])
+        return _error(
+            f"{folder} is from an older version and holds work that is saved nowhere else:{listed}\n"
+            "Commit and push it (or move it away), then rerun. Nothing was changed"
+        )
+    backup = Path.home() / f".dotfiles.old-{_today()}"
+    while backup.exists():
+        backup = backup.with_name(backup.name + "-2")
+    if not yes:
+        if not _terminal():
+            return _error(f"{folder} is from an older version: rerun with --yes to keep it as {backup}")
+        question = f"{folder} is from an older version. Keep it as {backup} and set up a new one? [Y/n]"
+        if _ask(question) not in ("", "y", "yes"):
+            return _error("nothing was changed")
+    origin = (_run_git(folder, "remote", "get-url", "origin") or "").strip()
+    folder.rename(backup)
+    print(f"Kept the older {folder} as {backup}")
+    return origin
+
+
+def _copy_name() -> str:
+    """A name for the private copy that is free on the user's GitHub account."""
+    while True:
+        name = _ask("Name for your private GitHub repo [dotfiles]:") or "dotfiles"
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", name):
+            print("Use letters, digits, dots, dashes and underscores.")
+            continue
+        found = subprocess.run(["gh", "repo", "view", name], capture_output=True, check=False)
+        if found.returncode != 0:
+            return name
+        print(f"You already have a repo called {name}: choose another name.")
 
 
 def _choose() -> tuple[str, bool] | int:
@@ -169,10 +282,10 @@ def _choose() -> tuple[str, bool] | int:
     return _error("nothing was cloned")
 
 
-def _make_copy(folder: Path, upstream: str) -> int:
+def _make_copy(folder: Path, upstream: str, name: str) -> int:
     """Your own private GitHub copy of the project, as `origin` (the project stays `upstream`)."""
     try:
-        repo.init(folder, upstream=upstream, private=True)
+        repo.init(folder, upstream=upstream, private=True, name=name)
     except repo.RepoError as exc:
         return _error(f"{exc}. Run `gh auth login`, then `dotsmith init --private` in {folder}")
     return 0
