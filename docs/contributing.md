@@ -26,7 +26,7 @@ scope needs the docs its spec lists, and a `tdd` scope needs a changed test; wai
   website's `node --test`, so the installer and the page always agree.
 - **Every hardware type × every distro** (`tests/dotsmith/**/test_hardware_matrix.py`): with a profile that
   asks for everything, nothing the rules forbid is kept, and every drop is explained.
-- **Full installs** in containers for Ubuntu 24.04/26.04, Debian 12/13 and Fedora 42/43 (CI e2e).
+- **Full installs** in containers for Ubuntu 24.04/26.04, Debian 12/13 and Fedora 42/43/45 (CI e2e).
 
 ## On real hardware
 

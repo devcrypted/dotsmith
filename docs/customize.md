@@ -1,0 +1,125 @@
+# Customize
+
+Two places, never mixed. **Your repo** (`~/.dotfiles`) holds everything you want on every machine; you only
+change its `user/` folder. **`~/.config/dotsmith/`** holds what must stay off git: your git name and email,
+this machine's answers and exceptions.
+
+## The short way
+
+```bash
+dots search video             # find an app
+dots add vlc                  # add it; dots remove vlc takes it out
+dots edit ~/.config/ghostty/config.ghostty   # change a file that dotsmith manages
+dots adopt ~/.config/htop     # keep a config file you already have
+dots plan && dots apply       # look, then change this machine
+dots save --push              # check for secrets, commit, back up to your repo
+```
+
+## Your layer
+
+| In `user/` | What |
+| --- | --- |
+| `config.yaml` | Your settings for all your machines. Same keys as [`config/config.yaml`](../config/config.yaml), where each one is explained |
+| `modules/<name>/` | Your dotfiles. A file here replaces the shared one at the same path |
+| `presets/` | Your own presets |
+| `skills/` | Your own skills for AI assistants |
+
+```yaml
+# user/config.yaml
+aliases: {gs: git status}
+apps: {zed: null}            # null takes out something shared
+shells: {default: zsh}
+```
+
+The project never puts files in `user/`, so `dots update` brings its improvements in without conflicts.
+`dots init --private` turns a read-only copy into your own private GitHub repo.
+
+## One machine only
+
+`dots setup` asks this machine's questions again. For anything else, use
+`~/.config/dotsmith/config.local.yaml`. It is merged last, and `null` removes a key:
+
+```yaml
+shells: {default: bash}          # keep bash as the login shell
+tools: {atuin: null}             # don't install atuin here
+upgrade: false                   # no full system upgrade on the first run
+swap: {enabled: false}           # don't create a swap file (or: {size: 8G})
+harden: {skip: [firewall]}       # Mint: leave ufw alone
+snapshots: {exclude: null}       # don't move folders into btrfs subvolumes
+```
+
+Or for one run: `dots apply --skip btrfs,nvidia` or `--only links,mise`.
+
+## Presets
+
+A preset is a ready-made starting profile in `config/presets/<name>.yaml`: the shipped ones are `kamal`
+(the owner's own), `minimal-server`, `fullstack-developer`, `ai-engineer` and `devops-engineer`. On
+a first run with a terminal the installer lists them next to *Customize*; after you pick one it asks
+only what the preset leaves open, then your git name and email, then "Change anything?".
+
+```bash
+dots --preset fullstack-developer            # pick one by name
+dots --preset ./my-preset.yaml               # or from a file
+dots --preset fullstack-developer -y         # no questions at all
+dots --preset fullstack-developer --persona node,k8s   # flags win over the preset
+dots --preset none                           # leave the preset behind
+```
+
+A preset sits between `config.yaml` and your own answers: `config.yaml` < preset < `profile.yaml`
+< `config.local.yaml`. `profile.yaml` keeps the preset's name and only the answers that differ
+from it, so improving a preset (`git pull`) reaches your machine and your own choices are never
+overwritten. Private presets go in `~/.config/dotsmith/presets/`. On Windows:
+`windows\install.ps1 -Preset fullstack-developer` (its personas; `-Persona` still wins). To write
+or share one, see [docs/managing.md](managing.md#adding-a-preset).
+
+## Personas
+
+A persona is a named toolset in `config.yaml`. Every machine gets the base (shell, git,
+editor, terminal tools); personas add what the machine is for, and they combine.
+
+| Persona | Adds |
+| --- | --- |
+| `node` | Node.js LTS, pnpm, Wrangler, Supabase CLI, Doppler CLI, Claude Code, Docker |
+| `python` | Latest Python, uv |
+| `k8s` | kubectl, kind, Helm, Terraform, their aliases, Docker |
+| `ai` | Claude Code, opencode, Cline, herdr, rtk |
+| `azure` | Azure CLI, PowerShell |
+
+Change them later with `dots setup` or `--persona a,b` (`--persona none` for the
+base only). Dropping a persona uninstalls its mise tools. To add or edit one, see
+[docs/managing.md](managing.md#adding-a-persona).
+
+## App bundles and categories
+
+Apps come in ready-made **bundles**, asked on the first run (`--bundles essentials,creator`):
+
+| Bundle | What |
+| --- | --- |
+| `essentials` (default) | Browser, passwords, snapshots, VPN, chat and notes |
+| `developer` (default) | Editors, terminal, containers and cloud tools |
+| `creator` | Image, video and audio editing, screen recording |
+| `gaming` | Steam, game launchers, Proton versions, performance tools, Discord |
+
+Every app also has one of nine categories (browsers, development, terminals & editors,
+containers & cloud, communication, productivity & notes, media & graphics, system & security, AI),
+for browsing on [dot.kamal.sh](https://dot.kamal.sh). Add single apps with `dotsmith add vlc` or
+`--add-apps vlc,slack`; leave one out with `--skip-apps`. The list: `apps` in config.yaml.
+
+## Setup links
+
+A setup is one link: open it in a browser to see the choices, or install them with
+`curl -fsSL "<link>" | bash` (Windows: `irm "<link>" | iex`). For example:
+`https://dot.kamal.sh/?preset=fullstack-developer&bundles=essentials,gaming&apps=+vlc,-zed&set.prompt=builtin`.
+
+| Key | Values |
+| --- | --- |
+| `preset`, `role`, `harden`, `wm` | a preset name; `desktop`/`server`; `none`/`standard`/`aggressive`; `none`/`sway` |
+| `gpu`, `docker`, `heavy` | `0`/`1` (for `gpu` also a GPU type: `nvidia`, `nvidia-legacy`, `amd`, `intel`, `none`) |
+| `personas`, `bundles` | names, comma-separated, or `none` |
+| `apps` | `+name` adds, `-name` leaves out, e.g. `apps=+vlc,-zed` |
+| `os`, `hybrid`, `arch`, `machine` | the hardware the link was made for; this machine's own wins, and the run says what differed |
+| `set.<setting>` | `snapshots.keep.*`, `btrfs.balance`, `swap.enabled`, `swap.size`, `nvidia.flavor`, `nvidia.container_toolkit`, `nvidia.cuda`, `shells.default`, `prompt` |
+
+A link can't set anything else: no user details, sudo, repos, URLs, paths or free text, and any
+other character stops it before anything runs. Its settings are kept in
+`~/.config/dotsmith/profile.yaml`; flags you type still win (`--link QUERY` passes one by hand).

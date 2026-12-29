@@ -21,7 +21,7 @@ and `tools/` (maintenance). A fact lives in exactly one place; everything else l
 | `config` | `config/` | data | free | `tests/config/` | `config:` |
 | `user` | `user/` | data | free | `tests/config/` | `user:` |
 | `tests` | `tests/` | quality | spec | `tests/repo/` | `tests:` |
-| `docs` | `docs/`, `README.md` | knowledge | free | `tests/repo/` | `docs:` |
+| `docs` | `docs/`, `README.md`, `CHANGELOG.md` | knowledge | free | `tests/repo/` | `docs:` |
 | `agents` | `.claude/`, `AGENTS.md`, `CLAUDE.md` | agents | spec | `tests/repo/` | `agents:` |
 | `repo` | `.github/`, `.vscode/`, `.dockerignore`, `.editorconfig`, `.gitignore`, `.gitleaks.toml`, `.gitleaksignore`, `.markdownlint.yaml`, `.pre-commit-config.yaml`, `.shellcheckrc`, `pyproject.toml`, `uv.lock`, `LICENSE` | repo | spec | `tests/repo/` | `repo:` |
 

@@ -45,8 +45,8 @@ in the public `config.yaml`:
 | Question | Default | Effect |
 | --- | --- | --- |
 | Desktop or server? | desktop when a desktop session or display manager exists (not WSL) | A server gets no `when: [desktop]` apps and no fonts. |
-| App bundles? | `essentials`, `developer` | The apps of each chosen bundle ([list](usage.md#app-bundles-and-categories)), plus `--add-apps`, minus `--skip-apps`. |
-| Personas? | none | Adds each selected persona's packages, mise tools, apps, modules and aliases ([list](usage.md#personas)). A persona that needs Docker installs it, so that question is skipped. |
+| App bundles? | `essentials`, `developer` | The apps of each chosen bundle ([list](customize.md#app-bundles-and-categories)), plus `--add-apps`, minus `--skip-apps`. |
+| Personas? | none | Adds each selected persona's packages, mise tools, apps, modules and aliases ([list](customize.md#personas)). A persona that needs Docker installs it, so that question is skipped. |
 | NVIDIA driver and CUDA? | yes; not asked without an NVIDIA GPU | `nvidia`, `cuda` and `when: [gpu]` apps. |
 | Docker? | yes on a desktop with 4 GB+ RAM, no on a server | `docker` and `when: [docker]` apps. |
 | Heavy apps? | yes on a desktop with 8 GB+ RAM, no on a server | `when: [heavy]` apps. |
@@ -55,7 +55,7 @@ in the public `config.yaml`:
 | Set up a tiling window manager? | `none`; only asked on a desktop (elsewhere `none`) | `sway` for the `sway` task; `none` sets nothing up. |
 | Give your AI assistants the dotsmith skill? | yes; only asked when an AI tool is found (`--ai-skill` / `--no-ai-skill`) | The `skill` task ([AI assistants](usage.md#ai-assistants)). |
 
-A preset (`--preset NAME`, see [docs/usage.md](usage.md#presets)) answers some of these in advance; those are
+A preset (`--preset NAME`, see [docs/customize.md](customize.md#presets)) answers some of these in advance; those are
 not asked again, and `profile.yaml` keeps `preset:` plus only the answers that differ from it.
 
 `./install.sh setup` asks again with the saved answers as defaults. When a newer version of
@@ -146,3 +146,33 @@ everything by hand.
   nothing else.
 - **Supported:** Debian 12+, Ubuntu 24.04+ and derivatives (Linux Mint, Pop!_OS, WSL Ubuntu).
   Windows setup is separate, in [`windows/`](../windows/install.ps1).
+
+## Snapshots and disk space
+
+Timeshift (Debian family) or Snapper (Fedora) keeps 2 weekly and 1 monthly snapshot by
+default (`snapshots.keep`). On a btrfs root, the folders that churn the most (Docker
+images, Flatpak, package caches, logs, VM disks) live in their own subvolumes, so
+snapshots stay small. A monthly balance gives back space btrfs keeps allocated in
+half-empty chunks. `dots plan` lists each folder it will move; take a snapshot
+afterwards, because older snapshots still hold the old data until they expire or are
+deleted. Settings and per-machine switches: `snapshots` and `btrfs` in `config.yaml`.
+
+## Linux Mint (Cinnamon)
+
+On a desktop running Linux Mint with Cinnamon, the setup asks whether to apply the
+saved desktop look. If yes, the `cinnamon` task brings over the desktop itself: panel layout and applets, themes, icons, cursor, shortcuts,
+gestures and Nemo settings (see `cinnamon:` in `config.yaml`). Other distros and
+desktops, and servers, skip it. After changing the desktop through System Settings:
+
+```bash
+dotsmith/scripts/mint/cinnamon-capture.sh   # saves it into config/desktop/cinnamon/; review with git diff
+```
+
+On Mint, `dots apply` also debloats and hardens the machine (the `harden` task) at
+the level its profile chose: `standard`, `aggressive` or `none`. It removes
+preinstalled apps you don't use (never anything that would take Mint or Cinnamon with
+it), purges crash reporters, turns on the firewall, applies kernel and network sysctl
+hardening, hardens sshd, and cleans caches, old configs and logs. `dots plan`
+lists every change first; take a Timeshift snapshot before the first run. Change the
+level with `dots setup`, or skip sections everywhere with `harden.skip` in
+`config.yaml`. The script also works on its own: `dotsmith/scripts/mint/harden.sh --help`.
