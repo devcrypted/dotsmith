@@ -3,6 +3,12 @@
 What changed for users, newest first. A new version here and in `pyproject.toml` releases the package,
 the website and the GitHub release together ([how](docs/managing.md#releasing)).
 
+## 0.3.3
+
+- **The website shows what you can choose.** Pick your exact system, then go through the groups beside the
+  command: starting point, toolsets, apps, options, hardware, advanced. Nothing is hidden, settings have plain
+  names, and for Windows it lists the apps you get. Existing links still work.
+
 ## 0.3.2
 
 - **Your repo holds only what is yours:** `config.yaml`, `modules/`, `presets/` and a short README.
