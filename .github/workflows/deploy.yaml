@@ -1,30 +1,58 @@
 name: deploy
 
-# Pushing a tag vX.Y.Z publishes that version of `dotsmith` to PyPI (spec 0018) after a person approves
-# the `pypi` environment. Trusted Publishing: PyPI trusts this workflow by identity,
-# so no token is stored anywhere. One-time setup is in docs/managing.md#releasing.
+# One release for everything (spec 0022). A push to `main` with a new `version` in pyproject.toml is
+# tested, then released in this order: PyPI, the git tag, the website, the GitHub release. A version
+# that is already released only runs the tests. After a failure, "Re-run failed jobs" carries on.
+# PyPI trusts this workflow by identity (Trusted Publishing), so it has no stored token. One-time
+# setup is in docs/managing.md#releasing.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
 
 permissions:
   contents: read
 
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
 jobs:
-  build:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  version:
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.look.outputs.version }}
+      ref: ${{ steps.look.outputs.ref }}
+      todo: ${{ steps.look.outputs.todo }}
     steps:
       # Actions are pinned to commits (Dependabot keeps them current).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - name: The tag must be the version in pyproject.toml
+      - id: look
+        name: Is this version released already?
+        env: {GH_TOKEN: "${{ github.token }}"}
         run: |
-          version="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
-          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME is not pyproject.toml's version v$version"; exit 1; }
+          version="$(python3 -m tools.release version)"
+          # Half released: go on from the tagged commit, not from what was pushed since.
+          tagged="$(git ls-remote origin "refs/tags/v$version" | cut -f1)"
+          todo=true
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then todo=false; fi
+          { echo "version=$version"; echo "ref=${tagged:-$GITHUB_SHA}"; echo "todo=$todo"; } | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: [checks, version]
+    if: needs.version.outputs.todo == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {ref: "${{ needs.version.outputs.ref }}", persist-credentials: false}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv build --out-dir dist
       - name: What is being released
         run: |
+          python3 -m tools.release notes
           python3 -m zipfile -l dist/*.whl
           tar -tzf dist/*.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -33,7 +61,7 @@ jobs:
   pypi:
     needs: build
     runs-on: ubuntu-24.04
-    # Add a required reviewer to this environment in the repo settings: that is the approval step.
+    # A required reviewer on this environment (repo settings) makes a release wait for a person.
     environment: {name: pypi, url: "https://pypi.org/p/dotsmith"}
     permissions:
       id-token: write
@@ -41,3 +69,62 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: {name: dist, path: dist/}
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with: {skip-existing: true}
+
+  tag:
+    needs: [version, pypi]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v${{ needs.version.outputs.version }}
+      REF: ${{ needs.version.outputs.ref }}
+    steps:
+      - name: Tag the released commit, unless it is tagged
+        run: |
+          if [ -z "$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" "refs/tags/$TAG")" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$REF"
+          fi
+
+  website:
+    needs: [version, tag]
+    runs-on: ubuntu-24.04
+    environment: {name: website, url: "https://dot.kamal.sh"}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {ref: "${{ needs.version.outputs.ref }}", persist-credentials: false}
+      - name: Deploy the page and the install URL
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Set the CLOUDFLARE_API_TOKEN secret and the CLOUDFLARE_ACCOUNT_ID variable (docs/managing.md#releasing), then re-run this job"
+            exit 1
+          fi
+          npx --yes wrangler@4.177.0 deploy --var "VERSION:$VERSION"
+      - name: Is it live?
+        run: python3 -m tools.live_check "$VERSION"
+
+  release:
+    needs: [version, website]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {ref: "${{ needs.version.outputs.ref }}", persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: dist, path: dist/}
+      - name: Publish the GitHub release with this version's changelog entry
+        run: |
+          python3 -m tools.release notes >notes.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file notes.md dist/*
