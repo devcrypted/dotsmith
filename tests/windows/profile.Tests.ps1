@@ -20,7 +20,7 @@ Describe 'dots on Windows' {
     It 'previews with plan and status' {
         dots plan
         dots status
-        Get-Content $script:Calls | Should -Be @('install.ps1 -ListPackages', 'install.ps1 -ListPackages')
+        Get-Content $script:Calls | Should -Be @('install.ps1 -Plan', 'install.ps1 -Plan')
     }
 
     It 'applies by default and passes options through' {

@@ -30,9 +30,12 @@
     Safe to rerun: installed packages are skipped (never upgraded), enabled features
     and existing distros are left alone, and hardening runs again only when
     harden.ps1 or the answers change (or with -RerunHarden).
-    Run from an elevated Windows PowerShell.
+    It asks for Administrator rights itself, shows what it will change and asks before it starts
+    (-Yes skips the questions). After a restart it goes on once, at your next sign-in, and starts
+    the Linux setup inside Ubuntu (spec 0021).
 .EXAMPLE
     .\windows\install.ps1
+    .\windows\install.ps1 -Plan                # preview; changes nothing, needs no admin
     .\windows\install.ps1 -Setup               # answer the questions again
     .\windows\install.ps1 -SkipWsl -SkipHarden
     .\windows\install.ps1 -Yes                 # don't ask: harden with the defaults
@@ -53,8 +56,15 @@ param(
     [switch]$RerunHarden,
     # Ask the machine questions again.
     [switch]$Setup,
-    # Don't ask: use saved answers, or the defaults on a first run.
+    # Don't ask: use saved answers, or the defaults on a first run, and apply without confirming.
+    # It never restarts Windows by itself.
     [switch]$Yes,
+    # Show what would change, then exit. Changes nothing, needs no admin.
+    [switch]$Plan,
+    # Only the last step, the Linux setup inside WSL. Used after a restart.
+    [switch]$Resume,
+    # Internal: who asked for Administrator rights, to notice when another account gave them.
+    [string]$ForUser,
     # Toolsets from personas.json to install on top of the base list; "none" for the base only.
     [string[]]$Persona,
     # A starting point from presets.json (e.g. fullstack-developer): its personas, unless -Persona
@@ -94,10 +104,11 @@ if ($Link) {
 }
 $RepoUrl = 'https://github.com/devcrypted/dotsmith'
 $RawBase = 'https://raw.githubusercontent.com/devcrypted/dotsmith/main'
+$InstallUrl = 'https://dot.kamal.sh'
 $StateDir = [IO.Path]::Combine("$env:ProgramData", 'dotsmith')  # Combine: tests run on Linux, without ProgramData
 # One local folder (spec 0019): an install from before moves from %ProgramData%\dotfiles, once, never over an existing one.
 $OldStateDir = [IO.Path]::Combine("$env:ProgramData", 'dotfiles')
-if ((Test-Path -LiteralPath $OldStateDir) -and -not (Test-Path -LiteralPath $StateDir)) {
+if (-not $Plan -and (Test-Path -LiteralPath $OldStateDir) -and -not (Test-Path -LiteralPath $StateDir)) {
     Move-Item -LiteralPath $OldStateDir -Destination $StateDir
     Write-Host "note: moved $OldStateDir to $StateDir"
 }
@@ -105,11 +116,121 @@ $ProfileFile = Join-Path $StateDir 'profile.json'
 $ConfigFile = Join-Path $StateDir 'config.json'
 $StateFile = Join-Path $StateDir 'state.json'
 
-$listOnly = $ListPackages -or $ListHarden
+# --- Starting itself again, and the Linux half (spec 0021) ---------------------------
+# This script's own command line: from its file, or downloaded again when it came through iex.
+function Get-RelaunchCommand([string]$ScriptPath, [hashtable]$Bound) {
+    $quote = { param($Text) "'" + ([string]$Text).Replace("'", "''") + "'" }
+    $start = if ($ScriptPath) { '& ' + (& $quote $ScriptPath) } else { "& ([scriptblock]::Create((irm '$InstallUrl/windows')))" }
+    $parts = @($start)
+    foreach ($name in $Bound.Keys | Sort-Object) {
+        $value = $Bound[$name]
+        if ($value -is [switch]) { if ($value) { $parts += "-$name" } }
+        else { $parts += "-$name " + (@($value | ForEach-Object { & $quote $_ }) -join ',') }
+    }
+    return $parts -join ' '
+}
+
+# What to run inside Ubuntu: the same one command as on any Linux machine.
+function Get-LinuxCommand([string]$Link, [switch]$Yes) {
+    $url = "$InstallUrl/linux"
+    if ($Link) { $url += "?$Link" }
+    $command = "curl -fsSL '$url' | bash"
+    if ($Yes) { $command += ' -s -- --yes' }
+    return $command
+}
+
+# What a run will do, one line per part.
+function Get-PlanLine([string[]]$Package, [switch]$Config, [switch]$Wsl, [string]$Distro, [string]$HardenLevel) {
+    if ($Package) { "  + apps, if missing ($($Package.Count)): $($Package -join ', ')" }
+    if ($Config) { '  + link the shared config files (what is there is kept as .bak)' }
+    if ($Wsl) { "  + WSL with $Distro, then the Linux setup inside it" }
+    if ($HardenLevel -and $HardenLevel -ne 'none') { "  ~ debloat and harden Windows: $HardenLevel (removes preinstalled apps)" }
+}
+
+# Go on after the next sign-in, once, as this user and without Administrator rights. Windows
+# ignores a RunOnce entry over 260 characters, so the command itself goes in a small file.
+function Register-Resume([string]$Command, [string]$Folder = (Join-Path $env:LOCALAPPDATA 'dotsmith')) {
+    $file = Join-Path $Folder 'resume.ps1'
+    $value = "powershell.exe -NoExit -NoProfile -ExecutionPolicy Bypass -File `"$file`""
+    if ($value.Length -gt 260) { throw "the path $file is too long for Windows to go on after a restart" }
+    New-Item -ItemType Directory -Force -Path $Folder | Out-Null
+    Set-Content -Encoding UTF8 -LiteralPath $file -Value $Command
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
+    New-Item -Path $key -Force -ErrorAction SilentlyContinue | Out-Null
+    Set-ItemProperty -Path $key -Name 'dotsmith' -Value $value
+}
+
+# wsl.exe on this console, so what runs inside can ask questions. Returns its exit code.
+function Invoke-Wsl([string]$Arguments) {
+    return (Start-Process wsl.exe -ArgumentList $Arguments -NoNewWindow -Wait -PassThru).ExitCode
+}
+
+# Run the Linux installer inside WSL. False when Ubuntu isn't ready; it says what to do then.
+function Invoke-LinuxSetup([string]$Distro, [string]$Command) {
+    # `wsl --list` prints UTF-16; strip the NULs before comparing names.
+    $distros = (wsl.exe --list --quiet 2>$null) -replace "`0", '' | Where-Object { $_ }
+    if ($distros -notcontains $Distro) {
+        Write-Host "Installing $Distro..." -ForegroundColor Yellow
+        [void](Invoke-Wsl "--install --distribution $Distro --no-launch")
+    }
+    $uid = { "$(wsl.exe -d $Distro -- id -u 2>$null)".Trim() }
+    if ((& $uid) -in '', '0') {
+        Write-Host "`
+First, make your $Distro user: choose a name and a password." -ForegroundColor Cyan
+        Write-Host 'When you see its prompt ($), type: exit' -ForegroundColor Cyan
+        [void](Invoke-Wsl "-d $Distro")
+        if ((& $uid) -in '', '0') {
+            Write-Warning "$Distro has no user yet. Open it from the Start menu, make one, then run there: $Command"
+            return $false
+        }
+    }
+    Write-Host "Starting the Linux setup in $Distro..." -ForegroundColor Cyan
+    if ((Invoke-Wsl "-d $Distro --cd ~ -- bash -c `"$Command`"") -eq 0) { return $true }
+    Write-Warning "The Linux setup did not finish. To go on, open $Distro and run: $Command"
+    return $false
+}
+
+# A clone from before the current layout can't be used: keep it under another name. Never deleted.
+function Move-OldClone([string]$Root) {
+    $unsaved = @(git -C $Root status --porcelain) + @(git -C $Root stash list) + @(git -C $Root log --oneline --branches HEAD --not --remotes)
+    if (@($unsaved | Where-Object { $_ }).Count) {
+        Write-Warning "$Root is from an older version and holds work that is saved nowhere else. Commit and push it, or move it away, then run this again."
+        return $false
+    }
+    $backup = "$Root.old-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+    Rename-Item -LiteralPath $Root -NewName (Split-Path -Leaf $backup)
+    Write-Host "Kept the older $Root as $backup" -ForegroundColor Green
+    return $true
+}
+
+$scriptPath = if ($PSScriptRoot) { $PSCommandPath } else { '' }
+$linuxCommand = Get-LinuxCommand -Link $Link -Yes:$Yes
+if ($Resume) {
+    if (Invoke-LinuxSetup -Distro $Distro -Command $linuxCommand) {
+        Write-Host "`
+All done. Open Ubuntu from the Start menu and try: dots status" -ForegroundColor Green
+    }
+    return
+}
+
+$listOnly = $ListPackages -or $ListHarden -or $Plan
 if (-not $listOnly) {
-    $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
-    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-        throw 'Run this script from an elevated (Administrator) PowerShell.'
+    if ([Environment]::OSVersion.Version.Build -lt 22000) { throw 'dotsmith needs Windows 11. Nothing was changed.' }
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    if (-not ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        Write-Host 'Asking for Administrator rights: the setup goes on in a new window.' -ForegroundColor Cyan
+        $bound = @{} + $PSBoundParameters
+        $bound['ForUser'] = $identity.Name
+        $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes((Get-RelaunchCommand -ScriptPath $scriptPath -Bound $bound)))
+        try {
+            Start-Process powershell.exe -Verb RunAs -ArgumentList '-NoExit', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $encoded
+        } catch {
+            throw 'Administrator rights were not given, so nothing was changed.'
+        }
+        return
+    }
+    if ($ForUser -and $ForUser -ne $identity.Name) {
+        throw "This window runs as $($identity.Name), not $ForUser, so it would set up the wrong account. Sign in with an administrator account, or make $ForUser one, then run this again. Nothing was changed."
     }
 }
 
@@ -297,12 +418,12 @@ if (-not $listOnly -and ($Setup -or $missing -or $personasGiven -or $presetGiven
 }
 
 # --- Apps --------------------------------------------------------------------------
-if ($ListPackages) {
+if ($ListPackages -or $Plan -or -not $SkipApps) {
     if (-not $PackagesFile) { $PackagesFile = Get-RepoFile 'config/windows/packages.json' }
     $list = Resolve-PackageList -List (Get-Content -Raw $PackagesFile | ConvertFrom-Json) -Selected $personas `
         -KnownPersonas $knownPersonas -Skip $skipIds -Extra $extraIds
-    $list.Sources.Packages.PackageIdentifier | Select-Object -Unique
-    return
+    $packageIds = @($list.Sources.Packages.PackageIdentifier | Select-Object -Unique)
+    if ($ListPackages) { return $packageIds }
 }
 
 # What harden.ps1 is called with, from the answers and config.json.
@@ -316,6 +437,20 @@ if ($ListHarden) {
     Get-HardenParameter | ConvertTo-Json
     return
 }
+
+# --- The preview, and the question (spec 0021) ----------------------------------------
+$planned = @{ Config = -not $SkipConfigs -and -not $local.skipConfigs; Wsl = -not $SkipWsl; Distro = $Distro }
+if (-not $SkipApps) { $planned.Package = $packageIds }
+if (-not $SkipHarden) { $planned.HardenLevel = $answers.hardenLevel }
+Write-Host "`nThis will set up:" -ForegroundColor Cyan
+Get-PlanLine @planned | ForEach-Object { Write-Host $_ }
+Write-Host '  What is already in place is left alone.'
+if ($Plan) { Write-Host 'Nothing was changed.'; return }
+if (-not $Yes) {
+    if (-not $interactive) { throw 'Nobody to ask, so nothing was changed. Run it again with -Yes to apply this.' }
+    if (-not (Ask 'Apply these changes?' $false)) { Write-Host 'Nothing was changed.'; return }
+}
+
 if (-not $SkipApps -and -not (Get-Command winget -ErrorAction SilentlyContinue)) {
     # Fresh VMs and Windows Server images can lack winget; the rest still runs.
     Write-Warning 'winget was not found, so apps are skipped. Install "App Installer" from the Microsoft Store (or update Windows), then run this again.'
@@ -360,9 +495,11 @@ function Get-RepoRoot {
     if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot '..\config\modules'))) { return (Resolve-Path (Join-Path $PSScriptRoot '..')).Path }
     $root = Join-Path $env:USERPROFILE 'dotfiles'
     if (Test-Path (Join-Path $root 'config\modules')) { return $root }
+    $old = Test-Path (Join-Path $root '.git')
     # winget just installed git; this session's PATH predates it.
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return $null }
+    if ($old -and -not (Move-OldClone $root)) { return $null }
     git clone --quiet $RepoUrl $root
     if ($LASTEXITCODE -ne 0) { return $null }
     return $root
@@ -378,7 +515,7 @@ if (-not $SkipConfigs -and -not $local.skipConfigs) {
     Write-Host 'Linking config files...' -ForegroundColor Cyan
     $repo = Get-RepoRoot
     if (-not $repo) {
-        Write-Warning 'Config files skipped: git is not installed yet. Run this again after the apps install.'
+        Write-Warning 'Config files skipped: the repo could not be downloaded (see above, or git is not installed yet). Run this again.'
     } else {
         $docs = [Environment]::GetFolderPath('MyDocuments')
         # repo path -> where the Windows build of the tool reads it
@@ -436,7 +573,21 @@ if (-not $SkipHarden -and $answers.hardenLevel -ne 'none') {
     }
 }
 
-if ($restartNeeded) {
-    Write-Warning 'Restart Windows to finish (WSL features and hardening take effect after a restart).'
+# --- The end: restart if needed, then the Linux half ----------------------------------
+Write-Host "`nWindows is set up." -ForegroundColor Green
+if ($SkipWsl) {
+    if ($restartNeeded) { Write-Warning 'Restart Windows to finish.' }
+    return
 }
-Write-Host 'Done. Next: open Ubuntu and follow the Linux steps in the README.' -ForegroundColor Green
+if ($restartNeeded) {
+    $next = @{ Resume = [switch]$true; Distro = $Distro; Yes = $Yes }
+    if ($Link) { $next.Link = $Link }
+    Register-Resume (Get-RelaunchCommand -ScriptPath $scriptPath -Bound $next)
+    Write-Host 'Windows has to restart. The Linux setup then starts by itself when you sign in.' -ForegroundColor Cyan
+    if ($interactive -and (Ask 'Save your work first. Restart now?' $false)) { Restart-Computer }
+    else { Write-Warning 'Restart Windows when you are ready.' }
+    return
+}
+if (Invoke-LinuxSetup -Distro $Distro -Command $linuxCommand) {
+    Write-Host "`nAll done. Open Ubuntu from the Start menu and try: dots status" -ForegroundColor Green
+}
