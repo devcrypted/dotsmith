@@ -25,6 +25,7 @@ New here? Start with [get-started.md](get-started.md). To make it yours: [custom
 | `dots plan` | Show every change it would make |
 | `dots status` | One line per task: ok, pending, or done (one-time) |
 | `dots update` | Get the newest dotsmith; your repo is not touched |
+| `dots --version` | The version you have |
 | `dots split` | A repo from before 0.3.2: leave only your own files in it |
 | `dots upgrade` | Apply, then upgrade everything: `apt full-upgrade` or `dnf upgrade`, mise tools, flatpaks and .debs/.rpms no repo tracks |
 | `dots reinstall ghostty node` | Install the named apps, mise tools or system packages again from scratch |
@@ -42,6 +43,10 @@ New here? Start with [get-started.md](get-started.md). To make it yours: [custom
 
 `dotsmith` from PyPI is a launcher: the first run puts dotsmith in `~/.local/share/dotsmith` and your repo in
 `~/.dotfiles`. `--repo URL` names your repo without asking, `--ref v0.3.2` pins a version of dotsmith.
+
+Once a day `plan`, `status` and `apply` ask dot.kamal.sh which version is current (nothing about you or the
+machine is sent). If yours is older they say so, and `apply` offers to update first. `updates: auto` in your
+`config.yaml` updates without asking; `updates: never` turns the check off.
 
 ## AI assistants
 

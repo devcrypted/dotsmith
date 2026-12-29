@@ -29,7 +29,10 @@ dots add vlc               # add an app to your setup
 dots edit ~/.config/...    # change a config file
 dots save --push           # back your changes up to your repo
 dots update                # get the newest dotsmith
+dots --version             # which one you have
 ```
+
+Since 0.3.4 dotsmith tells you when a newer version is out. On an older one, run `dotsmith update` once.
 
 ## Learn more
 
