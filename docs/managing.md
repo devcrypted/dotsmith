@@ -221,8 +221,9 @@ service), add a task:
 ## Releasing
 
 `dotsmith` is on PyPI as a thin launcher (spec 0018): the wheel holds only `dotsmith/`, and the first
-run clones your repo to `~/.dotfiles` (partial and sparse: only the folders in `RUNTIME` in
-[`dotsmith/host/sparse.py`](../dotsmith/host/sparse.py), never `web/`, `tests/` or `docs/`). A new
+run clones this repo to `~/.local/share/dotsmith` (partial and sparse: only the folders in `RUNTIME` in
+[`dotsmith/host/sparse.py`](../dotsmith/host/sparse.py), never `web/`, `tests/` or `docs/`). The user's own
+files are in a separate repo, `~/.dotfiles` (spec 0024). A new
 folder a user needs goes into `RUNTIME` and into a scope with `runtime = true` in
 [`.github/scopes.toml`](../.github/scopes.toml) (a test keeps the two equal); `install.sh` then checks
 it out on every machine.

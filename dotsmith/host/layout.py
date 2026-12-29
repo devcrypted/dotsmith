@@ -59,6 +59,14 @@ def pyproject(repo: Path) -> Path:
 # --- data: everything a machine gets that is not code ------------------------------------------------
 
 
+def commit_checks(repo: Path) -> Path:
+    return repo / ".pre-commit-config.yaml"
+
+
+def secret_rules(repo: Path) -> Path:
+    return repo / ".gitleaks.toml"
+
+
 def config_dir(repo: Path) -> Path:
     return repo / CONFIG
 
@@ -117,8 +125,29 @@ def windows_data(repo: Path, name: str) -> Path:
 # --- the user's own layer: the same shape as config/, merged over it ---------------------------------
 
 
-def user_dir(repo: Path) -> Path:
+def user_link(repo: Path) -> Path:
     return repo / USER
+
+
+def is_split(repo: Path) -> bool:
+    """True when ``repo`` is dotsmith's own folder and the user's files live in a repo of their own
+    (spec 0024): `user` is then a link to it. In an older copy or a full clone it is a real folder."""
+    return user_link(repo).is_symlink()
+
+
+def user_dir(repo: Path) -> Path:
+    link = user_link(repo)
+    return link.resolve() if link.is_symlink() else link
+
+
+def own_repo(repo: Path) -> Path:
+    """The git repo that holds the user's layer."""
+    return user_dir(repo) if is_split(repo) else repo
+
+
+def name(repo: Path, path: Path) -> str:
+    """``path`` as the user knows it: inside ``repo``, or the full path when it is in their own repo."""
+    return str(path.relative_to(repo)) if path.is_relative_to(repo) else str(path)
 
 
 def user_config(repo: Path) -> Path:

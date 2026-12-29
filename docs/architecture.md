@@ -37,11 +37,11 @@ A package may import only packages to its left. `tests/repo/` checks every impor
 
 | Package | Holds | Rule |
 | --- | --- | --- |
-| `host/` | `layout`, `system`, `hardware`, `progress`, `fsops`, `sparse` | The lowest layer: the machine, the filesystem, where the repo's files are. Knows nothing of config. |
-| `core/` | `paths`, `rules`, `state`, `config`, `presets`, `link`, `render`, `completion`, `catalog` | The model: schema, rules, rendering. No installs. |
+| `host/` | `layout`, `system`, `hardware`, `progress`, `fsops`, `sparse`, `python` | The lowest layer: the machine, the filesystem, where the repo's files are. Knows nothing of config. |
+| `core/` | `paths`, `checks`, `rules`, `state`, `config`, `presets`, `link`, `render`, `completion`, `catalog` | The model: schema, rules, rendering. No installs. |
 | `pkg/` | `pm`, `apt`, `dnf` | Package-manager backends; tasks use `ctx.pm`, never apt or dnf directly. |
 | `tasks/` | `base`, one file per task, `skill_links`, `ssh_key` | Plan, then apply. `__init__.py` holds the run order. |
-| `commands/` | `repo`, `files`, `adopt`, `software`, `reinstall`, `onboard`, `hooks` | What a subcommand does. |
+| `commands/` | `repo`, `split`, `files`, `adopt`, `software`, `reinstall`, `onboard`, `hooks` | What a subcommand does. |
 | `cli/` | `main`, `launcher`, `output` | Argument parsing, output, the PyPI entry point. |
 | `scripts/` | `mint/harden.sh`, `mint/cinnamon-capture.sh` | Shell code that runs on machines. |
 
@@ -49,6 +49,8 @@ A package may import only packages to its left. `tests/repo/` checks every impor
   Everything else asks it. A literal repo path anywhere else fails `tests/repo/`.
 - Bootstrap modules import only the standard library (they run before anything is installed):
   `cli/launcher`, `core/paths`, `host/layout`, `host/sparse`, `commands/repo`.
+- On a machine dotsmith's folder and the user's repo are two clones (spec 0024); `layout.user_dir` and
+  `layout.own_repo` are the only places that know.
 - No package names, URLs or versions for user software in Python: that is data in `config/`.
 
 ## `config/`: data

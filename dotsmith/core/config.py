@@ -409,7 +409,7 @@ def load(
     user = layout.user_config(repo) if repo is not None else None
     if user is not None and user.exists():  # the user's own layer (spec 0011)
         data = merge(data, _read(user))
-        sources.append(user.relative_to(repo).as_posix())
+        sources.append(layout.name(repo, user))
     for extra in (profile, overlay):
         if extra is not None and extra.exists():
             layer = _read(extra)

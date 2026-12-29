@@ -1,6 +1,6 @@
 """`dotsmith ssh` (spec 0017): put the user's SSH key in place on this machine.
 
-Either the user's EXISTING key (from a file, stdin or Bitwarden) or a NEW one, with the right
+Either the user's EXISTING key (pasted, or from a file, stdin or Bitwarden) or a NEW one, with the right
 folder and permissions, a passphrase, and an ssh config block so an agent picks it up. The
 private key lives only in memory and at its final path: no temp file, never printed.
 
@@ -12,10 +12,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
 import sys
+import termios
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -26,6 +28,11 @@ if TYPE_CHECKING:
 
 OK, PROBLEM, USAGE, BITWARDEN, INVALID = 0, 1, 2, 3, 4
 BEGIN, END = "# >>> dotsmith ssh >>>", "# <<< dotsmith ssh <<<"
+KEY_END = re.compile(rb"-----END [A-Z0-9 ]*PRIVATE KEY-----")
+KEY_TEXT = re.compile(
+    rb"(-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----)(.*?)(-----END [A-Z0-9 ]*PRIVATE KEY-----)", re.S
+)
+PASTE_MAX = 64_000  # far more than any key
 GITHUB_NEW_KEY = "https://github.com/settings/ssh/new"
 DEPRECATED = (
     "ssh.generate_key is deprecated: use ssh.key_source (ask | existing | generate). "
@@ -45,6 +52,7 @@ class Options:
     from_file: Path | None = None
     from_bitwarden: str | None = None
     from_stdin: bool = False
+    paste: bool = False
     force: bool = False
     dry_run: bool = False
     allow_master: bool = False
@@ -56,6 +64,7 @@ class Console(Protocol):
     def say(self, message: str) -> None: ...
     def ask(self, question: str) -> str: ...
     def read_stdin(self) -> bytes: ...
+    def read_pasted(self) -> bytes: ...
 
 
 class TerminalConsole:
@@ -77,6 +86,29 @@ class TerminalConsole:
 
     def read_stdin(self) -> bytes:
         return sys.stdin.buffer.read()
+
+    def read_pasted(self) -> bytes:
+        """What is pasted, up to the end of a private key, without showing it. Read raw: a terminal cuts
+        a line at 4096 characters otherwise, which a key pasted as one line can exceed."""
+        fd = os.open("/dev/tty", os.O_RDWR | os.O_NOCTTY)
+        try:
+            before = termios.tcgetattr(fd)
+            quiet = termios.tcgetattr(fd)
+            quiet[3] &= ~(termios.ECHO | termios.ICANON)  # Ctrl-C still stops it
+            data = b""
+            try:
+                termios.tcsetattr(fd, termios.TCSADRAIN, quiet)
+                while not KEY_END.search(data) and b"\x04" not in data and len(data) < PASTE_MAX:
+                    got = os.read(fd, 4096)
+                    if not got:
+                        break
+                    data += got
+            finally:
+                termios.tcsetattr(fd, termios.TCSAFLUSH, before)  # and drop what came after the key
+        finally:
+            os.close(fd)
+        print()
+        return data
 
 
 def _has_terminal() -> bool:
@@ -191,9 +223,11 @@ def _key_path(ctx: Context) -> Path:
 
 
 def _setup(ctx: Context, opts: Options, con: Console) -> int:
-    given = [x for x in (opts.from_file, opts.from_bitwarden, opts.from_stdin or None) if x]
+    given = [x for x in (opts.from_file, opts.from_bitwarden, opts.from_stdin, opts.paste) if x]
     if len(given) > 1:
-        raise SshError(USAGE, "give one of --from-file, --from-stdin, --from-bitwarden")
+        raise SshError(USAGE, "give one of --paste, --from-file, --from-stdin, --from-bitwarden")
+    if opts.paste and not con.tty and not opts.dry_run:
+        raise SshError(USAGE, "--paste needs a terminal; in a script, use --from-stdin")
     if given and opts.source == "generate":
         raise SshError(USAGE, "--generate can't be combined with a key to install")
     warn_deprecated(ctx)
@@ -264,10 +298,12 @@ def _ask_source(opts: Options, con: Console) -> Options:
     """`existing` without a source flag: ask where the key is (a terminal is needed)."""
     if not con.tty:
         raise SshError(USAGE, "give the key with --from-file, --from-stdin or --from-bitwarden")
-    where = con.ask("Read it from a [f]ile or from [b]itwarden? [F/b]:").lower()
+    where = con.ask("[p]aste it, read it from a [f]ile, or get it from [b]itwarden? [P/f/b]:").lower()
     if where.startswith("b"):
         return replace(opts, from_bitwarden=con.ask("Bitwarden item name or id:"))
-    return replace(opts, from_file=Path(con.ask("Path to the private key file:")).expanduser())
+    if where.startswith("f"):
+        return replace(opts, from_file=Path(con.ask("Path to the private key file:")).expanduser())
+    return replace(opts, paste=True)
 
 
 def _report_existing(ctx: Context, path: Path, pub: Path, opts: Options, con: Console) -> int:
@@ -298,6 +334,8 @@ def _dry_run(ctx: Context, opts: Options, source: str, path: Path, con: Console)
             if opts.from_bitwarden
             else "stdin"
             if opts.from_stdin
+            else "what you paste"
+            if opts.paste
             else "the source you name when asked"
         )
         say(f"would read the key from {where}")
@@ -389,6 +427,12 @@ def _read_key(opts: Options, con: Console) -> tuple[bytes, str | None]:
             supplied = sibling.read_text()
     elif opts.from_stdin:
         data = con.read_stdin()
+    elif opts.paste:
+        con.say(
+            "Paste the private key, from -----BEGIN to -----END. "
+            "It is not shown; the public key is made from it."
+        )
+        data = _pasted(con.read_pasted())
     else:
         text, supplied = _from_bitwarden(str(opts.from_bitwarden), con)
         data = text.encode()
@@ -396,6 +440,22 @@ def _read_key(opts: Options, con: Console) -> tuple[bytes, str | None]:
     if not data.strip():
         raise SshError(INVALID, "the key is empty")
     return (data if data.endswith(b"\n") else data + b"\n"), supplied
+
+
+def _pasted(data: bytes) -> bytes:
+    """The private key in what was pasted, with its line breaks as they belong."""
+    found = KEY_TEXT.search(data.replace(b"\r", b"\n"))
+    if not found:
+        if re.search(rb"\b(ssh-(ed25519|rsa|dss)|ecdsa-sha2-\S+) AAAA", data):
+            raise SshError(INVALID, "that is a public key; paste the private one (it starts with -----BEGIN)")
+        raise SshError(
+            INVALID, "that is not a private key (it goes from -----BEGIN to -----END); nothing changed"
+        )
+    begin, body, end = found.groups()
+    if b"\n" not in body.strip() and b"ENCRYPTED" not in body:  # the line breaks were lost on the way
+        text = b"".join(body.split())
+        body = b"\n" + b"\n".join(text[i : i + 70] for i in range(0, len(text), 70)) + b"\n"
+    return begin + body + end + b"\n"
 
 
 def _from_bitwarden(item: str, con: Console) -> tuple[str, str | None]:

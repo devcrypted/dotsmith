@@ -144,15 +144,20 @@ def add(ctx: Context, name: str) -> dict[str, Any]:
             "name": name,
             "how": f"catalogue: {reason}" if reason else "catalogue: already on this machine",
         }
+    where = layout.name(ctx.repo, layout.user_config(ctx.repo))
     data = _read(layout.user_config(ctx.repo))
     if _mise_has(name):
         data.setdefault("tools", {})[name] = "latest"
-        how = "tool: added to user/config.yaml (mise)"
+        how = f"tool: added to {where} (mise)"
     elif ctx.pm.available(name):
         family, manager = ctx.facts.family, ctx.facts.pm_name
         entry = {"about": f"{name} (added with dots add)", "only": [family], manager: [name]}
+        if ctx.config.categories:  # every app needs one
+            entry["category"] = (
+                "system" if "system" in ctx.config.categories else next(iter(ctx.config.categories))
+            )
         data.setdefault("apps", {})[name] = entry
-        how = f"package: added to user/config.yaml ({manager}; other distros: add their name there)"
+        how = f"package: added to {where} ({manager}; other distros: add their name there)"
     else:
         raise SoftwareError(
             f"{name!r} isn't in the catalogue, mise or {ctx.facts.pm_name}; try `dots search {name}`"
@@ -162,6 +167,7 @@ def add(ctx: Context, name: str) -> dict[str, Any]:
 
 
 def remove(ctx: Context, name: str) -> dict[str, Any]:
+    where = layout.name(ctx.repo, layout.user_config(ctx.repo))
     data = _read(layout.user_config(ctx.repo))
     for section in ("tools", "apps"):
         if name in data.get(section, {}):
@@ -169,7 +175,7 @@ def remove(ctx: Context, name: str) -> dict[str, Any]:
             if not data[section]:
                 del data[section]
             _write_user(ctx, data)
-            return {"name": name, "how": f"removed from user/config.yaml ({section})"}
+            return {"name": name, "how": f"removed from {where} ({section})"}
     if name in ctx.config.apps:
         _skip(name, add=True)
         return {

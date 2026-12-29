@@ -121,6 +121,65 @@ def test_a_failure_says_what_failed_how_to_retry_and_exits_1(make_ctx, monkeypat
     assert "Apply complete!" not in out and "Stopped" in out
 
 
+# --- Python replaced by the system upgrade while dotsmith runs on it ------------------------
+
+
+@pytest.fixture
+def upgraded(monkeypatch):
+    """The first task replaces Python; what the program would start instead is collected."""
+    started, stamps = [], iter([(1, 1), (1, 1), (2, 2)])  # the preview, the run, after its first task
+    monkeypatch.setattr(cli.python, "stamp", lambda: next(stamps, (2, 2)))
+    monkeypatch.setattr(cli.python, "usable", lambda: True)
+    monkeypatch.setattr(cli.python, "start_again", lambda args, env: started.append((args, env)))
+    return started
+
+
+def _two(name="later"):
+    later = FakeTask()
+    later.name = name
+    return [FakeTask(), later]
+
+
+def test_a_replaced_python_does_the_rest_in_a_new_process(make_ctx, upgraded, capsys):
+    tasks = _two("fonts")
+    assert cli.run(make_ctx(), _args(yes=True), tasks) == 0
+    assert (tasks[0].applied, tasks[1].applied) == (1, 0)
+    assert upgraded == [(["apply", "--yes", "--only", "fonts"], {cli.RESUMED: "first"})]
+    assert "Python itself was updated" in capsys.readouterr().out
+
+
+def test_the_new_process_neither_previews_nor_asks_and_still_greets(make_ctx, monkeypatch, capsys):
+    monkeypatch.setenv(cli.RESUMED, "first")
+    task = FakeTask()
+    assert _run(make_ctx(), task, monkeypatch, None, yes=True) == 0
+    out = capsys.readouterr().out
+    assert task.applied == 1 and "Plan: 1 to add" not in out and "dots update" in out
+
+
+def test_that_variable_alone_never_skips_the_question(make_ctx, monkeypatch):
+    monkeypatch.setenv(cli.RESUMED, "first")
+    task = FakeTask()
+    assert _run(make_ctx(), task, monkeypatch, "n\n") == 2 and task.applied == 0
+
+
+def test_a_new_python_that_cannot_run_dotsmith_says_so(make_ctx, monkeypatch, upgraded, capsys):
+    monkeypatch.setattr(cli.python, "usable", lambda: False)
+    assert cli.run(make_ctx(), _args(yes=True), _two()) == 1
+    assert not upgraded and "dotsmith apply" in capsys.readouterr().out
+
+
+def test_an_unexpected_error_is_a_message_not_a_traceback(make_ctx, capsys):
+    def broken():
+        raise LookupError("unknown encoding: idna")
+
+    task, ctx = FakeTask(), make_ctx()
+    task._apply = broken
+    assert cli.run(ctx, _args(yes=True), [task]) == 1
+    out = capsys.readouterr().out
+    assert "LookupError: unknown encoding: idna" in out and "Traceback" not in out and "Stopped" in out
+    assert "Traceback" in ctx.state.path.with_name("last-error.txt").read_text()
+
+
 def test_cloud_counts_as_yes(repo, monkeypatch):
     """Spec 0021: a cloud VM's setup script has nobody to ask."""
     monkeypatch.setattr(cli, "_use_cloud_overlay", lambda path: None)

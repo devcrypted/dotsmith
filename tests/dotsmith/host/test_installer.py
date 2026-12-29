@@ -118,9 +118,10 @@ def test_a_download_that_fails_names_the_network_and_the_proxy(box):
     assert code == 1 and "https_proxy" in out and "dotsmith" not in log
 
 
-def test_without_a_terminal_the_project_repo_is_the_default_and_your_own_wins(box):
-    assert "--repo https://github.com/devcrypted/dotsmith" in box.run("--yes")[2]
-    assert "--repo" not in box.run("--yes", DOTFILES_REPO="https://example.com/me/x.git")[2].splitlines()[-1]
+def test_it_never_names_a_repo_for_you(
+    box,
+):  # with --yes and none named, dotsmith starts one here (spec 0024)
+    assert "--repo" not in box.run("--yes")[2]
     assert (
         "--repo https://example.com/a/b"
         in box.run("--yes", "--repo", "https://example.com/a/b")[2].splitlines()[-1]
@@ -132,11 +133,12 @@ def test_a_setup_link_is_passed_on_first(box):
     assert "dotsmith --link preset=x plan --yes" in log
 
 
-def test_a_dotsmith_that_already_works_is_not_reinstalled(box):
-    (box.home / ".dotfiles/dotsmith").mkdir(parents=True)
-    (box.home / ".dotfiles/dotsmith/__main__.py").touch()
-    (box.home / ".dotfiles/config").mkdir()
-    (box.home / ".dotfiles/config/config.yaml").touch()
+@pytest.mark.parametrize("folder", [".local/share/dotsmith", ".dotfiles"])  # now, and an older copy
+def test_a_dotsmith_that_already_works_is_not_reinstalled(box, folder):
+    (box.home / folder / "dotsmith").mkdir(parents=True)
+    (box.home / folder / "dotsmith/__main__.py").touch()
+    (box.home / folder / "config").mkdir()
+    (box.home / folder / "config/config.yaml").touch()
     box.run("plan", "--yes")
     code, _, log = box.run("status")
     assert code == 0 and log.count("uv tool install") == 1 and log.endswith("dotsmith status\n")

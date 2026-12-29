@@ -1,8 +1,11 @@
-"""The user's ~/.dotfiles as a repo (spec 0011): init, update, check, save, doctor.
+"""The user's ~/.dotfiles as a repo (specs 0011, 0024): init, update, check, save, doctor.
 
-The user changes only `user/`; upstream (our repo, the `upstream` remote) ships everything
-else. So merging upstream never conflicts with the user's own work, and `save` commits only
-`user/`. Each function returns a dict, printed as text or, with --json, as JSON.
+``repo`` is where dotsmith runs from. Normally that is dotsmith's own folder and the user's files are in a
+repo of their own (`layout.is_split`): `update` moves the first forward, everything else works on the
+second. In an older copy both are one repo: the user changes only `user/`, and `update` merges the project
+into it. Each function returns a dict, printed as text or, with --json, as JSON.
+
+Standard library only at import: the PyPI launcher uses it before anything is installed.
 """
 
 from __future__ import annotations
@@ -20,8 +23,40 @@ USER_CONFIG = """\
 # preset, under each machine's profile. Same keys as config.yaml, e.g.:
 #   aliases: {gs: git status}
 #   apps: {zed: null}          # null removes something config.yaml or a preset adds
-#   modules: [vim]             # links user/modules/vim/ into $HOME
+#   modules: [vim]             # links modules/vim/ from beside this file into $HOME
 """
+README = """\
+# My dotfiles
+
+What makes a machine mine, applied by [dotsmith](https://github.com/devcrypted/dotsmith).
+
+- `config.yaml`: my apps and settings
+- `modules/<name>/`: my config files, linked into the home folder
+- `presets/`: my answers for a kind of machine
+
+On a new machine, run this, choose 1 and paste this repo's URL:
+
+```bash
+curl -fsSL https://dot.kamal.sh | bash
+```
+"""
+GITIGNORE = """\
+# Secrets and one machine's own settings never belong here (`dots save` refuses them too).
+config.local.yaml
+profile.yaml
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.kdbx
+.netrc
+"""
+CONFIG = layout.user_config(Path()).name
+START = {CONFIG: USER_CONFIG, "README.md": README, ".gitignore": GITIGNORE}  # a new repo of the user's
+# This project's own commit-message rule is not for the user's commits.
+OWN_COMMITS = {"SKIP": "commit-message-scope"}
 # Hooks that keep secrets and personal data out of the user's layer (.pre-commit-config.yaml).
 CHECKS = (
     ("--hook-stage", "manual", "gitleaks-user"),  # scans user/, staged or not
@@ -34,8 +69,15 @@ class RepoError(Exception):
     pass
 
 
-def _git(repo: Path, *argv: str, check: bool = True) -> str:
-    result = subprocess.run(["git", *argv], cwd=repo, capture_output=True, text=True, check=False)
+def _git(repo: Path, *argv: str, check: bool = True, env: dict[str, str] | None = None) -> str:
+    result = subprocess.run(
+        ["git", *argv],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=False,
+        env={**os.environ, **(env or {})},
+    )
     if check and result.returncode != 0:
         raise RepoError(f"`git {' '.join(argv)}` failed: {(result.stderr or result.stdout).strip()}")
     return result.stdout
@@ -68,18 +110,118 @@ def _changed(repo: Path) -> list[str]:
     return [line[3:].split(" -> ")[-1] for line in lines if line.strip()]
 
 
+def _prefix(repo: Path) -> str:
+    """Where the user's layer starts inside the repo that holds it."""
+    return "" if layout.is_split(repo) else USER
+
+
 def _user_files(repo: Path) -> list[str]:
-    tracked = _git(repo, "ls-files", USER).split()
-    new = _git(repo, "ls-files", "--others", "--exclude-standard", USER).split()
-    return sorted({*tracked, *new})
+    own, where = layout.own_repo(repo), _prefix(repo) or "."
+    out = _git(own, "ls-files", "-z", "--cached", "--others", "--exclude-standard", where)
+    return sorted({f for f in out.split("\0") if f and (own / f).exists()})
+
+
+def _identity(repo: Path) -> dict[str, str]:
+    """A stand-in author for a commit dotsmith makes before the user's git identity is set up."""
+    if _git(repo, "config", "user.email", check=False).strip() or os.environ.get("GIT_AUTHOR_EMAIL"):
+        return {}
+    who = {"NAME": "dotsmith", "EMAIL": "dotsmith@localhost"}
+    return {f"GIT_{role}_{key}": value for role in ("AUTHOR", "COMMITTER") for key, value in who.items()}
+
+
+# -- the two folders (spec 0024) ----------------------------------------------------------
+
+
+def clone(url: str, folder: Path, ref: str = "") -> None:
+    """Partial (no file contents until needed) and sparse: only the root files until the caller says."""
+    argv = ["git", "clone", "--filter=blob:none", "--sparse", *(["--branch", ref] if ref else [])]
+    done = subprocess.run([*argv, "--", url, str(folder)], check=False)
+    if done.returncode != 0:
+        raise RepoError(
+            f"git clone failed (exit {done.returncode}); nothing was set up. For a private repo, run "
+            "`gh auth login` (or add an SSH key with `dotsmith ssh` once it is installed) and rerun"
+        )
+
+
+def install_engine(url: str, folder: Path, ref: str = "") -> None:
+    """dotsmith's own folder: cloned when missing, finished when a clone was cut short."""
+    if not (folder / ".git").exists():
+        if folder.exists() and any(folder.iterdir()):
+            raise RepoError(f"{folder} is where dotsmith goes, but something else is in it; move that away")
+        clone(url, folder, ref)
+    if not layout.config_file(folder).is_file():
+        try:
+            sparse.apply(folder)
+        except sparse.SparseError as exc:
+            raise RepoError(str(exc)) from None
+    if not layout.config_file(folder).is_file():
+        raise RepoError(f"{folder} is missing files it tracks: see `git -C {folder} status`")
+
+
+def join(engine: Path, own: Path) -> None:
+    """Point dotsmith's folder at the user's repo."""
+    link = layout.user_link(engine)
+    if link.is_symlink():
+        link.unlink()
+    link.symlink_to(own.resolve())
+    exclude = layout.git_dir(engine) / "info" / "exclude"
+    exclude.parent.mkdir(exist_ok=True)
+    line = f"/{layout.USER}\n"
+    if line not in (exclude.read_text() if exclude.exists() else ""):
+        with exclude.open("a") as f:
+            f.write(line)
+
+
+def scaffold(own: Path) -> list[str]:
+    """Make ``own`` a repo with the user's few files; what is there stays. Returns what was made."""
+    new = not (own / ".git").exists()
+    own.mkdir(parents=True, exist_ok=True)
+    if new:
+        _git(own, "init", "--quiet", "--initial-branch=main")
+    created: list[str] = []
+    for folder in layout.USER_FOLDERS:
+        if not (own / folder).is_dir():
+            (own / folder).mkdir()
+            created.append(f"{folder}/")
+    empty = not _git(own, "rev-parse", "--verify", "-q", "HEAD", check=False).strip()
+    files = START if empty else {CONFIG: USER_CONFIG}
+    made = [name for name in files if not (own / name).exists()]
+    for name in made:
+        (own / name).write_text(files[name])
+    if empty:
+        _git(own, "add", *files)
+        _git(own, "commit", "--quiet", "-m", "Start my dotfiles", env=_identity(own))
+    return created + made
+
+
+def publish(own: Path, name: str) -> None:
+    """The user's repo as a new private one on GitHub."""
+    _gh("repo", "create", name, "--private", "--source", str(own), "--remote", "origin", "--push")
 
 
 # -- commands ----------------------------------------------------------------------------
 
 
 def init(repo: Path, *, upstream: str, private: bool = False, name: str = "dotfiles") -> dict[str, Any]:
-    """Create user/ and name our repo `upstream`; with ``private``, make the user's own private
-    GitHub copy (`origin`). A fork of a public repo can't be private, so it's a copy."""
+    """Make the user's files that are missing; with ``private``, put their repo on GitHub."""
+    if layout.is_split(repo):
+        own = layout.own_repo(repo)
+        created = scaffold(own)
+        if private and not _remote(own, "origin"):
+            publish(own, name)
+        origin = _remote(own, "origin")
+        return {
+            "repo": str(own),
+            "upstream": _remote(repo, "origin"),
+            "origin": origin,
+            "private_copy": bool(origin),
+            "created": created,
+        }
+    if private and _same(_remote(repo, "origin"), upstream):
+        raise RepoError(
+            "this clone holds the whole project, which is not yours to publish: run `dotsmith split` first, "
+            "so that your repo has only your own files"
+        )
     created = []
     for folder in layout.USER_FOLDERS:
         path = layout.user_dir(repo) / folder
@@ -92,9 +234,6 @@ def init(repo: Path, *, upstream: str, private: bool = False, name: str = "dotfi
         created.append(f"{USER}{config.name}")
     if not _remote(repo, "upstream"):
         _git(repo, "remote", "add", "upstream", upstream)
-    if private and _same(_remote(repo, "origin"), upstream):
-        _git(repo, "remote", "remove", "origin")
-        _gh("repo", "create", name, "--private", "--source", str(repo), "--remote", "origin", "--push")
     origin = _remote(repo, "origin")
     return {
         "repo": str(repo),
@@ -106,9 +245,15 @@ def init(repo: Path, *, upstream: str, private: bool = False, name: str = "dotfi
 
 
 def update(repo: Path) -> dict[str, Any]:
-    """Merge upstream's newest into the user's repo. Never with local edits outside user/,
-    and a conflict is backed out completely."""
-    outside = [p for p in _changed(repo) if not p.startswith(USER)]
+    """The project's newest. dotsmith's own folder only moves forward; an older copy merges it, never
+    with local edits outside user/, and a conflict is backed out completely."""
+    split = layout.is_split(repo)
+    outside = [p for p in _changed(repo) if split or not p.startswith(USER)]
+    if outside and split:
+        raise RepoError(
+            f"files in dotsmith's own folder were edited: {', '.join(outside)}. Keep your version with "
+            f"`dots edit <path>`, undo the edit with `git -C {repo} checkout .`, then rerun"
+        )
     if outside:
         raise RepoError(
             f"local edits outside user/: {', '.join(outside)}. Move each into your own layer with "
@@ -130,12 +275,15 @@ def update(repo: Path) -> dict[str, Any]:
     count = int(_git(repo, "rev-list", "--count", f"HEAD..{ref}").strip() or 0)
     if count:
         merged = subprocess.run(
-            ["git", "merge", "--no-edit", "--quiet", ref],
+            ["git", "merge", *(["--ff-only"] if split else ["--no-edit"]), "--quiet", ref],
             cwd=repo,
             capture_output=True,
             text=True,
             check=False,
+            env={**os.environ, **OWN_COMMITS},
         )
+        if merged.returncode != 0 and split:
+            raise RepoError(f"{repo} has commits of its own, so it can't follow {ref}; nothing was changed")
         if merged.returncode != 0:
             files = _git(repo, "diff", "--name-only", "--diff-filter=U").split()
             _git(repo, "merge", "--abort", check=False)
@@ -148,7 +296,7 @@ def update(repo: Path) -> dict[str, Any]:
             sparse.apply(repo)
         except sparse.SparseError as exc:
             raise RepoError(str(exc)) from None
-    return {"merged": count, "from": ref}
+    return {"merged": count, "from": ref, "older_copy": not split and sparse.is_sparse(repo)}
 
 
 def _run_hooks(argv: list[str], cwd: Path) -> tuple[int, str]:
@@ -164,15 +312,18 @@ def _run_hooks(argv: list[str], cwd: Path) -> tuple[int, str]:
 
 def check(repo: Path, paths: list[str] | None = None) -> dict[str, Any]:
     """Secrets and personal data in the user's layer, with the repo's own commit checks."""
+    from dotsmith.core import checks  # needs PyYAML
+
     files = paths if paths is not None else _user_files(repo)
     if not files:
         return {"ok": True, "findings": ""}
     findings = []
+    config = checks.write(repo)
     for hook in CHECKS:
-        argv = ["pre-commit", "run", *hook]
+        argv = ["pre-commit", "run", *config, *hook]
         if hook[0] != "--hook-stage":
             argv += ["--files", *files]
-        code, out = _run_hooks(argv, repo)
+        code, out = _run_hooks(argv, layout.own_repo(repo))
         if code != 0:
             findings.append(out)
     return {"ok": not findings, "findings": "\n".join(findings)}
@@ -180,25 +331,36 @@ def check(repo: Path, paths: list[str] | None = None) -> dict[str, Any]:
 
 def save(repo: Path, *, message: str, push: bool = False) -> dict[str, Any]:
     """Check the user's layer, commit it (only user/), and push it when asked."""
+    split, own = layout.is_split(repo), layout.own_repo(repo)
     upstream = _remote(repo, "upstream")
-    origin = _remote(repo, "origin")
-    if push and (not upstream or _same(origin, upstream)):
+    origin = _remote(own, "origin")
+    if push and split and not origin:
+        raise RepoError("your repo is only on this machine: run `dots init --private` to put it on GitHub")
+    if push and not split and (not upstream or _same(origin, upstream)):
         raise RepoError("origin is the shared upstream repo, not yours: run `dots init --private` first")
     result = check(repo)
     if not result["ok"]:
         raise RepoError(f"not saved: secrets or personal data found\n{result['findings']}")
-    _git(repo, "add", "--all", USER)
-    staged = _git(repo, "diff", "--cached", "--name-only").split()
-    outside = [p for p in _changed(repo) if not p.startswith(USER)]
+    _git(own, "add", "--all", _prefix(repo) or ".")
+    staged = _git(own, "diff", "--cached", "--name-only").split()
+    outside = [] if split else [p for p in _changed(repo) if not p.startswith(USER)]
     if staged:
-        _git(repo, "commit", "--quiet", "-m", message)
-        if push:
-            _git(repo, "push", "--quiet", "origin", "HEAD")
-    return {"committed": staged, "outside_user": outside, "pushed": push and bool(staged)}
+        _git(own, "commit", "--quiet", "-m", message, env=OWN_COMMITS)
+    if push:  # also what was committed since the last push
+        _git(own, "push", "--quiet", "origin", "HEAD")
+    return {"committed": staged, "outside_user": outside, "pushed": push}
 
 
 def doctor(repo: Path) -> dict[str, Any]:
     """Health of the user's repo: each check with ok and what to do when it isn't."""
+    if layout.is_split(repo):
+        own, edited = layout.own_repo(repo), _changed(repo)
+        found = [
+            ("your repo", (own / ".git").exists(), "run `dots init`"),
+            ("on GitHub", bool(_remote(own, "origin")), "run `dots init --private` to back it up"),
+            ("dotsmith's own folder is untouched", not edited, "use `dots edit`"),
+        ]
+        return {"checks": [{"name": n, "ok": ok, "fix": "" if ok else fix} for n, ok, fix in found]}
     upstream, origin = _remote(repo, "upstream"), _remote(repo, "origin")
     home_repo = Path.home() / ".dotfiles"
     checks = [
@@ -212,7 +374,7 @@ def doctor(repo: Path) -> dict[str, Any]:
         (
             "private copy",
             bool(origin) and bool(upstream) and not _same(origin, upstream),
-            "run `dots init --private` to keep your changes in your own private repo",
+            "run `dotsmith split` to keep your changes in a repo of your own",
         ),
         (
             "edits only in user/",

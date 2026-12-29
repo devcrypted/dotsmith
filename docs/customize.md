@@ -1,8 +1,8 @@
 # Customize
 
-Two places, never mixed. **Your repo** (`~/.dotfiles`) holds everything you want on every machine; you only
-change its `user/` folder. **`~/.config/dotsmith/`** holds what must stay off git: your git name and email,
-this machine's answers and exceptions.
+Two places, never mixed. **Your repo** (`~/.dotfiles`) holds what you want on every machine, and nothing else:
+dotsmith itself is in a folder of its own. **`~/.config/dotsmith/`** holds what must stay off git: your git
+name and email, this machine's answers and exceptions.
 
 ## The short way
 
@@ -15,9 +15,9 @@ dots plan && dots apply       # look, then change this machine
 dots save --push              # check for secrets, commit, back up to your repo
 ```
 
-## Your layer
+## Your repo
 
-| In `user/` | What |
+| In `~/.dotfiles` | What |
 | --- | --- |
 | `config.yaml` | Your settings for all your machines. Same keys as [`config/config.yaml`](../config/config.yaml), where each one is explained |
 | `modules/<name>/` | Your dotfiles. A file here replaces the shared one at the same path |
@@ -25,14 +25,17 @@ dots save --push              # check for secrets, commit, back up to your repo
 | `skills/` | Your own skills for AI assistants |
 
 ```yaml
-# user/config.yaml
+# ~/.dotfiles/config.yaml
 aliases: {gs: git status}
 apps: {zed: null}            # null takes out something shared
 shells: {default: zsh}
 ```
 
-The project never puts files in `user/`, so `dots update` brings its improvements in without conflicts.
-`dots init --private` turns a read-only copy into your own private GitHub repo.
+`dots update` gets the newest dotsmith and never touches your repo. `dots init --private` puts a repo that is
+only on this machine on GitHub, as a private one.
+
+**Set up before 0.3.2?** Then your repo still holds the whole project, with your files in `user/`. That keeps
+working. To leave only your own files in it: `dotsmith update`, then `dotsmith split`.
 
 ## One machine only
 

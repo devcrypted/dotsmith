@@ -62,12 +62,12 @@ One top-level folder per purpose; the full table with owners, gates and commit p
 | --- | --- |
 | `dotsmith/` | The Python CLI, in layers `host ← core ← pkg ← tasks ← commands ← cli` (a package imports only from its left). `tasks/` is one file per task; run order in `tasks/__init__.py`; `plan()` must not change anything. |
 | `config/` | All data: `config.yaml` (every key commented), `modules/` (symlinked into `$HOME`), `seed/` (copied if absent), `presets/`, `skills/`, `windows/` data, `etc/`, `desktop/`, `data/`. |
-| `user/` | The user's own layer in their fork: `config.yaml`, `modules/`, `presets/`. Upstream ships nothing there (CI checks). |
+| `user/` | The user's own layer. On a machine it is a link to their repo, `~/.dotfiles` (spec 0024): `config.yaml`, `modules/`, `presets/`. Upstream ships nothing there (CI checks). |
 | `windows/`, `web/`, `tools/` | PowerShell installer code, the Cloudflare Worker and install page, maintenance scripts. |
 | `tests/` | Mirrors the source: `tests/dotsmith/<package>/`, `windows/`, `web/`, `config/`, `repo/` (governance), `e2e/`. |
 | `docs/` | Index: `docs/README.md`. For users: `get-started.md`, `customize.md`, `usage.md` (commands), `windows.md`, `troubleshooting.md`, `features.md` (one row per task; a test checks it), `cloud.md`. For us: `architecture.md`, `managing.md` (where each change goes, releasing), `contributing.md`, `specs/`. |
 | `.claude/`, `.github/` | Rules, hooks, skills for agents; CI, `scopes.toml`, generated `CODEOWNERS`. |
-| `~/.config/dotsmith/` | The one local folder, never in git: `profile.yaml`, `config.local.yaml`, `source.yaml`, `presets/`, `state/`, `backups/`, `shell/`. The fork clone (`~/.dotfiles`) is never inside it. |
+| `~/.config/dotsmith/` | The one local folder, never in git: `profile.yaml`, `config.local.yaml`, `source.yaml`, `presets/`, `state/`, `backups/`, `shell/`. The user's repo (`~/.dotfiles`) is never inside it. |
 
 ## Where a change goes
 

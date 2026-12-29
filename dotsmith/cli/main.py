@@ -9,19 +9,21 @@ import os
 import shlex
 import subprocess
 import sys
+import traceback
 from dataclasses import fields, replace
 from datetime import datetime
 from pathlib import Path
 
 import yaml
 
-from dotsmith.commands import files, onboard, reinstall, repo, software
+from dotsmith.commands import files, onboard, reinstall, repo, software, split
 from dotsmith.commands.adopt import AdoptError, adopt
 from dotsmith.core import catalog, completion, link, paths, presets, rules
 from dotsmith.core.config import Config, ConfigError, Profile, apply_rules, gaps, load, resolve
 from dotsmith.core.paths import machine_dir
 from dotsmith.core.state import State, fingerprint
-from dotsmith.host import layout, system
+from dotsmith.host import layout, python, system
+from dotsmith.host.fsops import display
 from dotsmith.host.hardware import link_query
 from dotsmith.host.system import CommandError, Facts, UnsupportedSystem, detect, sudo
 from dotsmith.pkg.pm import package_manager
@@ -32,7 +34,7 @@ from .output import Output
 REPO = layout.REPO
 COMMANDS = (
     *("apply", "plan", "status", "upgrade", "reinstall", "setup", "cloud", "adopt", "catalog", "hardware"),
-    *("init", "update", "check", "save", "doctor"),
+    *("init", "update", "check", "save", "doctor", "split"),
     *(
         "which",
         "edit",
@@ -48,7 +50,7 @@ COMMANDS = (
     ),
 )
 FILE_COMMANDS = ("adopt", "which", "edit", "release", "scan", "search", "add", "remove")
-REPO_COMMANDS = ("init", "update", "check", "save", "doctor")
+REPO_COMMANDS = ("init", "update", "check", "save", "doctor", "split")
 # Commands that ask the profile questions when this machine hasn't answered them yet.
 _ONBOARDING = ("apply", "plan", "upgrade")
 
@@ -163,6 +165,7 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     ssh = p.add_argument_group("ssh: put your SSH key in place (dotsmith ssh [setup|status], spec 0017)")
     ssh.add_argument("--existing", action="store_true", help="ssh: install the key you already have")
     ssh.add_argument("--generate", action="store_true", help="ssh: make a new key")
+    ssh.add_argument("--paste", action="store_true", help="ssh: paste your private key (it is not shown)")
     ssh.add_argument("--from-file", type=Path, metavar="PATH", help="ssh: read your private key from a file")
     ssh.add_argument("--from-stdin", action="store_true", help="ssh: read your private key from stdin")
     ssh.add_argument("--from-bitwarden", metavar="ITEM", help="ssh: read an SSH-key item with the bw CLI")
@@ -305,7 +308,7 @@ def _use_cloud_overlay(config_path: Path) -> None:
 
 
 def _preset_folders() -> list[Path]:
-    """Shipped presets first; the user's own (user/presets in their repo, then this machine's)
+    """Shipped presets first; the user's own (presets/ in their repo, then this machine's)
     replace a shipped one of the same name."""
     return [layout.presets_dir(REPO), layout.user_presets(REPO), _machine_dir() / "presets"]
 
@@ -429,7 +432,7 @@ def _print_file_result(command: str, result: dict) -> None:
     elif command == "edit":
         print(("copied into your layer: " if result["copied"] else "") + result["source"])
     elif command == "adopt":
-        print(f"adopted into user/modules/{result['module']}/: " + ", ".join(result["adopted"]))
+        print(f"adopted into {_yours()}modules/{result['module']}/: " + ", ".join(result["adopted"]))
     elif command == "release":
         print(f"released {result['released']} (a real file again)")
     elif command == "scan":
@@ -476,6 +479,7 @@ def _ssh_command(args: argparse.Namespace) -> int:
             from_file=args.from_file,
             from_bitwarden=args.from_bitwarden,
             from_stdin=args.from_stdin,
+            paste=args.paste,
             force=args.force,
             dry_run=args.dry_run,
             allow_master=args.allow_master,
@@ -522,7 +526,7 @@ def _skill_command(args: argparse.Namespace) -> int:
 
 
 def _save_profile(ctx: Context, args: argparse.Namespace) -> int:
-    """Keep this machine's answers in your fork as a preset, so a rebuilt machine can use them."""
+    """Keep this machine's answers in your repo as a preset, so a rebuilt machine can use them."""
     name = args.names[0] if len(args.names) == 1 else ""
     if not name:
         _error("usage: dotsmith save-profile NAME")
@@ -533,7 +537,8 @@ def _save_profile(ctx: Context, args: argparse.Namespace) -> int:
         _error(str(exc))
         return 2
     print(
-        f"Saved {path.relative_to(REPO)}. Commit it with `dotsmith save`; on another machine: --preset {name}"
+        f"Saved {layout.name(REPO, path)}. Commit it with `dotsmith save`; "
+        f"on another machine: --preset {name}"
     )
     return 0
 
@@ -549,6 +554,8 @@ def _repo_command(args: argparse.Namespace) -> int:
             return 2
     try:
         upstream = load(_config_path(args)).upstream  # only the URL: no module checks needed
+        if args.command == "split":
+            return _split(args, upstream)
         if args.command == "init":
             result = repo.init(REPO, upstream=upstream, private=args.private, name=args.name)
         elif args.command == "update":
@@ -573,26 +580,73 @@ def _repo_command(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def _yours() -> str:
+    """The folder with the user's files, as the user knows it."""
+    if layout.is_split(REPO):
+        return display(layout.own_repo(REPO), Path.home()).rstrip("/") + "/"
+    return f"{layout.USER}/"
+
+
+def _split(args: argparse.Namespace, upstream: str) -> int:
+    """An older copy of the whole project becomes dotsmith's folder plus a repo of the user's own files."""
+    problem = split.problem(REPO, upstream)
+    if problem:
+        raise repo.RepoError(problem)
+    old = display(REPO, Path.home())
+    if not args.json:
+        print(
+            f"{old} will hold only your own files, and dotsmith moves to "
+            f"{display(paths.engine_dir(), Path.home())}.\n"
+            "The folder as it is now is kept beside it, "
+            "and the change is pushed to your repo as a normal commit."
+        )
+    if not args.yes:
+        tty = onboard.terminal()
+        if tty is None:
+            _error("rerun with -y to confirm")
+            return 2
+        if not onboard.confirm(tty, "Go on?"):
+            return 2
+    linked = bool(State(paths.state_file()).get("links", []))
+    result = split.split(REPO, upstream, paths.engine_dir())
+    if args.json:
+        print(json.dumps(result, indent=2))
+    else:
+        print(f"Done. Yours: {old}. The folder as it was: {result['backup']}")
+        if result["push_failed"]:
+            print(f"Not pushed yet: {result['push_failed']}\nWhen that is fixed: dotsmith save --push")
+    if linked:  # links in $HOME and the command itself still point at the old folder
+        env = {**os.environ, "PYTHONPATH": str(paths.engine_dir())}
+        argv = [sys.executable, "-P", "-m", "dotsmith", "apply", "--yes", "--only", "links,hooks,dots,skill"]
+        return subprocess.call(argv, env=env, stdout=sys.stderr if args.json else None)
+    return 0
+
+
 def _print_repo_result(command: str, result: dict) -> None:
     if command == "init":
         for path in result["created"]:
             print(f"  + {path}")
-        print(f"upstream: {result['upstream']}")
         if result["private_copy"]:
-            print(f"your copy: {result['origin']}")
+            print(f"your repo: {result['origin']}")
         else:
-            print("Your changes aren't backed up yet: `dots init --private` makes your own private copy.")
+            print("Your changes aren't backed up yet: `dots init --private` puts your repo on GitHub.")
     elif command == "update":
         merged = result["merged"]
         print(f"Merged {merged} new commit(s) from {result['from']}." if merged else "Up to date.")
+        if result["older_copy"]:
+            print(
+                "Your repo still holds the whole project. `dotsmith split` leaves only your own files in it."
+            )
     elif command == "check":
-        print("No secrets or personal data in user/." if result["ok"] else result["findings"])
+        print(f"No secrets or personal data in {_yours()}." if result["ok"] else result["findings"])
     elif command == "save":
         print(
             f"Saved {len(result['committed'])} file(s)."
             if result["committed"]
-            else "Nothing to save in user/."
+            else f"Nothing new to save in {_yours()}."
         )
+        if result["pushed"]:
+            print("Pushed to your repo.")
         if result["outside_user"]:
             print("Not saved (outside user/): " + ", ".join(result["outside_user"]) + ". Use `dots edit`.")
     else:
@@ -724,13 +778,19 @@ Your machine is ready. Open a new terminal, then:
   dots update        get the newest improvements"""
 
 
+RESUMED = "DOTSMITH_RESUMED"  # set for the process that carries on after Python was replaced
+
+
 def run(ctx: Context, args: argparse.Namespace, tasks: list[Task]) -> int:
     """Run the command. One that changes the machine shows its plan and asks first (spec 0021);
     --yes shows the plan and goes on. Exit 2: not confirmed, nothing changed."""
     if args.command not in ("apply", "upgrade"):
         return Runner(ctx, args).run(tasks)
     first = not ctx.state.path.exists()
-    if not (args.json and args.yes):
+    resumed = os.environ.pop(RESUMED, "")  # the second half of a run that was already agreed to
+    if resumed and args.yes:
+        first = resumed == "first"
+    elif not (args.json and args.yes):
         kept = list(ctx.notes)
         preview = Runner(ctx, args, preview=True)
         code = preview.run(tasks)
@@ -750,7 +810,7 @@ def run(ctx: Context, args: argparse.Namespace, tasks: list[Task]) -> int:
                 return 0
             args.quiet = True  # the preview already said there is nothing to do
         ctx.notes[:] = kept  # planning again says them again
-    code = Runner(ctx, args).run(tasks)
+    code = Runner(ctx, args, first=first).run(tasks)
     if args.json:
         return code
     if code:
@@ -761,8 +821,13 @@ def run(ctx: Context, args: argparse.Namespace, tasks: list[Task]) -> int:
 
 
 class Runner:
-    def __init__(self, ctx: Context, args: argparse.Namespace, *, preview: bool = False) -> None:
+    def __init__(
+        self, ctx: Context, args: argparse.Namespace, *, preview: bool = False, first: bool = False
+    ) -> None:
         self.ctx = ctx
+        self.args = args
+        self.first = first
+        self.python = python.stamp()
         self.command = args.command
         self.rerun = set(args.rerun)
         self.applying = self.command in ("apply", "upgrade") and not preview
@@ -793,7 +858,7 @@ class Runner:
             )
 
         changed = unchanged = 0
-        for task in tasks:
+        for at, task in enumerate(tasks):
             if not task.enabled(ctx):
                 if self.command == "status":
                     self._line("-", task.name, "disabled")
@@ -802,8 +867,12 @@ class Runner:
                 did_change = self._run_task(task)
             except BrokenPipeError:
                 raise  # nobody is reading the output: not a task failure
-            except (CommandError, OSError) as exc:  # OSError covers network failures too
+            except (
+                Exception
+            ) as exc:  # one step's failure, even a bug, ends in a message, never in a traceback
                 detail = f"{exc}\n{getattr(exc, 'output', '')}"
+                if not isinstance(exc, (CommandError, OSError)):  # those two are the network and the system
+                    detail = f"{type(exc).__name__}: {exc}\nDetails for a bug report: {self._keep(exc)}"
                 self.out.failed(task.name, self._current or Change("plan", lambda: None), detail)
                 ctx.state.save()
                 self._finish_notes()
@@ -811,6 +880,8 @@ class Runner:
                 return 1
             changed += did_change
             unchanged += not did_change
+            if self.applying and not self.out.json and python.stamp() != self.python:
+                return self._start_again(tasks[at + 1 :])
 
         if self.applying:
             ctx.state.save()
@@ -822,6 +893,33 @@ class Runner:
         self._finish_notes()
         self.out.finish(applying=self.applying)
         return 0
+
+    def _keep(self, exc: Exception) -> str:
+        path = self.ctx.state.path.with_name("last-error.txt")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(traceback.format_exception(exc)))
+        return display(path, self.ctx.home)
+
+    def _start_again(self, left: list[Task]) -> int:
+        """That task replaced the Python this runs on: do the rest in a new process."""
+        self.ctx.state.save()
+        self._finish_notes()
+        if not left:
+            self.out.finish(applying=True)
+            return 0
+        if not python.usable():
+            self._say("\nThe system's Python was replaced by a new version, so dotsmith has to start again.")
+            return 1
+        self._say("\nPython itself was updated. Starting again on the new one, to do the rest.\n")
+        args = [self.command, "--yes", "--only", ",".join(t.name for t in left)]
+        if rerun := [t.name for t in left if t.name in self.rerun]:
+            args += ["--rerun", ",".join(rerun)]
+        if config := getattr(self.args, "config", None):
+            args += ["--config", str(config)]
+        if system.verbose:
+            args.append("--verbose")
+        python.start_again(args, {RESUMED: "first" if self.first else "again"})
+        return 0  # not reached: this process was replaced
 
     def _finish_notes(self) -> None:
         notes = self.ctx.notes

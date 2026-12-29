@@ -5,7 +5,6 @@ faked."""
 from __future__ import annotations
 
 import os
-import re
 import subprocess
 from pathlib import Path
 
@@ -14,7 +13,7 @@ import pytest
 from dotsmith.cli import launcher
 from dotsmith.commands import repo
 from dotsmith.core import paths
-from dotsmith.host import layout, sparse
+from dotsmith.host import layout
 
 REPO = layout.REPO
 GIT = ["git", "-c", "user.name=Ada Lovelace", "-c", "user.email=ada@example.com"]
@@ -53,6 +52,13 @@ def upstream(tmp_path) -> Path:
     (up / "config/modules/v2.txt").write_text("two\n")
     _git(up, "add", "-A")
     _git(up, "commit", "-q", "-m", "two")
+    # The project itself has the same content; `upstream` is then someone's older copy of all of it.
+    _git(up.parent, "clone", "-q", str(up), str(up.parent / "project"))
+    _git(up.parent / "project", "rm", "-q", "user/.gitkeep")  # the project ships nothing there
+    _git(up.parent / "project", "commit", "-q", "-m", "three")
+    _git(up.parent / "project", "tag", "v3")
+    _git(up.parent / "project", "commit", "-q", "--allow-empty", "-m", "four")
+    _git(up.parent / "project", "config", "uploadpack.allowFilter", "true")
     return up
 
 
@@ -70,6 +76,9 @@ def machine(tmp_path, monkeypatch):
     calls: list = []
     monkeypatch.setattr(launcher, "_exec", lambda argv, env: calls.append((argv, env)))
     monkeypatch.setattr(launcher, "_terminal", lambda: False)
+    monkeypatch.setenv("DOTSMITH_SOURCE", f"file://{tmp_path / 'project'}")
+    for name in ("DOTSMITH_ENGINE", "XDG_DATA_HOME"):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(launcher, "_project_urls", lambda: ["Source, https://github.com/devcrypted/dotsmith"])
     machine = type("Machine", (), {})()
     machine.home, machine.calls = home, calls
@@ -139,7 +148,7 @@ def test_an_existing_folder_that_is_not_a_checkout_is_not_cloned_into(machine, c
     (machine.home / ".dotfiles").mkdir()
     (machine.home / ".dotfiles" / "mine.txt").write_text("x")
     assert launcher.main(["plan", "--yes"]) == 2
-    assert "not a dotsmith checkout" in capsys.readouterr().err and machine.calls == []
+    assert "does not look like your dotsmith files" in capsys.readouterr().err and machine.calls == []
 
 
 def test_help_and_completion_never_clone(machine, monkeypatch, capsys):
@@ -199,16 +208,6 @@ def test_the_clone_is_partial_and_sparse_and_keeps_history(machine, upstream, mo
     assert int(_git(clone, "rev-list", "--count", "HEAD")) == 2
 
 
-def test_ref_pins_a_tag_and_is_not_passed_on(machine, upstream, monkeypatch):
-    _clone_from(monkeypatch, upstream)
-    launcher.main(["plan", "--yes", "--ref", "v1"])
-    clone = machine.home / ".dotfiles"
-    assert (layout.modules_dir(clone) / "v1.txt").exists() and not (
-        layout.modules_dir(clone) / "v2.txt"
-    ).exists()
-    assert "--ref" not in machine.calls[-1][0] and "v1" not in machine.calls[-1][0]
-
-
 def test_missing_git_is_a_clear_exit_2(machine, upstream, monkeypatch, capsys):
     _clone_from(monkeypatch, upstream)
     monkeypatch.setattr(launcher.shutil, "which", lambda name: None)
@@ -239,20 +238,12 @@ def test_the_known_url_is_the_environment_then_source_yaml_and_the_project_url_i
         "/tmp/local",
         "ssh://h/x",
         "https://",
-        "",
     ],
 )
 def test_other_urls_are_refused(machine, monkeypatch, bad, capsys):
     monkeypatch.setenv("DOTFILES_REPO", bad)
     assert launcher.main(["plan", "--yes"]) == 2
     assert not (machine.home / ".dotfiles").exists() and machine.calls == []
-
-
-def test_the_default_url_matches_install_sh():
-    pyproject = layout.pyproject(REPO).read_text()
-    source = re.search(r'^Source = "([^"]+)"', pyproject, re.M).group(1)
-    shell = re.search(r'REPO_URL="\$\{DOTFILES_REPO:-([^}]+)\}"', layout.installer(REPO).read_text()).group(1)
-    assert shell.removesuffix(".git") == source.removesuffix(".git")
 
 
 # --- which folders ------------------------------------------------------------------------------------
@@ -330,12 +321,6 @@ def _terminal_says(monkeypatch, *answers: str) -> list[str]:
     return asked
 
 
-def test_no_repo_chosen_and_no_terminal_exits_2_naming_repo_and_never_clones_upstream(machine, capsys):
-    assert launcher.main(["plan", "--yes"]) == 2
-    assert "--repo" in capsys.readouterr().err
-    assert not (machine.home / ".dotfiles").exists() and not paths.source_file().exists()
-
-
 def test_repo_flag_clones_it_remembers_it_and_is_not_passed_to_the_cli(machine, upstream):
     assert launcher.main(["plan", "--yes", "--repo", f"file://{upstream}"]) == 0
     assert "--repo" not in machine.calls[-1][0] and f"file://{upstream}" not in machine.calls[-1][0]
@@ -370,31 +355,9 @@ def test_on_a_terminal_option_1_takes_a_pasted_url(machine, upstream, monkeypatc
     assert layout.config_file(machine.home / ".dotfiles").exists()
 
 
-def test_option_3_uses_the_project_repo_read_only_and_says_so(machine, upstream, monkeypatch, capsys):
-    monkeypatch.setattr(launcher, "project_url", lambda: f"file://{upstream}")
-    _terminal_says(monkeypatch, "3")
-    assert launcher.main(["plan"]) == 0
-    assert "read-only" in capsys.readouterr().out
-    assert paths.read_source()["url"] == f"file://{upstream}"
-
-
-def test_option_2_makes_your_own_private_copy_and_remembers_that_one(machine, upstream, fake_gh, monkeypatch):
-    monkeypatch.setattr(launcher, "project_url", lambda: f"file://{upstream}")
-    _terminal_says(monkeypatch, "2", "")
-    assert launcher.main(["plan"]) == 0
-    clone = machine.home / ".dotfiles"
-    assert _git(clone, "remote", "get-url", "origin").strip() == f"file://{fake_gh}"
-    assert _git(clone, "remote", "get-url", "upstream").strip() == f"file://{upstream}"
-    assert paths.read_source()["url"] == f"file://{fake_gh}"
-    assert layout.user_config(clone).exists()
-    assert not (clone / "web").exists() and sparse.is_sparse(clone)
-    assert _git(fake_gh, "rev-list", "--count", "--all").strip() == "2"  # the whole history arrived
-
-
 def test_option_2_stops_clearly_without_gh_or_when_logged_out(
     machine, upstream, fake_gh, monkeypatch, capsys
 ):
-    monkeypatch.setattr(launcher, "project_url", lambda: f"file://{upstream}")
     _terminal_says(monkeypatch, "2", "")
     monkeypatch.setenv("FAKE_GH_FAIL", "1")
     assert launcher.main(["plan"]) == 2
@@ -479,15 +442,6 @@ def test_a_dotfiles_folder_that_is_not_ours_is_never_touched(machine, upstream):
     assert (machine.home / "dotfiles/notes.txt").exists() and not _backups(machine.home)
 
 
-def test_the_older_repos_url_is_not_used_again(machine, upstream, tmp_path, monkeypatch):
-    clone = _old_clone(tmp_path, machine.home / ".dotfiles")
-    paths.write_source(_git(clone, "remote", "get-url", "origin").strip())
-    monkeypatch.setattr(launcher, "project_url", lambda: f"file://{upstream}")
-    _terminal_says(monkeypatch, "y", "3")
-    assert launcher.main(["plan"]) == 0
-    assert paths.read_source()["url"] == f"file://{upstream}"
-
-
 def test_a_clone_that_stopped_halfway_is_finished(machine, upstream):
     clone = machine.home / ".dotfiles"
     _git(machine.home, "clone", "-q", "--filter=blob:none", "--sparse", f"file://{upstream}", str(clone))
@@ -497,17 +451,9 @@ def test_a_clone_that_stopped_halfway_is_finished(machine, upstream):
     assert paths.read_source()["url"] == f"file://{upstream}"
 
 
-def test_a_repo_in_the_older_layout_is_refused_and_leaves_nothing(machine, tmp_path, capsys):
-    _old_clone(tmp_path, tmp_path / "x")
-    assert launcher.main(["plan", "--yes", "--repo", f"file://{tmp_path / 'old-dotfiles'}"]) == 2
-    assert "layout" in capsys.readouterr().err
-    assert not (machine.home / ".dotfiles").exists() and not paths.source_file().exists()
-
-
 def test_the_private_copy_asks_for_a_name_and_again_when_it_is_taken(
     machine, upstream, fake_gh, monkeypatch, capsys
 ):
-    monkeypatch.setattr(launcher, "project_url", lambda: f"file://{upstream}")
     gh = Path(os.environ["PATH"].split(os.pathsep)[0]) / "gh"
     gh.write_text(
         gh.read_text().replace(

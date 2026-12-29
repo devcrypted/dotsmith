@@ -1,6 +1,7 @@
 """Where things live (specs 0011, 0019). Standard library only: the PyPI launcher uses it first.
 
-Two places, never mixed. The fork (a git clone, `~/.dotfiles`) holds what any machine can share.
+Three places, never mixed. The user's repo (`~/.dotfiles`) holds what they want on every machine.
+dotsmith itself is in `~/.local/share/dotsmith` (spec 0024), which nobody edits.
 The local folder, `~/.config/dotsmith/`, holds only what must stay off git: `profile.yaml` (your git
 identity and answers), `config.local.yaml`, `source.yaml` (which fork this machine uses), `presets/`
 (private ones), `state/`, `backups/` and the generated `shell/` snippets.
@@ -111,16 +112,23 @@ def read_source() -> dict[str, str]:
 
 
 def write_source(url: str, path: str = "") -> None:
-    if not URL_OK.match(url):
+    if url and not URL_OK.match(url):
         raise ValueError(f"{url!r} is not a clone URL dotsmith accepts (https://, git@host:path or file://)")
     target = source_file()
     target.parent.mkdir(parents=True, exist_ok=True)
-    body = SOURCE_HEADER + f'url: "{url}"\n' + (f'path: "{path}"\n' if path else "")
+    body = SOURCE_HEADER + (f'url: "{url}"\n' if url else "") + (f'path: "{path}"\n' if path else "")
     target.write_text(body)
 
 
+def engine_dir() -> Path:
+    """dotsmith's own folder: code and shared config, the same for everyone."""
+    if os.environ.get("DOTSMITH_ENGINE"):
+        return Path(os.environ["DOTSMITH_ENGINE"])
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "dotsmith"
+
+
 def repo_dir() -> Path:
-    """The fork on this machine: $DOTFILES_DIR, else source.yaml's path, else ~/.dotfiles."""
+    """The user's repo on this machine: $DOTFILES_DIR, else source.yaml's path, else ~/.dotfiles."""
     if os.environ.get("DOTFILES_DIR"):
         return Path(os.environ["DOTFILES_DIR"])
     if read_source().get("path"):

@@ -26,6 +26,9 @@ scope needs the docs its spec lists, and a `tdd` scope needs a changed test; wai
   website's `node --test`, so the installer and the page always agree.
 - **Every hardware type × every distro** (`tests/dotsmith/**/test_hardware_matrix.py`): with a profile that
   asks for everything, nothing the rules forbid is kept, and every drop is explained.
+- **What a user has**, in the same containers: dotsmith in its own folder and a repo with only their files.
+  To try your own changes that way, commit them and set `DOTSMITH_SOURCE=file://<your clone>`,
+  `DOTSMITH_ENGINE` and `DOTFILES_DIR` to spare folders, then run `dotsmith`.
 - **Full installs** in containers for Ubuntu 24.04/26.04, Debian 12/13 and Fedora 42/43/45 (CI e2e).
 
 ## On real hardware

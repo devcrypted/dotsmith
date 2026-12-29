@@ -6,15 +6,19 @@ carries on from there. `dots doctor` checks your repo and setup; `dots apply -v`
 | What you see | What to do |
 | --- | --- |
 | `… is not supported` | The system is too old or has no apt or dnf. Nothing was changed. |
+| `Details for a bug report: …` | Run the command again. If it stops at the same place, open an issue with that file's text. |
+| `LookupError: unknown encoding: idna` (0.3.1 and older) | The upgrade replaced Python during the run. Run `dotsmith apply`: it carries on. |
 | `sudo is not installed` | Run the command it names as root (`su -c '…'`), then run the installer again. |
 | `could not download …` | Check the network. Behind a proxy: `export https_proxy=http://proxy:port` first. |
 | `dotsmith: command not found` | Open a new terminal, or run `~/.local/bin/dotsmith`. |
 | `… is from an older version and holds work that is saved nowhere else` | Commit and push what it lists, or move it away, and run it again. |
-| `… exists but is not a dotsmith checkout` | Something else is in `~/.dotfiles`. Move it, or set `DOTFILES_DIR` to another folder. |
-| `… has an older layout` | That repo is from before dotsmith. Choose the project's repo or a new private copy, then copy your changes into `user/`. |
+| `… does not look like your dotsmith files` | Something else is in `~/.dotfiles`. Move it, or set `DOTFILES_DIR` to another folder. |
+| `… does not look like a dotsmith repo` | It has no `config.yaml` or `modules/` at its root. Start a new one (choose 2 or 3) and copy your files into it. |
 | `git clone failed` | For a private repo: `gh auth login`, or an [SSH key](usage.md#ssh-keys). |
 | `nothing was changed: rerun with --yes` | There is no terminal to ask on. Add `--yes` if you want the changes. |
-| `local edits outside user/` from `dots update` | Move them into your own layer with `dots edit <path>`. |
+| `files in dotsmith's own folder were edited`, or `local edits outside user/` | Keep your version with `dots edit <path>`; it says how to undo the edit. |
+| GitHub runs `deploy` or `ci` in your repo, or Dependabot opens pull requests | It still holds the whole project (made before 0.3.2). Run `dotsmith update`, then `dotsmith split`. |
+| `without workflow scope` when it pushes | `gh auth refresh -h github.com -s workflow`, then `dots save --push`. |
 | An app is listed as `# skipped` | It can't run on this machine; the line says why. |
 | Windows: nothing starts after the restart | Open Ubuntu and run `curl -fsSL https://dot.kamal.sh \| bash`. |
 

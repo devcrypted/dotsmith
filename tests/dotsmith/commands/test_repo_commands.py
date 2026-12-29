@@ -43,17 +43,6 @@ def test_init_creates_the_user_layer_and_names_the_upstream(repos):
     assert result["private_copy"] is False  # origin is still the shared repo
 
 
-def test_init_private_renames_origin_and_creates_a_private_copy_with_gh(repos, monkeypatch):
-    up, mine = repos
-    calls = []
-    monkeypatch.setattr(dotrepo, "_gh", lambda *argv: calls.append(list(argv)) or "")
-    dotrepo.init(mine, upstream=str(up), private=True, name="dotfiles")
-    assert calls == [
-        ["repo", "create", "dotfiles", "--private", "--source", str(mine), "--remote", "origin", "--push"]
-    ]
-    assert git(mine, "remote", "get-url", "upstream").strip() == str(up)
-
-
 def test_update_merges_upstream_into_a_copy_with_user_changes(repos):
     up, mine = repos
     dotrepo.init(mine, upstream=str(up))

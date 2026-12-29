@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 import yaml
 
@@ -71,6 +73,14 @@ def test_add_a_distro_package_becomes_a_user_app_for_this_family(ctx):
         "only": ["debian"],
         "apt": ["htop"],
     }
+
+
+def test_an_added_package_leaves_a_config_that_loads(ctx):
+    """Each app needs a category (spec 0013); without one every later command refused the config."""
+    ctx.config = replace(ctx.config, categories={"browsers": "Browsers", "system": "System"})
+    software.add(ctx, "htop")
+    entry = yaml.safe_load(layout.user_config(ctx.repo).read_text())["apps"]["htop"]
+    assert entry["category"] == "system"
 
 
 def test_add_keeps_the_users_comments_header(ctx):

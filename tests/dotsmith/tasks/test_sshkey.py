@@ -6,7 +6,9 @@ from __future__ import annotations
 import json
 import stat
 import subprocess
+import sys
 import tempfile
+import time
 from dataclasses import replace
 from pathlib import Path
 
@@ -26,8 +28,8 @@ SECRET = "PRIVATE-KEY-TEXT"  # never allowed in output
 class Console:
     """A scripted terminal: answers to prompts, whether it is a terminal, stdin bytes."""
 
-    def __init__(self, answers=(), tty=False, stdin=b""):
-        self.answers, self.tty, self.stdin = list(answers), tty, stdin
+    def __init__(self, answers=(), tty=False, stdin=b"", pasted=b""):
+        self.answers, self.tty, self.stdin, self.pasted = list(answers), tty, stdin, pasted
         self.said, self.asked = [], []
 
     def say(self, message):
@@ -39,6 +41,9 @@ class Console:
 
     def read_stdin(self):
         return self.stdin
+
+    def read_pasted(self):
+        return self.pasted
 
     @property
     def text(self):
@@ -211,6 +216,65 @@ def test_a_key_from_stdin_is_installed(ctx, src):
     con = Console(stdin=src.read_bytes())
     assert sshkey.setup(ctx, Options(from_stdin=True), con) == 0
     assert (ctx.home / ".ssh/id_ed25519").read_bytes() == src.read_bytes()
+
+
+# --- pasted (spec 0025) ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "how",
+    [
+        lambda key: key,
+        lambda key: b"  \x1b[200~" + key.replace(b"\n", b"\r") + b"\x1b[201~",  # a terminal's own marks
+        lambda key: b" ".join(key.split(b"\n")),  # a password manager that lost the line breaks
+    ],
+)
+def test_a_pasted_key_gives_both_files(ctx, src, how):
+    con = Console(
+        answers=["", "", "n"], tty=True, pasted=how(src.read_bytes())
+    )  # Enter, Enter: existing, paste
+    assert sshkey.setup(ctx, Options(), con) == 0
+    key, pub = ctx.home / ".ssh/id_ed25519", ctx.home / ".ssh/id_ed25519.pub"
+    assert (_mode(key), _mode(pub)) == (0o600, 0o644)
+    assert pub.read_text().split()[:2] == src.with_suffix(".pub").read_text().split()[:2]
+    assert "BEGIN OPENSSH" not in con.text
+
+
+def test_a_pasted_public_key_or_other_text_is_refused(ctx, src):
+    con = Console(tty=True, pasted=src.with_suffix(".pub").read_bytes() + b"\x04")
+    assert sshkey.setup(ctx, Options(paste=True), con) == 4 and "public key" in con.text
+    assert sshkey.setup(ctx, Options(paste=True), Console(tty=True, pasted=b"hello\x04")) == 4
+    assert not (ctx.home / ".ssh/id_ed25519").exists()
+
+
+def test_paste_needs_a_terminal_and_no_second_source(ctx, src):
+    assert sshkey.setup(ctx, Options(paste=True), Console()) == 2
+    assert sshkey.setup(ctx, Options(paste=True, from_file=src), Console(tty=True)) == 2
+
+
+def test_a_real_terminal_shows_nothing_of_the_pasted_key(src):
+    import os
+    import pty
+
+    long = b"-----BEGIN " + b"PRIVATE KEY----- " + b"A" * 6000 + b" -----END PRIVATE KEY-----"
+    code = (
+        "from dotsmith.tasks.ssh_key import TerminalConsole as T; print('ready', flush=True);"
+        "print('got', len(T().read_pasted()), flush=True)"
+    )
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.chdir(REPO)
+        os.execv(sys.executable, [sys.executable, "-c", code])
+    seen = b""
+    while b"ready" not in seen:
+        seen += os.read(fd, 1024)
+    time.sleep(0.5)  # until echo is off
+    for i in range(0, len(long), 500):
+        os.write(fd, long[i : i + 500])
+    while b"got" not in seen or not seen.endswith(b"\n"):
+        seen += os.read(fd, 1024)
+    os.waitpid(pid, 0)
+    assert f"got {len(long)}".encode() in seen and b"AAAA" not in seen and b"BEGIN" not in seen
 
 
 def test_the_key_never_touches_a_temp_file_or_the_output(ctx, src, monkeypatch, capsys):

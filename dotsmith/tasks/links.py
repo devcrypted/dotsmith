@@ -27,7 +27,7 @@ class Links(Task):
             changes.append(Change(summary, partial(_link, ctx, target, source)))
 
         for target in sorted(_previously_managed(ctx) - desired.keys()):
-            if _points_into(target, ctx.repo):
+            if _ours(target, ctx):
                 summary = f"unlink {ctx.show(target)} (no longer in the repo or config)"
                 changes.append(Change(summary, target.unlink))
         return changes
@@ -69,8 +69,12 @@ def _module_files(ctx: Context, module: str) -> dict[Path, Path]:
 def _previously_managed(ctx: Context) -> set[Path]:
     """Links recorded by earlier runs, plus top-level repo links left by GNU Stow."""
     recorded = {Path(p) for p in ctx.state.get("links", [])}
-    stowed = {p for p in ctx.home.iterdir() if _points_into(p, ctx.repo)}
+    stowed = {p for p in ctx.home.iterdir() if _ours(p, ctx)}
     return recorded | stowed
+
+
+def _ours(path: Path, ctx: Context) -> bool:
+    return any(_points_into(path, d) for d in (ctx.repo, layout.own_repo(ctx.repo)))
 
 
 def _points_into(path: Path, directory: Path) -> bool:

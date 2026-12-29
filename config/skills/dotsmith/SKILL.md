@@ -10,7 +10,8 @@ description: >-
 
 # dotsmith
 
-This machine's software and dotfiles come from `~/.dotfiles`, applied by the `dotsmith` command.
+This machine's software and dotfiles come from the user's repo, `~/.dotfiles`, and the shared defaults of
+dotsmith (`~/.local/share/dotsmith`), applied by the `dotsmith` command.
 A change made straight in `$HOME` or with `apt`/`dnf` is undone or forgotten by the next install.
 So every change goes into the repo, then gets applied.
 
@@ -19,19 +20,20 @@ you run commands in. Add `--json` when you need to read the result; `-y` never a
 
 ## The user's layer
 
-The user changes only `user/` in `~/.dotfiles`: `user/config.yaml` (settings for all their
-machines), `user/modules/<module>/` (their dotfiles) and `user/presets/`. Everything else comes
-from the shared project and is updated with `dotsmith update`. Never edit shared files in place:
-`dotsmith edit` first copies a shared file into `user/`, and the copy wins from then on.
+`~/.dotfiles` holds only the user's files: `config.yaml` (settings for all their machines),
+`modules/<module>/` (their dotfiles) and `presets/`. An older setup has the same files under
+`~/.dotfiles/user/`; `dotsmith split` changes it over, only on a yes. The shared defaults are updated with
+`dotsmith update`. Never edit them in place: `dotsmith edit` first copies a shared file into the user's
+repo, and the copy wins from then on.
 
 ## Workflow
 
 1. **Find what manages it.** `dotsmith which <path> --json` (e.g. `~/.vimrc`). `module: null`
    means nothing manages it yet.
 2. **Change it in the repo.**
-   - A managed file: `dotsmith edit <path> --print` prints the file to change (in `user/`).
+   - A managed file: `dotsmith edit <path> --print` prints the file to change (in the user's repo).
      Edit that file.
-   - An unmanaged file: `dotsmith adopt <path>` moves it into `user/modules/` and links it back;
+   - An unmanaged file: `dotsmith adopt <path>` moves it into their `modules/` and links it back;
      then edit it.
    - Software: `dotsmith search <term>`, then `dotsmith add <name>` or `dotsmith remove <name>`.
      Never install with `apt`, `dnf`, `flatpak` or `mise` directly for what dotsmith covers.
@@ -51,9 +53,8 @@ from the shared project and is updated with `dotsmith update`. Never edit shared
 
 ## Keeping the user's setup safe
 
-- If `dotsmith doctor` shows no private copy, suggest `dotsmith init --private`: their repo becomes
-  private on their GitHub account (a fork of a public repo can't be), and updates still arrive
-  with `dotsmith update`. Do it only on a yes.
+- If `dotsmith doctor` says the repo is not on GitHub, suggest `dotsmith init --private`: it makes a
+  private repo with only their files. Do it only on a yes.
 - If `dotsmith scan` lists many settings worth keeping, suggest adopting them with
   `dotsmith adopt <path>`. Move nothing without a yes, and leave anything marked risky alone.
 
@@ -61,10 +62,10 @@ from the shared project and is updated with `dotsmith update`. Never edit shared
 
 Suggest this only when the change fixes a real bug in dotsmith or the shared files, or adds
 something many users would want (a missing app, a broken default, a wrong driver choice). Not
-for personal taste, one machine's setup, or anything in `user/`.
+for personal taste, one machine's setup, or anything in the user's repo.
 
 1. Search first: `gh issue list -R <upstream> --search "<words>" --state all`, where `<upstream>`
-   is the `upstream` remote of `~/.dotfiles` (e.g. `devcrypted/dotsmith`). If it's already
+   is `devcrypted/dotsmith`. If it's already
    reported, point the user to it.
 2. Draft a generic issue: what happens, what should happen, how to reproduce, the distro and
    version. No personal paths, names, settings or config contents.
