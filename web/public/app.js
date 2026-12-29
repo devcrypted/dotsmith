@@ -1,8 +1,10 @@
-// The page: one command first, every choice behind one closed section (specs 0015 and 0023). Every decision is in logic.js; this file draws it and keeps
-// the state in the address bar and localStorage (the same link the command uses, spec 0014).
+// The page: system, command, then every choice in named groups (specs 0023 and 0026). Every decision is in
+// logic.js; this file draws it and keeps the state in the address bar and localStorage (the same link the
+// command uses, spec 0014).
 import {
-  ARCHES, GPUS, MACHINES, OSES, RAMS, appStatus, change, command, customized, defaults, fromPreset, hasChoices,
-  isWindows, optionStatus, presetsFor, restore, shareUrl, steps, summary, toggleApp, toggleSetting, toQuery,
+  ARCHES, GPUS, MACHINES, OSES, RAMS, appStatus, change, command, customized, defaults, fromPreset, hasChoices, isWindows,
+  optionStatus, presetTitle, presetsFor, restore, settingGroups, shareUrl, steps, summary, systemOf, toggleApp, toggleSetting,
+  toolsetTitle, toQuery, windowsApps,
 } from "./logic.js";
 
 const $ = (id) => document.getElementById(id);
@@ -17,9 +19,7 @@ let catalog;
 let state;
 let plan = false;
 let cmd = "";
-let category = "";
-let linux = "ubuntu"; // the Linux to go back to from Windows
-const open = new Set();
+let group = "preset"; // the open one
 
 const HOWTO = {
   linux: [
@@ -51,7 +51,7 @@ function say(text) {
 function update(patch) {
   const { state: next, unticked } = change(catalog, state, patch);
   state = next;
-  say(unticked.length ? `Unticked: ${unticked.join(", ")}. They don't fit your choices any more; see step 5 for why.` : "");
+  say(unticked.length ? `Unticked: ${unticked.join(", ")}. They don't fit your choices any more; Apps says why.` : "");
   render();
 }
 
@@ -94,204 +94,166 @@ function check(key, title, sub, checked, onToggle, { disabled = false, reason = 
   );
 }
 
+const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
 const field = (label, hint, ...kids) =>
   el("div", { className: "field" }, el("span", { className: "label" }, label, hint ? el("small", { textContent: ` ${hint}` }) : null), ...kids);
 
-const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
-const presetTitle = (name) => capital(name).replaceAll("-", " ").replace(/^Ai\b/, "AI").replace(/^Devops/, "DevOps").replace(/^Fullstack/, "Full-stack");
+/** "Node.js web development (pnpm, Wrangler)" -> "pnpm, Wrangler": the name is already the title. */
+const contents = (about) => about.match(/\(([^)]*)\)/)?.[1] ?? about;
 
-function presetCards() {
+function presets() {
   const names = presetsFor(catalog, isWindows(state) ? "windows" : "linux");
-  const cards = [["", "No preset", "The installer asks what you need."], ...names.map((n) => [n, presetTitle(n), capital(catalog.presets[n].about.split(" - ").pop())])];
-  const host = $("presets");
+  const cards = [["", "Ask me during setup", "The installer asks a few questions. A good choice if you are unsure."],
+    ...names.map((n) => [n, presetTitle(n), capital(catalog.presets[n].about.split(" - ").pop())])];
+  const host = el("div", { className: "list" });
   host.setAttribute("role", "radiogroup");
-  host.setAttribute("aria-labelledby", "presets-h");
-  host.replaceChildren(
-    ...cards.map(([value, title, about]) => {
-      const input = el("input", { type: "radio", name: "preset", value, checked: value === state.preset });
-      input.dataset.key = `preset:${value}`;
-      input.onchange = () => set(fromPreset(catalog, value, state));
-      return el("label", { className: "preset" }, input,
-        el("span", { className: "preset-body" }, el("b", { textContent: title }), el("span", { textContent: about })));
-    }),
-  );
+  host.setAttribute("aria-label", "Starting point");
+  host.append(...cards.map(([value, title, about]) => {
+    const input = el("input", { type: "radio", name: "preset", value, checked: value === state.preset });
+    input.dataset.key = `preset:${value}`;
+    input.onchange = () => set(fromPreset(catalog, value, state));
+    return row(input, title, about);
+  }));
+  return host;
 }
 
-/** The one question of the first view. */
-function systemSwitch() {
-  const pick = (system) => update({ os: system === "windows" ? "windows" : linux });
-  $("system").replaceChildren(radios("system", [["linux", "Linux"], ["windows", "Windows 11"]], isWindows(state) ? "windows" : "linux", pick));
+/** One line to pick: a native input, a name and what it is. */
+const row = (input, title, about, { off = false, extra = null, reason = "" } = {}) =>
+  el("label", { className: `row${off ? " off" : ""}`, title: reason }, input,
+    el("span", { className: "row-body" }, el("b", { textContent: title }), el("small", { textContent: about }), extra));
+
+function tick(key, checked, onToggle, disabled = false) {
+  const input = el("input", { type: "checkbox", checked, disabled });
+  input.dataset.key = key;
+  input.onchange = () => onToggle(input.checked);
+  return input;
+}
+
+const toggled = (names, name, on) => (on ? [...names, name] : names.filter((n) => n !== name));
+
+/** A choice that can't apply shows why in place of its control. */
+const unless = (status, control) => (status.disabled ? why(status.reason) : control());
+
+function settings(step) {
+  return settingGroups(catalog, step).map(([title, rows]) => el("div", { className: "sect" }, el("h4", { textContent: title }),
+    ...rows.map(([key, name]) => {
+      const status = optionStatus(catalog, state, `set.${key}`);
+      const spec = catalog.settings[key];
+      const value = key in state.set ? state.set[key] : spec.default;
+      const id = `set-${key.replaceAll(".", "-")}`;
+      const control = () => {
+        const apply = (v) => { const { state: next, note } = toggleSetting(catalog, state, key, v); set(next, note); };
+        let input;
+        if (spec.kind === "bool") {
+          input = el("input", { type: "checkbox", checked: value });
+          input.onchange = () => apply(input.checked);
+        } else if (spec.kind === "int") {
+          input = el("input", { type: "number", min: "0", max: "99", value: String(value), inputMode: "numeric" });
+          input.onchange = () => apply(Math.max(0, Math.min(99, Number(input.value) || 0)));
+        } else {
+          const choices = spec.kind === "size" ? ["auto", "2G", "4G", "8G", "16G"] : spec.choices;
+          input = el("select", {}, ...choices.map((c) => el("option", { value: c, textContent: c === "auto" ? "automatic" : c, selected: c === value })));
+          input.onchange = () => apply(input.value);
+        }
+        input.dataset.key = `set:${key}`;
+        input.id = id;
+        return input;
+      };
+      return el("div", { className: "setting" }, status.disabled ? el("span", { textContent: name }) : el("label", { htmlFor: id, textContent: name }), unless(status, control));
+    })));
 }
 
 const BODIES = {
-  os: () => [radios("os", OSES, state.os, (os) => update({ os }))],
-
-  hardware: () => [
-    field("GPU", "", radios("gpu", GPUS, state.gpu, (gpu) => update({ gpu, driver: gpu ? gpu.startsWith("nvidia") : true }))),
-    el("div", { className: "switches" },
-      check("hybrid", "Laptop with two GPUs", "The display runs on the built-in GPU (PRIME)", state.hybrid, (hybrid) => update({ hybrid }))),
-    field("Machine", "", radios("machine", MACHINES, state.machine, (machine) => update({ machine }))),
-    field("CPU", "", radios("arch", ARCHES, state.arch, (arch) => update({ arch }))),
-    field("RAM", "", (() => {
-      const select = el("select", { id: "ram" }, ...RAMS.map((n) => el("option", { value: String(n), textContent: n ? `${n} GB` : "Not said", selected: n === state.ram })));
-      select.dataset.key = "ram";
-      select.setAttribute("aria-label", "RAM");
-      select.onchange = () => update({ ram: Number(select.value) });
-      return select;
-    })()),
-    el("p", { className: "hint" }, "The installer checks the real hardware either way. On the machine, ", el("code", { textContent: "./install.sh hardware" }), " prints a link that fills this step in."),
-  ],
-
-  use: () => {
-    const forced = !state.docker && catalog.linux.personas && state.personas.some((p) => catalog.linux.personas[p]?.docker);
-    const harden = optionStatus(catalog, state, "harden");
-    const wm = optionStatus(catalog, state, "wm");
-    return [
-      radios("role", [["desktop", "Desktop"], ["server", "Server"]], state.role, (role) => update({ role, ...(role === "server" ? { heavy: false } : {}) })),
-      el("div", { className: "switches" },
-        check("docker", "Docker", forced ? "Needed by a toolset you picked in step 4" : "Engine and Compose", state.docker || forced, (docker) => update({ docker }),
-          { disabled: forced, ...optionStatus(catalog, state, "docker") }),
-        check("heavy", "Heavy apps", "Large downloads; best with 8 GB+ RAM", state.heavy, (heavy) => update({ heavy }))),
-      field("Hardening", "Linux Mint only",
-        radios("harden", [["none", "Off"], ["standard", "Standard"], ["aggressive", "Aggressive"]], harden.disabled ? "none" : state.harden,
-          (v) => update({ harden: v }), (v) => (v === "none" ? {} : harden)),
-        why(harden.reason)),
-      field("Window manager", "Linux desktop; pick its session at the login screen",
-        radios("wm", [["none", "None"], ["sway", "Sway (tiling)"]], wm.disabled ? "none" : state.wm,
-          (v) => update({ wm: v }), (v) => (v === "none" ? {} : wm)),
-        why(wm.reason)),
-    ];
-  },
+  preset: () => [presets()],
 
   toolsets: () => {
     const win = isWindows(state);
     const table = win ? catalog.windows.personas : catalog.linux.personas;
-    const chosen = win ? state.wpersonas : state.personas;
     const key = win ? "wpersonas" : "personas";
-    return [
-      el("div", { className: "chips" }, ...Object.entries(table).map(([name, p]) => {
-        const input = el("input", { type: "checkbox", checked: chosen.includes(name) });
-        input.dataset.key = `${key}:${name}`;
-        input.onchange = () => update({ [key]: input.checked ? [...chosen, name] : chosen.filter((n) => n !== name) });
-        const tag = !win && p.docker ? el("span", { className: "tag", textContent: "docker" }) : null;
-        return el("label", { className: "chip" }, input, el("span", { className: "chip-body" }, el("b", { textContent: name }), el("small", { textContent: p.about }), tag));
-      })),
-      win ? el("p", { className: "hint", textContent: "Each toolset adds its winget packages. Hardening and WSL are asked on the machine." }) : null,
-    ];
+    return [el("div", { className: "list two" }, ...Object.entries(table).map(([name, p]) =>
+      row(tick(`${key}:${name}`, state[key].includes(name), (on) => update({ [key]: toggled(state[key], name, on) })), toolsetTitle(name), contents(p.about))))];
   },
 
   apps: () => {
-    if (isWindows(state)) return [el("p", { className: "hint", textContent: "A base set of apps through winget (terminal, browser, editor, git), plus each toolset's. Preview only lists them." })];
+    if (isWindows(state)) {
+      return [el("p", { className: "hint", textContent: "Installed with winget. Toolsets add theirs to the list." }),
+        el("ul", { className: "ids" }, ...windowsApps(catalog, state).map((id) => el("li", { textContent: id })))];
+    }
     const apps = appStatus(catalog, state);
-    const cats = Object.entries(catalog.categories).filter(([c]) => apps.some((a) => a.category === c));
-    if (!cats.some(([c]) => c === category)) category = cats[0]?.[0] ?? "";
-    const bundles = el("div", { className: "bundles" }, ...Object.entries(catalog.bundles).map(([name, b]) => {
-      const input = el("input", { type: "checkbox", checked: state.bundles.includes(name) });
-      input.dataset.key = `bundle:${name}`;
-      input.onchange = () => update({ bundles: input.checked ? [...state.bundles, name] : state.bundles.filter((n) => n !== name) });
-      return el("label", { className: "chip" }, input, el("span", { className: "chip-body" }, el("b", { textContent: name }), el("small", { textContent: b.about })));
-    }));
-    const tabs = el("div", { className: "cats", role: "tablist" });
-    tabs.setAttribute("aria-label", "App categories");
-    tabs.append(...cats.map(([c, title]) => {
-      const n = apps.filter((a) => a.category === c && a.on).length;
-      const tab = el("button", { type: "button", role: "tab", id: `cat-${c}`, tabIndex: c === category ? 0 : -1 }, title, el("span", { className: "count", textContent: n ? ` ${n}` : "" }));
-      tab.setAttribute("aria-selected", String(c === category));
-      tab.setAttribute("aria-label", `${title}, ${n} selected`);
-      tab.dataset.key = `cat:${c}`;
-      tab.onclick = () => { category = c; render(); };
-      return tab;
-    }));
-    tabs.onkeydown = (e) => {
-      const i = cats.findIndex(([c]) => c === category);
-      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-      if (!step) return;
-      category = cats[(i + step + cats.length) % cats.length][0];
-      render();
-      $(`cat-${category}`)?.focus();
-    };
-    const list = el("ul", { className: "apps", role: "tabpanel" }, ...apps.filter((a) => a.category === category).map((a) => {
-      const input = el("input", { type: "checkbox", checked: a.on, disabled: a.disabled });
-      input.dataset.key = `app:${a.name}`;
-      input.onchange = () => set(toggleApp(catalog, state, a.name, input.checked));
-      return el("li", {}, el("label", { className: `app${a.disabled ? " off" : ""}`, title: a.reason },
-        input, el("span", { className: "box", ariaHidden: "true" }),
-        el("span", { className: "app-body" }, el("b", { textContent: a.name }), el("small", { className: a.disabled ? "why" : "", textContent: a.reason || a.about }),
-          a.warning ? el("small", { className: "warn", textContent: a.warning }) : null)));
-    }));
-    return [el("p", { className: "hint", textContent: "Tick bundles, then add or remove single apps." }), bundles, tabs, list];
+    const bundles = el("div", { className: "list two" }, ...Object.entries(catalog.bundles).map(([name, b]) =>
+      row(tick(`bundle:${name}`, state.bundles.includes(name), (on) => update({ bundles: toggled(state.bundles, name, on) })), capital(name), b.about)));
+    const sections = Object.entries(catalog.categories).map(([id, title]) => {
+      const mine = apps.filter((a) => a.category === id).sort((a, b) => a.disabled - b.disabled); // what doesn't fit comes last
+      if (!mine.length) return null;
+      return el("div", { className: "sect" },
+        el("h4", {}, title, el("small", { textContent: ` ${mine.filter((a) => a.on).length} of ${mine.length}` })),
+        el("div", { className: "list two" }, ...mine.map((a) =>
+          row(tick(`app:${a.name}`, a.on, (on) => set(toggleApp(catalog, state, a.name, on)), a.disabled), a.name, a.reason || a.about,
+            { off: a.disabled, reason: a.reason, extra: a.warning ? el("small", { className: "warn", textContent: a.warning }) : null }))));
+    });
+    return [el("h4", { textContent: "Collections" }), bundles, ...sections];
   },
 
-  advanced: () => {
-    const rows = Object.entries(catalog.settings).map(([key, spec]) => {
-      const value = key in state.set ? state.set[key] : spec.default;
-      const status = optionStatus(catalog, state, `set.${key}`);
-      const apply = (v) => { const { state: next, note } = toggleSetting(catalog, state, key, v); set(next, note); };
-      let input;
-      if (spec.kind === "bool") {
-        input = el("input", { type: "checkbox", checked: value });
-        input.onchange = () => apply(input.checked);
-      } else if (spec.kind === "int") {
-        input = el("input", { type: "number", min: "0", max: "99", value: String(value), inputMode: "numeric" });
-        input.onchange = () => apply(Math.max(0, Math.min(99, Number(input.value) || 0)));
-      } else {
-        const choices = spec.kind === "size" ? ["auto", "2G", "4G", "8G", "16G"] : spec.choices;
-        input = el("select", {}, ...choices.map((c) => el("option", { value: c, textContent: c, selected: c === value })));
-        input.onchange = () => apply(input.value);
-      }
-      input.disabled = status.disabled;
-      input.dataset.key = `set:${key}`;
-      input.id = `set-${key.replaceAll(".", "-")}`;
-      return el("div", { className: `setting${status.disabled ? " off" : ""}`, title: status.reason },
-        el("label", { htmlFor: input.id }, el("code", { textContent: key }), why(status.reason)), input);
-    });
-    return [el("p", { className: "hint", textContent: "Shown with config.yaml's values. Only what you change goes into the link." }), el("div", { className: "settings" }, ...rows)];
+  use: () => {
+    const forced = !state.docker && state.personas.some((p) => catalog.linux.personas[p]?.docker);
+    const harden = optionStatus(catalog, state, "harden");
+    const wm = optionStatus(catalog, state, "wm");
+    return [
+      field("This computer is a", "", radios("role", [["desktop", "Desktop"], ["server", "Server"]], state.role, (role) => update({ role, ...(role === "server" ? { heavy: false } : {}) }))),
+      el("div", { className: "switches" },
+        check("docker", "Docker", forced ? "Needed by a toolset you picked" : "Engine and Compose", state.docker || forced, (docker) => update({ docker }),
+          { disabled: forced, ...optionStatus(catalog, state, "docker") }),
+        check("heavy", "Heavy apps", "Large downloads; best with 8 GB of RAM or more", state.heavy, (heavy) => update({ heavy }))),
+      field("Hardening", "removes some preinstalled apps, stricter firewall and kernel settings", unless(harden, () =>
+        radios("harden", [["none", "Off"], ["standard", "Standard"], ["aggressive", "Aggressive"]], state.harden, (v) => update({ harden: v })))),
+      field("Window manager", "added to your desktop; pick it at the login screen", unless(wm, () =>
+        radios("wm", [["none", "None"], ["sway", "Sway (tiling)"]], state.wm, (v) => update({ wm: v })))),
+      ...settings("use"),
+    ];
   },
+
+  hardware: () => [
+    el("p", { className: "hint" }, "The installer checks the real hardware by itself. Fill this in only to see here what fits. On a computer that has dotsmith, ",
+      el("code", { textContent: "dotsmith hardware" }), " prints a link with this filled in."),
+    field("Graphics card", "", radios("gpu", GPUS, state.gpu, (gpu) => update({ gpu, driver: gpu ? gpu.startsWith("nvidia") : true }))),
+    field("Computer", "", radios("machine", MACHINES, state.machine, (machine) => update({ machine }))),
+    field("Processor", "", radios("arch", ARCHES, state.arch, (arch) => update({ arch }))),
+    field("Memory", "", radios("ram", RAMS.map((n) => [n, n ? `${n} GB` : "Let the installer check"]), state.ram, (ram) => update({ ram }))),
+    el("div", { className: "switches" },
+      check("hybrid", "Laptop with two graphics cards", "The display runs on the built-in one (PRIME)", state.hybrid, (hybrid) => update({ hybrid }))),
+  ],
+
+  advanced: () => settings("advanced"),
 };
 
-function buildShells() {
-  $("steps").replaceChildren(
-    ...Object.keys(BODIES).map((id) => {
-      const head = el("button", { type: "button", className: "step-head", id: `head-${id}` },
-        el("span", { className: "n" }), el("span", { className: "step-title" }), el("span", { className: "sum" }));
-      head.setAttribute("aria-controls", `body-${id}`);
-      head.onclick = () => { open.has(id) ? open.delete(id) : open.add(id); render(); };
-      const body = el("div", { className: "step-body", id: `body-${id}`, role: "region" }, el("div", { className: "inner" }));
-      body.setAttribute("aria-labelledby", `head-${id}`);
-      return el("section", { className: "step", id: `step-${id}` }, el("h2", {}, head), body);
-    }),
-  );
+function openGroup(id, focus = false) {
+  group = id;
+  render();
+  if (focus) $(`group-${id}`).focus();
 }
 
-function renderSteps() {
+function renderGroups() {
   const shown = steps(state);
-  for (const id of Object.keys(BODIES)) {
-    const at = shown.findIndex((s) => s.id === id);
-    const section = $(`step-${id}`);
-    section.hidden = at < 0;
-    if (at < 0) continue;
-    const isOpen = open.has(id);
-    section.classList.toggle("open", isOpen);
-    $(`head-${id}`).setAttribute("aria-expanded", String(isOpen));
-    section.querySelector(".n").textContent = String(at + 1);
-    section.querySelector(".step-title").textContent = shown[at].title;
-    section.querySelector(".sum").textContent = summary(catalog, state, id);
-    const body = $(`body-${id}`);
-    body.inert = !isOpen;
-    if (!isOpen) continue; // a closed step isn't drawn until it opens
-    const next = shown[at + 1];
-    const nextBtn = next ? el("button", { type: "button", className: "next", textContent: `Next: ${next.title}` }) : null;
-    if (nextBtn) {
-      nextBtn.dataset.key = `next:${id}`;
-      nextBtn.onclick = () => {
-        open.delete(id);
-        open.add(next.id);
-        render();
-        $(`head-${next.id}`).focus();
-      };
-    }
-    body.firstChild.replaceChildren(...BODIES[id]().filter(Boolean), nextBtn ?? "");
-  }
+  if (!shown.some((g) => g.id === group)) group = shown[0].id;
+  $("groups").replaceChildren(...shown.map(({ id, title }) => {
+    const tab = el("button", { type: "button", role: "tab", id: `group-${id}`, tabIndex: id === group ? 0 : -1 },
+      el("b", { textContent: title }), el("small", { textContent: capital(summary(catalog, state, id)) }));
+    tab.setAttribute("aria-selected", String(id === group));
+    tab.setAttribute("aria-controls", "pane");
+    tab.dataset.key = `group:${id}`;
+    tab.onclick = () => openGroup(id);
+    return tab;
+  }));
+  $("groups").onkeydown = (e) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const at = shown.findIndex((g) => g.id === group);
+    openGroup(shown[(at + step + shown.length) % shown.length].id, true);
+  };
+  $("pane").setAttribute("aria-labelledby", `group-${group}`);
+  $("pane").replaceChildren(el("h3", { textContent: shown.find((g) => g.id === group).title }), ...BODIES[group]().filter(Boolean));
 }
 
 /** Colour the command by role; the text itself (what is copied) is untouched. */
@@ -318,10 +280,8 @@ function save() {
 function render() {
   const keep = document.activeElement?.dataset?.key;
   const win = isWindows(state);
-  if (!win) linux = state.os;
-  systemSwitch();
-  presetCards();
-  renderSteps();
+  $("system").replaceChildren(radios("os", OSES, state.os, (os) => update({ os })));
+  renderGroups();
   cmd = command(catalog, state, { plan });
   paint($("cmd"), cmd);
   const chosen = hasChoices(catalog, state);
@@ -362,15 +322,12 @@ async function showVersion() {
   }
 }
 
-const onWindows = () => /Windows/.test(navigator.userAgent);
-
 async function main() {
   showVersion();
   try {
     catalog = await (await fetch("catalog.json")).json();
   } catch {
-    $("customize").hidden = true; // the plain commands still work
-    const windows = onWindows();
+    const windows = systemOf(navigator.userAgent) === "windows"; // the plain commands still work
     $("cmd").textContent = windows ? "irm https://dot.kamal.sh | iex" : "curl -fsSL https://dot.kamal.sh | bash";
     $("copy").onclick = () => copyText($("cmd").textContent, $("copy"), "Copy");
     return;
@@ -381,22 +338,21 @@ async function main() {
   } catch {
     saved = null;
   }
-  state = restore(catalog, location.search, saved, onWindows());
-  $("customize").open = location.search.length > 1 && hasChoices(catalog, state);
-  buildShells();
+  state = restore(catalog, location.search, saved, systemOf(navigator.userAgent));
+  $("setup").hidden = false;
   $("plan").onchange = (e) => { plan = e.target.checked; render(); };
   $("copy").onclick = () => copyText(cmd, $("copy"), "Copy");
-  $("share").onclick = () => copyText(shareUrl(catalog, state), $("share"), "Copy link");
+  $("share").onclick = () => copyText(shareUrl(catalog, state), $("share"), "Copy a link to this setup");
   $("reset").onclick = () => {
     try {
       localStorage.removeItem(SAVED);
     } catch {
       // nothing saved to clear
     }
-    state = { ...defaults(catalog), os: isWindows(state) ? "windows" : "ubuntu" };
+    state = { ...defaults(catalog), os: state.os };
     plan = false;
     $("plan").checked = false;
-    open.clear();
+    group = "preset";
     say("");
     render();
     $("copy").focus(); // the button just used is gone

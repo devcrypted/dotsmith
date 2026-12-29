@@ -1,10 +1,11 @@
 // The step-by-step page (spec 0015): state, the link it becomes (spec 0014), what each step offers.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import {
-  appStatus, change, command, customized, defaults, fromPreset, fromQuery, hasChoices, optionStatus, presetsFor,
-  restore, shareUrl, steps, summary, toggleApp, toggleSetting, toQuery,
+  OSES, appStatus, change, command, customized, defaults, fromPreset, fromQuery, hasChoices, optionStatus, presetsFor, restore, settingGroups, shareUrl, steps, summary, systemOf, toQuery, toggleApp, toggleSetting, windowsApps,
 } from "../../web/public/logic.js";
 
 const catalog = JSON.parse(readFileSync(new URL("../../web/public/catalog.json", import.meta.url)));
@@ -72,31 +73,31 @@ test("ticking and unticking an app becomes +name or -name", () => {
   assert.equal(toQuery(catalog, s), "");
 });
 
-test("a server disables desktop apps with the reason, naming the step", () => {
+test("a server disables desktop apps with the reason, naming the group", () => {
   const brave = app({ ...defaults(catalog), role: "server" }, "brave");
   assert.equal(brave.disabled, true);
-  assert.equal(brave.reason, "Needs a desktop: you chose a server in step 3");
+  assert.equal(brave.reason, "Needs a desktop: you chose a server under Options");
 });
 
 test("Fedora disables Debian-only apps; an ARM CPU disables x86-only apps; RAM only warns", () => {
-  assert.equal(app({ ...defaults(catalog), os: "fedora" }, "timeshift").reason, "Not packaged for Fedora: you chose Fedora in step 1");
+  assert.equal(app({ ...defaults(catalog), os: "fedora" }, "timeshift").reason, "Not available for Fedora");
   const arm = app({ ...defaults(catalog), arch: "arm64", bundles: ["gaming"] }, "steam");
-  assert.equal(arm.reason, "Needs a 64-bit Intel/AMD CPU (x86-64): you chose an ARM64 CPU in step 2");
+  assert.equal(arm.reason, "Needs a 64-bit Intel/AMD CPU (x86-64): you chose an ARM64 CPU under Hardware");
   assert.equal(app({ ...defaults(catalog), bundles: ["gaming"] }, "steam").disabled, false); // CPU not said: allowed
   const small = app({ ...defaults(catalog), ram: 8, add: ["ollama"] }, "ollama");
   assert.equal(small.disabled, false);
-  assert.equal(small.warning, "Works best with 16 GB of RAM or more: you chose 8 GB in step 2");
+  assert.equal(small.warning, "Works best with 16 GB of RAM or more: you chose 8 GB under Hardware");
 });
 
 test("a toolset's app says which toolset brings it", () => {
-  assert.equal(app(defaults(catalog), "doppler").reason, "Comes with a toolset in step 4: node");
+  assert.equal(app(defaults(catalog), "doppler").reason, "Comes with a toolset: Node.js");
 });
 
 test("hardening is Mint only; NVIDIA settings need an NVIDIA GPU", () => {
-  assert.equal(optionStatus(catalog, { ...defaults(catalog), os: "fedora" }, "harden").reason, "Needs Linux Mint: you chose Fedora in step 1");
+  assert.equal(optionStatus(catalog, { ...defaults(catalog), os: "fedora" }, "harden").reason, "Needs Linux Mint: you chose Fedora");
   assert.equal(optionStatus(catalog, { ...defaults(catalog), os: "mint" }, "harden").disabled, false);
   const amd = optionStatus(catalog, { ...defaults(catalog), gpu: "amd" }, "set.nvidia.cuda");
-  assert.match(amd.reason, /^Needs an NVIDIA GPU .*: you chose an AMD GPU in step 2$/);
+  assert.match(amd.reason, /^Needs an NVIDIA GPU .*: you chose an AMD GPU under Hardware$/);
   assert.equal(optionStatus(catalog, defaults(catalog), "set.nvidia.cuda").disabled, false);
 });
 
@@ -117,8 +118,8 @@ test("changing an earlier step unticks what no longer fits and lists it once", (
   assert.deepEqual(change(catalog, state, { heavy: true }).unticked, []);
 });
 
-test("Windows: three steps, its own toolsets and presets, the -Preset command", () => {
-  assert.deepEqual(steps({ ...defaults(catalog), os: "windows" }).map((s) => s.id), ["os", "toolsets", "apps"]);
+test("Windows: three groups, its own toolsets and presets, the -Preset command", () => {
+  assert.deepEqual(steps({ ...defaults(catalog), os: "windows" }).map((s) => s.id), ["preset", "toolsets", "apps"]);
   assert.equal(steps(defaults(catalog)).length, 6);
   assert.ok(presetsFor(catalog, "windows").length > 0);
   const w = { ...fromPreset(catalog, "ai-engineer"), os: "windows" };
@@ -137,27 +138,48 @@ test("reloading restores: a link wins over the saved state, the saved state over
 
 test("a first visit gives the plain command for the visitor's own system (spec 0023)", () => {
   assert.equal(command(catalog, restore(catalog, "", null)), "curl -fsSL https://dot.kamal.sh | bash");
-  const w = restore(catalog, "", null, true);
+  const w = restore(catalog, "", null, "windows");
   assert.equal(command(catalog, w), "irm https://dot.kamal.sh | iex");
   assert.match(command(catalog, w, { plan: true }), /\/windows\)\)\) -Plan$/);
-  assert.equal(restore(catalog, "?os=fedora", null, true).os, "fedora"); // a link wins
-  assert.equal(restore(catalog, "", "os=debian", true).os, "debian"); // so do saved choices
+  assert.equal(restore(catalog, "?os=fedora", null, "windows").os, "fedora"); // a link wins
+  assert.equal(restore(catalog, "", "os=debian", "windows").os, "debian"); // so do saved choices
 });
 
 test("picking only the system is not a choice; anything in the command is (spec 0023)", () => {
   assert.equal(hasChoices(catalog, defaults(catalog)), false);
   assert.equal(hasChoices(catalog, { ...defaults(catalog), os: "windows" }), false);
-  assert.equal(hasChoices(catalog, { ...defaults(catalog), os: "fedora" }), true);
+  for (const [os] of OSES.filter(([v]) => v !== "windows")) {
+    const s = { ...defaults(catalog), os };
+    assert.equal(hasChoices(catalog, s), false);
+    assert.equal(command(catalog, s), "curl -fsSL https://dot.kamal.sh | bash");
+  }
+  assert.match(command(catalog, { ...defaults(catalog), os: "fedora", docker: false }), /os=fedora&docker=0/);
   assert.equal(hasChoices(catalog, { ...defaults(catalog), os: "windows", wpersonas: ["python"] }), true);
   assert.equal(hasChoices(catalog, fromPreset(catalog, "ai-engineer")), true);
 });
 
-test("a closed step's summary is one short line", () => {
+test("each group's value is one short line", () => {
   const s = { ...defaults(catalog), os: "fedora", gpu: "nvidia", machine: "laptop" };
-  assert.equal(summary(catalog, s, "os"), "Fedora");
+  assert.equal(summary(catalog, s, "preset"), "the installer asks");
+  assert.equal(summary(catalog, fromPreset(catalog, "ai-engineer"), "preset"), "AI engineer");
   assert.equal(summary(catalog, s, "hardware"), "NVIDIA RTX/GTX 16 or newer · laptop");
   assert.equal(summary(catalog, defaults(catalog), "hardware"), "the installer checks");
-  assert.match(summary(catalog, defaults(catalog), "apps"), /^essentials, developer · \d+ apps$/);
+  assert.match(summary(catalog, defaults(catalog), "apps"), /^\d+ apps$/);
+  const w = { ...defaults(catalog), os: "windows" };
+  assert.equal(summary(catalog, w, "apps"), `${catalog.windows.apps.length} apps`);
+  assert.equal(windowsApps(catalog, { ...w, wpersonas: ["python"] }).length, catalog.windows.apps.length + 2);
+});
+
+test("every setting has a plain name, and is in exactly one group (spec 0026)", () => {
+  const shown = ["use", "advanced"].flatMap((step) => settingGroups(catalog, step).flatMap(([, rows]) => rows));
+  assert.deepEqual(shown.map(([key]) => key).sort(), Object.keys(catalog.settings).sort());
+  for (const [key, name] of shown) assert.notEqual(name, key, `${key} needs a name in SETTINGS`);
+});
+
+test("the browser's own system is picked when it says so (spec 0026)", () => {
+  assert.equal(systemOf("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"), "windows");
+  assert.equal(systemOf("Mozilla/5.0 (X11; Fedora; Linux x86_64; rv:140.0)"), "fedora");
+  assert.equal(systemOf("Mozilla/5.0 (X11; Linux x86_64)"), "ubuntu");
 });
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
 
@@ -179,13 +201,16 @@ test("the page has a no-JS fallback, both themes and reduced motion", () => {
   assert.match(css, /prefers-reduced-motion: reduce/);
 });
 
-test("the first view is one command; every option is in one closed section (spec 0023)", () => {
+test("system, command, then the choices, none of them behind a closed section (spec 0026)", () => {
   const html = read("../../web/public/index.html");
-  const [, inside] = html.match(/<details id="customize">([\s\S]*)<\/details>/);
-  for (const id of ["presets", "steps", "plan", "share"]) assert.ok(inside.includes(`id="${id}"`), id);
-  const first = html.replace(inside, "");
-  assert.ok(!/<input|<select/.test(first));
-  assert.match(first, /id="cmd"[^>]*>curl -fsSL https:\/\/dot\.kamal\.sh \| bash</); // there before the script runs
+  const at = (id) => html.indexOf(`id="${id}"`);
+  assert.ok(0 < at("system") && at("system") < at("cmd") && at("cmd") < at("groups") && at("groups") < at("pane"));
+  assert.ok(!/<details|<summary/.test(html));
+  assert.match(html, /id="cmd"[^>]*>curl -fsSL https:\/\/dot\.kamal\.sh \| bash</); // there before the script runs
+});
+
+test("app.js parses: a slip there would leave the page without its choices", () => {
+  execFileSync(process.execPath, ["--check", fileURLToPath(new URL("../../web/public/app.js", import.meta.url))]);
 });
 
 test("no click-only elements: every control is a native input or button", () => {

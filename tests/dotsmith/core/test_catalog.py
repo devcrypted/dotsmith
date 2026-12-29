@@ -34,6 +34,8 @@ def test_catalog_lists_personas_apps_and_windows_personas():
     assert data["linux"]["apps"]["jan"]["when"] == ["desktop", "heavy"]
     assert data["linux"]["harden"] == ["none", "standard", "aggressive"]
     assert set(data["windows"]["personas"]) >= set(config.personas)
+    assert "Git.Git" in data["windows"]["apps"]  # what every Windows machine gets
+    assert "astral-sh.uv" in data["windows"]["personas"]["python"]["apps"]
     for name in [*data["linux"]["personas"], *data["linux"]["apps"], *data["windows"]["personas"]]:
         assert NAME.match(name), name
 

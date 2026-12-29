@@ -36,24 +36,28 @@
     <p class="chosen" id="chosen" hidden><span id="chosen-text"></span> <button class="linkish" id="reset" type="button">Start over</button></p>
     <p class="safe"><span id="safe">It installs git, uv and dotsmith, then lists every other change and waits for your yes.</span> <a id="script" href="https://github.com/devcrypted/dotsmith/blob/main/install.sh" rel="noopener">Read the script</a></p>
 
-    <ol class="howto" id="howto" aria-label="How to run it">
-      <li><b>Open a terminal</b> and paste the command.</li>
-      <li><b>Answer a few questions</b> and check the list of changes.</li>
-      <li><b>Say yes.</b> It does the rest. You can run it again anytime.</li>
-    </ol>
-
-    <details id="customize">
-      <summary>Customize <small>optional</small></summary>
-      <h2 id="presets-h">Start from a preset</h2>
-      <div class="presets" id="presets"></div>
-      <h2>Change the details</h2>
-      <div class="steps" id="steps"></div>
+    <section id="setup" aria-labelledby="setup-h" hidden>
+      <h2 id="setup-h">Choose what you get</h2>
+      <p class="sub">All of it is optional. What you leave alone, the installer asks or decides for you.</p>
+      <div class="panel">
+        <div class="groups" id="groups" role="tablist" aria-label="Groups" aria-orientation="vertical"></div>
+        <div class="pane" id="pane" role="tabpanel" tabindex="-1"></div>
+      </div>
       <p class="note" id="note" role="status" aria-live="polite"></p>
       <div class="extras">
         <label class="toggle"><input type="checkbox" id="plan"><span>Preview only, change nothing</span></label>
-        <button class="linkish" id="share" type="button">Copy link</button>
+        <button class="linkish" id="share" type="button">Copy a link to this setup</button>
       </div>
-    </details>
+    </section>
+
+    <section aria-labelledby="how-h">
+      <h2 id="how-h">How to run it</h2>
+      <ol class="howto" id="howto">
+        <li><b>Open a terminal</b> and paste the command.</li>
+        <li><b>Answer a few questions</b> and check the list of changes.</li>
+        <li><b>Say yes.</b> It does the rest. You can run it again anytime.</li>
+      </ol>
+    </section>
   </main>
 
   <footer class="foot">Linux Mint, Ubuntu, Debian, Fedora and Windows 11 <a id="version" href="https://github.com/devcrypted/dotsmith/blob/main/CHANGELOG.md" rel="noopener" hidden></a></footer>

@@ -1067,24 +1067,97 @@
   "windows": {
     "personas": {
       "node": {
-        "about": "Node.js web development (Node LTS, pnpm, Doppler CLI, Claude Code, Docker Desktop, lazydocker)"
+        "about": "Node.js web development (Node LTS, pnpm, Doppler CLI, Claude Code, Docker Desktop, lazydocker)",
+        "apps": [
+          "OpenJS.NodeJS.LTS",
+          "pnpm.pnpm",
+          "Doppler.doppler",
+          "Anthropic.ClaudeCode",
+          "Docker.DockerDesktop",
+          "JesseDuffield.Lazydocker"
+        ]
       },
       "python": {
-        "about": "Python development (Python 3.13, uv)"
+        "about": "Python development (Python 3.13, uv)",
+        "apps": [
+          "Python.Python.3.13",
+          "astral-sh.uv"
+        ]
       },
       "k8s": {
-        "about": "Kubernetes and infrastructure (kubectl, kind, Helm, Terraform, Docker Desktop, lazydocker)"
+        "about": "Kubernetes and infrastructure (kubectl, kind, Helm, Terraform, Docker Desktop, lazydocker)",
+        "apps": [
+          "Kubernetes.kubectl",
+          "Kubernetes.kind",
+          "Helm.Helm",
+          "Hashicorp.Terraform",
+          "Docker.DockerDesktop",
+          "JesseDuffield.Lazydocker"
+        ]
       },
       "ai": {
-        "about": "AI coding agents (Claude Code, opencode, herdr, Jan)"
+        "about": "AI coding agents (Claude Code, opencode, herdr, Jan)",
+        "apps": [
+          "Anthropic.ClaudeCode",
+          "SST.opencode",
+          "Herdr.Herdr.Preview",
+          "Jan.Jan"
+        ]
       },
       "azure": {
-        "about": "Azure administration (Azure CLI)"
+        "about": "Azure administration (Azure CLI)",
+        "apps": [
+          "Microsoft.AzureCLI"
+        ]
       },
       "devops": {
-        "about": "Windows-only extras (Go, Ruby, Vagrant, Pulumi, Podman, Podman Desktop)"
+        "about": "Windows-only extras (Go, Ruby, Vagrant, Pulumi, Podman, Podman Desktop)",
+        "apps": [
+          "GoLang.Go",
+          "RubyInstallerTeam.RubyWithDevKit.3.2",
+          "Hashicorp.Vagrant",
+          "Pulumi.Pulumi",
+          "RedHat.Podman",
+          "RedHat.Podman-Desktop"
+        ]
       }
-    }
+    },
+    "apps": [
+      "Microsoft.WindowsTerminal",
+      "Microsoft.PowerShell",
+      "Microsoft.PowerToys",
+      "Microsoft.VisualStudioCode",
+      "Git.Git",
+      "GitHub.cli",
+      "Neovim.Neovim",
+      "junegunn.fzf",
+      "Starship.Starship",
+      "DEVCOM.JetBrainsMonoNerdFont",
+      "7zip.7zip",
+      "Notepad++.Notepad++",
+      "Microsoft.WSL",
+      "Brave.Brave",
+      "Bitwarden.Bitwarden",
+      "Bitwarden.CLI",
+      "ajeetdsouza.zoxide",
+      "eza-community.eza",
+      "sharkdp.bat",
+      "sharkdp.fd",
+      "BurntSushi.ripgrep.MSVC",
+      "jqlang.jq",
+      "Microsoft.Sysinternals.Suite",
+      "voidtools.Everything",
+      "Klocman.BulkCrapUninstaller",
+      "OO-Software.ShutUp10",
+      "ShareX.ShareX",
+      "VideoLAN.VLC",
+      "ZedIndustries.Zed",
+      "Doist.Todoist",
+      "JesseDuffield.lazygit",
+      "MikeFarah.yq",
+      "dandavison.delta",
+      "DuongDieuPhap.ImageGlass"
+    ]
   },
   "presets": {
     "ai-engineer": {
