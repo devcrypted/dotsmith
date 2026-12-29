@@ -2,8 +2,6 @@ name: ci
 
 # `main` is tested by deploy.yaml, which calls this before it releases.
 on:
-  push:
-    branches-ignore: [main]
   pull_request:
   workflow_call:
 

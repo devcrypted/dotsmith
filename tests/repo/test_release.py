@@ -32,7 +32,7 @@ def test_a_push_to_main_releases_and_ci_leaves_main_to_it(flow):
     assert (flow.get("on") or flow[True]) == {"push": {"branches": ["main"]}}
     ci = yaml.safe_load((REPO / ".github/workflows/ci.yml").read_text())
     triggers = ci.get("on") or ci[True]
-    assert triggers["push"] == {"branches-ignore": ["main"]} and "workflow_call" in triggers
+    assert set(triggers) == {"pull_request", "workflow_call"}  # each change is tested once
 
 
 def test_one_release_goes_out_in_order_and_each_step_waits_for_the_one_before(flow):
