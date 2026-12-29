@@ -125,7 +125,7 @@ test("Windows: three steps, its own toolsets and presets, the -Preset command", 
   assert.match(command(catalog, w), /-Preset ai-engineer$/);
   assert.equal(toQuery(catalog, w), "preset=ai-engineer&os=windows");
   assert.match(command(catalog, { ...w, wpersonas: ["python"] }), /-Preset ai-engineer -Persona python$/);
-  assert.match(command(catalog, w, { plan: true }), /-ListPackages$/);
+  assert.match(command(catalog, w, { plan: true }), /-Plan$/);
 });
 
 test("reloading restores: a link wins over the saved state, the saved state over the defaults", () => {

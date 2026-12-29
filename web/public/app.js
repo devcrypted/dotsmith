@@ -22,14 +22,14 @@ const open = new Set(["os"]);
 
 const HOWTO = {
   linux: [
-    ["Preview.", "Tick Preview only: it lists every change and makes none."],
-    ["Run it", "in a terminal as your normal user, not with sudo. It asks for your password when needed, then your git name and email."],
-    ["Rerun anytime.", "Your choices stay in ~/.config/dotsmith/profile.yaml, and a second run changes only what differs."],
+    ["Run it", "in a terminal as your normal user, not with sudo. It installs what it needs, then asks which repo is yours."],
+    ["Check the plan.", "It lists every change and waits for your yes."],
+    ["Rerun anytime.", "Only what differs is changed. Later, use dots plan and dots apply."],
   ],
   windows: [
-    ["Preview.", "Tick Preview only to list the packages without installing anything."],
-    ["Open PowerShell as Administrator,", "paste the command and press Enter."],
-    ["Answer the questions,", "restart when it asks, and rerun anytime to add or update."],
+    ["Open PowerShell", "and paste the command. It asks for Administrator rights itself."],
+    ["Check the plan.", "It lists what it will set up and waits for your yes."],
+    ["Restart when it asks.", "The Linux setup in Ubuntu starts by itself when you sign in again."],
   ],
 };
 
@@ -336,7 +336,20 @@ async function copyText(text, btn, label) {
   setTimeout(() => { btn.textContent = label; btn.classList.remove("done"); }, 1800);
 }
 
+/** The release this page came from; without an answer (a local preview) nothing is shown. */
+async function showVersion() {
+  try {
+    const version = (await (await fetch("/version")).text()).trim();
+    if (!/^\d+\.\d+\.\d+$/.test(version)) return;
+    $("version").textContent = `v${version}`;
+    $("version").hidden = false;
+  } catch {
+    // the page works without it
+  }
+}
+
 async function main() {
+  showVersion();
   try {
     catalog = await (await fetch("catalog.json")).json();
   } catch {

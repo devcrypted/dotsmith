@@ -171,7 +171,7 @@ export function command(catalog, s, { plan = false, base = BASE_URL } = {}) {
     const args = usable
       ? ["-Preset", s.preset, ...(same(chosen, wanted) ? [] : ["-Persona", list(chosen)])]
       : ["-Persona", list(chosen)];
-    return `& ([scriptblock]::Create((irm ${base}/windows))) ${[...args, ...(plan ? ["-ListPackages"] : [])].join(" ")}`;
+    return `& ([scriptblock]::Create((irm ${base}/windows))) ${[...args, ...(plan ? ["-Plan"] : [])].join(" ")}`;
   }
   const q = toQuery(catalog, s);
   const url = q ? `"${base}/?${q}"` : base;
