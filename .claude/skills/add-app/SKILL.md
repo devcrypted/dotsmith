@@ -50,10 +50,10 @@ ones were ruled out.
 - Short trailing comment when the name doesn't say what it is.
 - `python3 -m pytest -q` (tests load the real `config.yaml`), then `./install.sh plan`
   if a machine is available.
-- New persona: also add its row to the table in `docs/usage.md#personas`.
+- New persona: also add its row to the table in `docs/customize.md#personas`.
 - Windows: a winget ID goes in `config/windows/packages.json` (every machine) or
   `config/windows/personas.json` (one persona), never both. Confirm the ID exists first
   (`winget search --id <id> --exact` on Windows, or the vendor's install docs); an
-  unconfirmed ID is left out and noted in `docs/usage.md`. Preview with
+  unconfirmed ID is left out and noted in `docs/windows.md`. Preview with
   `pwsh windows/install.ps1 -ListPackages -Persona <name>`.
 - Not wanted: kitty.

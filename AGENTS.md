@@ -23,7 +23,8 @@ run changes nothing.
    is finished. Docs first, work second.
 6. **Tests.** Write the failing test in the scope's test folder, run it, see it fail.
 7. **Code.** Write the code that passes it. Never weaken or delete a test to get green.
-8. **Verify.** Run the checks below, set the spec `Status: done`, commit one scope per commit with
+8. **Verify.** Run the checks below, raise `version` in `pyproject.toml` with a `CHANGELOG.md` entry when
+   users get the change (merging releases it everywhere), set the spec `Status: done`, commit one scope per commit with
    the prefix `scope:` (`dotsmith: …`, `config: …`).
 
 Enforced, not advisory: the `PreToolUse` hook `.claude/hooks/guard.py` refuses an edit in a `spec`
@@ -64,7 +65,7 @@ One top-level folder per purpose; the full table with owners, gates and commit p
 | `user/` | The user's own layer in their fork: `config.yaml`, `modules/`, `presets/`. Upstream ships nothing there (CI checks). |
 | `windows/`, `web/`, `tools/` | PowerShell installer code, the Cloudflare Worker and install page, maintenance scripts. |
 | `tests/` | Mirrors the source: `tests/dotsmith/<package>/`, `windows/`, `web/`, `config/`, `repo/` (governance), `e2e/`. |
-| `docs/` | `architecture.md`, `usage.md` (commands), `features.md` (one row per task; a test checks it), `managing.md` (where each change goes), `cloud.md`, `contributing.md`, `specs/`. Index: `docs/README.md`. |
+| `docs/` | Index: `docs/README.md`. For users: `get-started.md`, `customize.md`, `usage.md` (commands), `windows.md`, `troubleshooting.md`, `features.md` (one row per task; a test checks it), `cloud.md`. For us: `architecture.md`, `managing.md` (where each change goes, releasing), `contributing.md`, `specs/`. |
 | `.claude/`, `.github/` | Rules, hooks, skills for agents; CI, `scopes.toml`, generated `CODEOWNERS`. |
 | `~/.config/dotsmith/` | The one local folder, never in git: `profile.yaml`, `config.local.yaml`, `source.yaml`, `presets/`, `state/`, `backups/`, `shell/`. The fork clone (`~/.dotfiles`) is never inside it. |
 

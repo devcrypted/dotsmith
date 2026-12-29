@@ -2,6 +2,7 @@
 paths:
   - "docs/**"
   - "README.md"
+  - "CHANGELOG.md"
 ---
 
 # docs/: documentation and specs

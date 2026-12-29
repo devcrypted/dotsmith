@@ -9,7 +9,7 @@ Gate **tdd**: approved spec, docs changed, a failing test in `tests/web/`, then 
 
 ## Check first
 
-- `web/README.md`, and `docs/usage.md` for the commands the page shows.
+- `web/README.md`, and `docs/get-started.md` for the commands the page shows.
 - `web/public/catalog.json` is generated: `dotsmith catalog > web/public/catalog.json` (a test fails when stale).
 
 ## Rules
