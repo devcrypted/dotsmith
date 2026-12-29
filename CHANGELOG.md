@@ -3,6 +3,20 @@
 What changed for users, newest first. A new version here and in `pyproject.toml` releases the package,
 the website and the GitHub release together ([how](docs/managing.md#releasing)).
 
+## 0.3.2
+
+- **Your repo holds only what is yours:** `config.yaml`, `modules/`, `presets/` and a short README.
+  dotsmith itself now lives in `~/.local/share/dotsmith`, so none of its code, website or workflows ends up
+  on your GitHub, and nothing of it runs there.
+- **Have a copy from before?** Run `dotsmith update`, then `dotsmith split`. It keeps your files, their history
+  and the old folder. Without it everything works as before.
+- The first run can also keep your settings on this machine only; `dots init --private` puts them on GitHub.
+- `dotsmith ssh --paste`: paste your private key; it isn't shown, and the public key is made from it.
+- Fixed: `dots check` and `dots save` missed secrets in files that weren't staged yet.
+- Fixed: `dots add` of a plain apt or dnf package left a config that every command refused.
+- Fixed: `dots save` failed on this project's own commit-message rule.
+- `dots save --push` also pushes when there is nothing new to save.
+
 ## 0.3.1
 
 - **A simpler website.** [dot.kamal.sh](https://dot.kamal.sh) shows one command, a Copy button and three
