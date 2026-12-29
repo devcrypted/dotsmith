@@ -12,6 +12,7 @@ import shutil
 from functools import partial
 from pathlib import Path
 
+from dotsmith.core import checks
 from dotsmith.host import layout
 from dotsmith.host.system import run
 
@@ -28,7 +29,7 @@ class Hooks(Task):
     summary = "Install this repo's commit and push checks (secrets, PII, blocked words, lint, tests)"
 
     def enabled(self, ctx: Context) -> bool:
-        return ctx.config.pre_commit and layout.git_dir(ctx.repo).is_dir()
+        return ctx.config.pre_commit and layout.git_dir(layout.own_repo(ctx.repo)).is_dir()
 
     def packages(self, ctx: Context) -> list[str]:
         return ["git"]
@@ -43,8 +44,8 @@ class Hooks(Task):
                 return []
             argv = [*uv, "tool", "install", "pre-commit"]
             changes.append(Change("install pre-commit (uv tool install)", partial(run, argv)))
-        hooks = [layout.git_hooks_dir(ctx.repo) / name for name in HOOK_TYPES]
-        if not all(_working(h) for h in hooks):
+        hooks = [layout.git_hooks_dir(layout.own_repo(ctx.repo)) / name for name in HOOK_TYPES]
+        if not all(_working(h) for h in hooks) or not checks.current(ctx.repo):
             summary = "install the repo's commit checks (first run downloads them)"
             changes.append(Change(summary, partial(_install_hooks, ctx)))
         return changes
@@ -68,4 +69,6 @@ def _pre_commit(ctx: Context) -> str | None:
 def _install_hooks(ctx: Context) -> None:
     # Installs every hook type the config lists. --install-hooks builds every checker
     # now, so the first commit isn't slow.
-    run([_pre_commit(ctx) or "pre-commit", "install", "--install-hooks"], cwd=ctx.repo)
+    config = checks.write(ctx.repo)
+    argv = [_pre_commit(ctx) or "pre-commit", "install", "--install-hooks", *config]
+    run(argv, cwd=layout.own_repo(ctx.repo))

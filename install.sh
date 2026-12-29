@@ -6,13 +6,12 @@
 #   ./install.sh [apply|plan|status|upgrade] [options]        # from a clone
 #
 # From the web it installs what is missing (git, uv), then `dotsmith`, and starts it: dotsmith asks
-# which repo to use, shows the plan and asks before it changes anything (spec 0021). From a clone it
+# where your own settings are, shows the plan and asks before it changes anything (spec 0021). From a clone it
 # runs that clone's code with the system's Python. All real work lives in dotsmith/ (Python).
 set -euo pipefail
 
-REPO_URL="${DOTFILES_REPO:-https://github.com/devcrypted/dotsmith.git}"
 CLONE_DIR="${DOTFILES_DIR:-$HOME/.dotfiles}"
-MACHINE_DIR="${DOTSMITH_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/dotsmith}"
+ENGINE_DIR="${DOTSMITH_ENGINE:-${XDG_DATA_HOME:-$HOME/.local/share}/dotsmith}"
 PACKAGE="${DOTSMITH_PACKAGE:-dotsmith}"              # tests install a local wheel
 OS_RELEASE="${DOTSMITH_OS_RELEASE:-/etc/os-release}" # tests describe another system
 UV_INSTALLER=https://astral.sh/uv/install.sh
@@ -95,18 +94,8 @@ install_uv() {
   command -v uv >/dev/null || die "uv was installed, but not in ~/.local/bin"
 }
 
-# Unattended (or with nobody to ask), the project's own repo is the default, unless one was chosen.
-needs_repo() {
-  [[ -z "${DOTFILES_REPO:-}" && ! -e "$MACHINE_DIR/source.yaml" ]] || return 1
-  local arg yes=no
-  for arg in "$@"; do
-    case "$arg" in
-      --repo | --repo=*) return 1 ;;
-      -y | --yes) yes=yes ;;
-    esac
-  done
-  [[ $yes == yes ]]
-}
+# A folder with dotsmith's code and config: its own, or an older copy that holds both.
+works() { [[ -f "$1/dotsmith/__main__.py" && -f "$1/config/config.yaml" ]]; }
 
 from_web() {
   local pm="$1"
@@ -118,13 +107,12 @@ from_web() {
   ((${#missing[@]} == 0)) || install_packages "$pm" "${missing[@]}"
   install_uv
 
-  # Keep a dotsmith that belongs to a working clone: `dotsmith apply` looks after that one itself.
-  if [[ ! -x "$HOME/.local/bin/dotsmith" || ! -f "$CLONE_DIR/dotsmith/__main__.py" || ! -f "$CLONE_DIR/config/config.yaml" ]]; then
+  # Keep a dotsmith that belongs to a working setup: `dotsmith apply` looks after that one itself.
+  if [[ ! -x "$HOME/.local/bin/dotsmith" ]] || { ! works "$ENGINE_DIR" && ! works "$CLONE_DIR"; }; then
     say "Installing dotsmith"
     uv tool install --quiet --force --refresh-package dotsmith "$PACKAGE" || die "uv could not install dotsmith (see above)"
   fi
 
-  if needs_repo "$@"; then set -- "$@" --repo "$REPO_URL"; fi
   # stdin is this script, so questions are asked on the terminal itself, when there is one.
   if { : </dev/tty; } 2>/dev/null; then exec "$HOME/.local/bin/dotsmith" "$@" </dev/tty; fi
   exec "$HOME/.local/bin/dotsmith" "$@" </dev/null

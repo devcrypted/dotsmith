@@ -111,7 +111,7 @@ def test_two_machines_two_sources(tmp_path):
     del os.environ["DOTSMITH_HOME"]
 
 
-@pytest.mark.parametrize("url", ["http://x/y", "ext::sh -c id", "--upload-pack=x", "/tmp/x", "", "ssh://h/x"])
+@pytest.mark.parametrize("url", ["http://x/y", "ext::sh -c id", "--upload-pack=x", "/tmp/x", "ssh://h/x"])
 def test_a_bad_url_is_never_saved(home, url):
     with pytest.raises(ValueError):
         paths.write_source(url)

@@ -119,7 +119,7 @@ def which(ctx: Context, path: str) -> dict[str, Any]:
         "path": ctx.show(target),
         "module": module,
         "layer": layer,
-        "source": str(source.relative_to(ctx.repo)),
+        "source": layout.name(ctx.repo, source),
     }
 
 
@@ -156,7 +156,7 @@ def adopt(ctx: Context, paths: list[str], *, module: str | None = None) -> dict[
         raise FilesError(f"invalid module name {name!r} (use a-z, 0-9, ., _ and -)")
     files = sorted({f for s in sources for f in _files(s)})
     moves = [(f, _user(ctx) / name / f.relative_to(ctx.home)) for f in files]
-    taken = [str(dest.relative_to(ctx.repo)) for _, dest in moves if dest.exists()]
+    taken = [layout.name(ctx.repo, dest) for _, dest in moves if dest.exists()]
     if not files or taken:
         raise FilesError(
             f"already in your layer: {', '.join(taken)}" if taken else "no regular files to adopt"
@@ -166,7 +166,7 @@ def adopt(ctx: Context, paths: list[str], *, module: str | None = None) -> dict[
         shutil.move(source, dest)
         source.symlink_to(dest)
     try:
-        result = check(ctx.repo, [str(dest.relative_to(ctx.repo)) for _, dest in moves])
+        result = check(ctx.repo, [str(dest.relative_to(layout.own_repo(ctx.repo))) for _, dest in moves])
     except RepoError as exc:
         result = {"ok": False, "findings": f"can't check for secrets, so nothing was adopted: {exc}"}
     if not result["ok"]:

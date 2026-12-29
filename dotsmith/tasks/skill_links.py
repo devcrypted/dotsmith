@@ -47,7 +47,8 @@ def desired(ctx: Context) -> dict[Path, Path]:
 
 
 def _ours(link: Path, ctx: Context) -> bool:
-    return link.is_symlink() and link.resolve().is_relative_to(ctx.repo.resolve())
+    homes = (ctx.repo.resolve(), layout.own_repo(ctx.repo).resolve())
+    return link.is_symlink() and any(link.resolve().is_relative_to(h) for h in homes)
 
 
 def _existing(ctx: Context) -> list[Path]:
