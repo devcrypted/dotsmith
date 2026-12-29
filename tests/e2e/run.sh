@@ -191,45 +191,45 @@ expect 'permissions: ok'
 rm -rf /tmp/e2e-key
 pass "ssh: apply makes no key, an existing one is installed with 700/600/644 and never overwritten"
 
-# The PyPI package (spec 0018): a wheel with no ~/.dotfiles clones one, sparse, then runs the repo's code.
+# The PyPI package (specs 0018, 0024): the wheel sets up dotsmith's folder and a repo of the user's own.
 export PATH="$HOME/.local/bin:$PATH"
 # uv is not in the test config (it comes from mise); a pinned release stands in for it.
 command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/0.13.1/install.sh | sh >/dev/null
 command -v uv >/dev/null || fail "uv is not installed"
-rm -rf /tmp/e2e-dist /tmp/e2e-up.git /tmp/e2e-wheel-dots
+rm -rf /tmp/e2e-dist /tmp/e2e-up.git /tmp/e2e-mine /tmp/e2e-engine
+export DOTSMITH_SOURCE=file:///tmp/e2e-up.git DOTSMITH_ENGINE=/tmp/e2e-engine DOTFILES_DIR=/tmp/e2e-mine
 uv build --out-dir /tmp/e2e-dist . >/dev/null
 git clone -q --no-hardlinks --bare . /tmp/e2e-up.git && git -C /tmp/e2e-up.git config uploadpack.allowFilter true
 uv tool install --force /tmp/e2e-dist/*.whl >/dev/null
 [[ -z "$(find ~/.local/share/uv/tools/dotsmith -path '*/site-packages/config' -o -path '*/site-packages/user' 2>/dev/null)" ]] || fail "the wheel carries data it should not"
-if DOTFILES_DIR=/tmp/e2e-wheel-dots DOTFILES_REPO=file:///tmp/e2e-up.git dotsmith --config "$cfg" plan </dev/null >/tmp/out 2>&1; then
-  fail "the launcher cloned without a terminal or --yes"
-fi
-[[ ! -e /tmp/e2e-wheel-dots ]] || fail "the launcher cloned without being allowed to"
-DOTFILES_DIR=/tmp/e2e-wheel-dots DOTFILES_REPO=file:///tmp/e2e-up.git dotsmith --config "$cfg" plan --yes </dev/null | tee /tmp/out
-[[ -f /tmp/e2e-wheel-dots/config/config.yaml && -d /tmp/e2e-wheel-dots/config/modules && -f /tmp/e2e-wheel-dots/dotsmith/__main__.py ]] || fail "the clone lacks what a user needs"
-for gone in web tests docs windows tools .github; do [[ ! -e /tmp/e2e-wheel-dots/$gone ]] || fail "the clone holds $gone/"; done
+if dotsmith --config "$cfg" plan </dev/null >/tmp/out 2>&1; then fail "the launcher went on without a terminal or --yes"; fi
+[[ ! -e /tmp/e2e-mine && ! -e /tmp/e2e-engine ]] || fail "the launcher cloned without being allowed to"
+dotsmith --config "$cfg" plan --yes </dev/null | tee /tmp/out
+[[ -f /tmp/e2e-engine/config/config.yaml && -d /tmp/e2e-engine/config/modules && -f /tmp/e2e-engine/dotsmith/__main__.py ]] || fail "dotsmith's folder lacks what a machine needs"
+for gone in web tests docs windows tools .github; do [[ ! -e /tmp/e2e-engine/$gone ]] || fail "dotsmith's folder holds $gone/"; done
 # CI checks out with --depth 1, so the mirror itself can be shallow: only a clone shallower than its source is wrong.
-[[ -e /tmp/e2e-up.git/shallow || ! -e /tmp/e2e-wheel-dots/.git/shallow ]] || fail "the clone is shallow: update could not merge"
-pass "pypi: the wheel clones a sparse ~/.dotfiles on first use and plans from it"
+[[ -e /tmp/e2e-up.git/shallow || ! -e /tmp/e2e-engine/.git/shallow ]] || fail "the clone is shallow"
+[[ "$(git -C /tmp/e2e-mine ls-files | tr '\n' ' ')" == ".gitignore README.md config.yaml " ]] || fail "the user's repo holds more than their files"
+pass "pypi: dotsmith in its own folder, and a repo with only the user's files"
 
 # One small local folder (spec 0019): the launcher remembered the repo; only known things live there.
-grep -q 'url: "file:///tmp/e2e-up.git"' ~/.config/dotsmith/source.yaml || fail "the chosen repo was not remembered"
+grep -q 'path: "/tmp/e2e-mine"' ~/.config/dotsmith/source.yaml || fail "the user's folder was not remembered"
 for entry in ~/.config/dotsmith/*; do
   case "$(basename "$entry")" in profile.yaml | config.local.yaml | source.yaml | presets | state | backups | shell) ;; *) fail "unexpected in the local folder: $entry" ;; esac
 done
 [[ ! -e ~/.config/dotfiles && ! -e ~/.local/state/dotfiles ]] || fail "the old folders are still there"
-# The curl | bash route clones sparse too, and leaves a source.yaml for its machine.
-rm -rf /tmp/e2e-curl-dots /tmp/e2e-curl-home
+# The curl | bash route, with a repo the user already has.
+rm -rf /tmp/e2e-curl-mine /tmp/e2e-curl-engine /tmp/e2e-curl-home
 wheel=(/tmp/e2e-dist/*.whl)
-cat install.sh | DOTSMITH_PACKAGE="${wheel[0]}" DOTSMITH_HOME=/tmp/e2e-curl-home DOTFILES_DIR=/tmp/e2e-curl-dots DOTFILES_REPO=file:///tmp/e2e-up.git bash -s -- --config "$cfg" plan --yes >/tmp/out 2>&1 || {
+cat install.sh | DOTSMITH_PACKAGE="${wheel[0]}" DOTSMITH_HOME=/tmp/e2e-curl-home DOTFILES_DIR=/tmp/e2e-curl-mine DOTSMITH_ENGINE=/tmp/e2e-curl-engine DOTFILES_REPO=file:///tmp/e2e-mine bash -s -- --config "$cfg" plan --yes >/tmp/out 2>&1 || {
   cat /tmp/out
   fail "install.sh could not clone and plan"
 }
-[[ -d /tmp/e2e-curl-dots/dotsmith && ! -e /tmp/e2e-curl-dots/web ]] || fail "install.sh did not clone sparse"
-grep -q 'url: "file:///tmp/e2e-up.git"' /tmp/e2e-curl-home/source.yaml || fail "install.sh did not remember the repo"
-# save-profile keeps this machine's answers in the fork; a rebuilt machine uses them with only its identity of its own.
+[[ -d /tmp/e2e-curl-engine/dotsmith && -f /tmp/e2e-curl-mine/config.yaml && ! -e /tmp/e2e-curl-mine/dotsmith ]] || fail "install.sh did not set up both folders"
+grep -q 'url: "file:///tmp/e2e-mine"' /tmp/e2e-curl-home/source.yaml || fail "install.sh did not remember the repo"
+# save-profile keeps this machine's answers in the user's repo; a rebuilt machine uses them with only its identity of its own.
 dotsmith --config "$cfg" save-profile e2e-laptop -y </dev/null | tee /tmp/out
-[[ -f /tmp/e2e-wheel-dots/user/presets/e2e-laptop.yaml ]] || fail "save-profile wrote no preset"
-pass "local folder: source remembered, only known files, curl route sparse, save-profile"
+[[ -f /tmp/e2e-mine/presets/e2e-laptop.yaml ]] || fail "save-profile wrote no preset"
+pass "local folder: source remembered, only known files, curl route with your own repo, save-profile"
 
 echo "All end-to-end checks passed."
