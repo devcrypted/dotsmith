@@ -28,6 +28,8 @@ long fixed. There is also no way to ask which version is running.
 - Nothing is checked with `--json`, on the first run, in a full clone (a contributor's), or for a version pinned
   with `--ref`.
 - A shared preset can't change `updates`.
+- After `dotsmith update` the plan is shown by the new code, in a new process: the old code may refuse a key the
+  new config has. Until 0.3.3 is gone, a new key therefore stays out of the shipped `config.yaml`.
 
 ## Acceptance
 
