@@ -18,18 +18,18 @@ installers and the package always match. `/version` says which release is live.
 ## Configurator page (`public/`)
 
 A static page, no build step and no outside requests (fonts are self-hosted, see
-`public/fonts/`; CSP is set in `worker.js`). It shows one thing first (spec 0023): the command for the
-visitor's system, with a *Copy* button and three short steps. Nothing is sent; names come only from
+`public/fonts/`; CSP is set in `worker.js`). The order is: your system, the command with a *Copy*
+button, then every choice in named groups (specs 0023 and 0026). Nothing is sent; names come only from
 `public/catalog.json`.
 
-- Every choice is in the closed *Customize (optional)* section: presets (`config/presets/`), then the steps
-  of spec 0015. Options the rules forbid stay visible but disabled, with the reason. A link that carries
-  choices opens the section by itself.
-- Without choices the command is the plain one. With them it carries the preset plus only what differs, so
+- *Choose what you get* works like a settings app: a list of groups, each with its current value, and one open
+  beside it. The groups come from `steps` in `logic.js`; Windows has fewer. Options the rules forbid show the
+  reason. A new choice goes into the group it belongs to; nothing goes behind a "more" button.
+- Without choices, or with only a system picked, the command is the plain one. With them it carries the preset plus only what differs, so
   a preset keeps improving after someone copied the command. Choices live in the URL and in `localStorage`
   (`dot.v2`); *Start over* clears both.
 - Dark, with a light theme for `prefers-color-scheme: light`; keyboard-only works, reduced motion is
-  respected. Keep the first view calm: something new goes into *Customize*.
+  respected. Keep the top calm: something new goes into a group.
 - The system step filters the app list by each app's `families`; the installer detects the real one itself.
 - A setup link's query (spec 0014) is checked here (2 KB, `A-Za-z0-9.,=&+-_`), then added to the
   served `install.sh` as one `DOT_LINK='…'` line; PowerShell gets a one-line wrapper calling

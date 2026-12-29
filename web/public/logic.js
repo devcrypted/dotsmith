@@ -1,4 +1,4 @@
-// Pure functions behind the step-by-step page (spec 0015): no DOM, so `node --test` runs them.
+// Pure functions behind the page (specs 0015, 0026): no DOM, so `node --test` runs them.
 // The page's state is a setup link (spec 0014): only catalogue names and fixed values ever reach
 // it, so there is nothing to inject; the Worker and the installer check it again anyway.
 import { check, warnings } from "./rules.js";
@@ -16,15 +16,51 @@ export const MACHINES = [["", "Let the installer check"], ["desktop", "Desktop"]
 export const ARCHES = [["", "Let the installer check"], ["amd64", "x86-64 (Intel, AMD)"], ["arm64", "ARM64"]];
 export const RAMS = [0, 4, 8, 16, 32, 64];
 const DISTRO = { mint: "linuxmint", ubuntu: "ubuntu", debian: "debian", fedora: "fedora" };
-const STEP = { distro: 1, family: 1, arch: 2, gpu: 2, virt: 2, hybrid: 2, laptop: 2, ram_gb: 2, role: 3 };
+// Where a fact is chosen, for the reasons; the system is always in view.
+const WHERE = { arch: " under Hardware", gpu: " under Hardware", virt: " under Hardware", hybrid: " under Hardware", laptop: " under Hardware", role: " under Options" };
 const SETTING_RULE = { "nvidia.flavor": "nvidia", "nvidia.cuda": "cuda", "nvidia.container_toolkit": "container_toolkit" };
 const OPTION_LABEL = { docker: "Docker", nvidia: "the NVIDIA driver" };
 const SETTING_LABEL = { "nvidia.container_toolkit": "NVIDIA Container Toolkit", "nvidia.cuda": "CUDA", "nvidia.flavor": "NVIDIA driver flavour" };
 
 const STEPS = [
-  ["os", "Operating system"], ["hardware", "Hardware"], ["use", "Use"],
-  ["toolsets", "Toolsets"], ["apps", "Apps"], ["advanced", "Advanced"],
+  ["preset", "Starting point"], ["toolsets", "Toolsets"], ["apps", "Apps"],
+  ["use", "Options"], ["hardware", "Hardware"], ["advanced", "Advanced"],
 ];
+const WINDOWS_STEPS = ["preset", "toolsets", "apps"];
+
+const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+export const presetTitle = (name) => capital(name).replaceAll("-", " ").replace(/^Ai\b/, "AI").replace(/^Devops/, "DevOps").replace(/^Fullstack/, "Full-stack");
+const TOOLSETS = { node: "Node.js", python: "Python", k8s: "Kubernetes", ai: "AI agents", azure: "Azure", devops: "DevOps extras" };
+export const toolsetTitle = (name) => TOOLSETS[name] ?? capital(name);
+
+/** Each setting's group and name in plain words; the first group is shown under Options. */
+export const SETTINGS = {
+  "shells.default": ["Shell", "Default shell"],
+  prompt: ["Shell", "Prompt"],
+  "snapshots.keep.hourly": ["Snapshots", "Hourly snapshots to keep"],
+  "snapshots.keep.daily": ["Snapshots", "Daily snapshots to keep"],
+  "snapshots.keep.weekly": ["Snapshots", "Weekly snapshots to keep"],
+  "snapshots.keep.monthly": ["Snapshots", "Monthly snapshots to keep"],
+  "snapshots.keep.boot": ["Snapshots", "Snapshots at startup to keep"],
+  "btrfs.balance": ["Disk and memory", "Tidy btrfs disks regularly"],
+  "swap.enabled": ["Disk and memory", "Swap"],
+  "swap.size": ["Disk and memory", "Swap size"],
+  "nvidia.flavor": ["NVIDIA", "Driver type"],
+  "nvidia.container_toolkit": ["NVIDIA", "Use the GPU in containers"],
+  "nvidia.cuda": ["NVIDIA", "CUDA"],
+};
+const settingGroup = (key) => SETTINGS[key]?.[0] ?? "Other";
+
+/** [group, [[key, name], ...]] for the settings of one step ("use" has the shell, "advanced" the rest). */
+export function settingGroups(catalog, step) {
+  const groups = new Map();
+  for (const key of Object.keys(catalog.settings ?? {})) {
+    const group = settingGroup(key);
+    if ((group === "Shell") !== (step === "use")) continue;
+    groups.set(group, [...(groups.get(group) ?? []), [key, SETTINGS[key]?.[1] ?? key]]);
+  }
+  return [...groups];
+}
 
 export const defaults = (catalog) => ({
   os: "ubuntu",
@@ -163,8 +199,9 @@ export function customized(catalog, s) {
   return own({ ...s, preset: s.preset }) !== own(base);
 }
 
-/** True when the command carries more than the plain one (Windows alone is not a choice). */
-export const hasChoices = (catalog, s) => !["", "os=windows"].includes(toQuery(catalog, s));
+/** True when more than the system was chosen. The installer finds out the system by itself, so that
+ * alone keeps the plain command. */
+export const hasChoices = (catalog, s) => !/^(os=[a-z]+)?$/.test(toQuery(catalog, s));
 
 export function command(catalog, s, { plan = false, base = BASE_URL } = {}) {
   if (isWindows(s)) {
@@ -177,7 +214,7 @@ export function command(catalog, s, { plan = false, base = BASE_URL } = {}) {
       : chosen.length ? ["-Persona", list(chosen)] : [];
     return `& ([scriptblock]::Create((irm ${base}/windows))) ${[...args, ...(plan ? ["-Plan"] : [])].join(" ")}`;
   }
-  const q = toQuery(catalog, s);
+  const q = hasChoices(catalog, s) ? toQuery(catalog, s) : "";
   const url = q ? `"${base}/?${q}"` : base;
   return `curl -fsSL ${url} | bash${plan ? " -s -- plan" : ""}`;
 }
@@ -189,7 +226,7 @@ export function shareUrl(catalog, s, base = BASE_URL) {
 }
 
 export const steps = (s) =>
-  STEPS.filter(([id]) => !isWindows(s) || ["os", "toolsets", "apps"].includes(id)).map(([id, title], i) => ({ id, title, n: i + 1 }));
+  STEPS.filter(([id]) => !isWindows(s) || WINDOWS_STEPS.includes(id)).map(([id, title]) => ({ id, title }));
 
 /** What the page knows about the machine; unknown facts never disable anything. */
 export function facts(s) {
@@ -207,7 +244,7 @@ export function facts(s) {
 
 const onlyKnown = (rule, f) => ({ ...rule, requires: Object.fromEntries(Object.entries(rule.requires ?? {}).filter(([k]) => k in f)) });
 
-/** "Needs X: you chose Y in step N", one per unmet requirement; the decision is rules.js's. */
+/** "Needs X: you chose Y under Hardware", one per unmet requirement; the decision is rules.js's. */
 function reasons(catalog, rule, s) {
   const words = catalog.rules;
   const f = facts(s);
@@ -216,13 +253,13 @@ function reasons(catalog, rule, s) {
   const label = (key, value) => words.labels[key]?.[value] ?? value;
   return Object.entries(scoped.requires)
     .filter(([key, allowed]) => !allowed.includes(f[key]))
-    .map(([key, allowed]) => `Needs ${allowed.map((a) => label(key, a)).join(" or ")}: you chose ${label(key, f[key])} in step ${STEP[key]}`);
+    .map(([key, allowed]) => `Needs ${allowed.map((a) => label(key, a)).join(" or ")}: you chose ${label(key, f[key])}${WHERE[key] ?? ""}`);
 }
 
 function warning(catalog, rule, s) {
   const f = facts(s);
   if (!f.ram_gb || !warnings(catalog.rules, rule, f).length) return "";
-  return `Works best with ${catalog.rules.warns.ram_gb.replace("{n}", rule.warns.ram_gb)} or more: you chose ${s.ram} GB in step 2`;
+  return `Works best with ${catalog.rules.warns.ram_gb.replace("{n}", rule.warns.ram_gb)} or more: you chose ${s.ram} GB under Hardware`;
 }
 
 const personaApps = (catalog, s) => new Set(known(s.personas, catalog.linux.personas).flatMap((p) => catalog.linux.personas[p].apps));
@@ -235,22 +272,21 @@ export function appStatus(catalog, s) {
   const base = new Set([...known(s.bundles, bundles).flatMap((b) => bundles[b].apps), ...listed]);
   const holds = { desktop: s.role === "desktop", server: s.role === "server", heavy: s.heavy, docker: dockerOn(catalog, s), gpu: s.driver };
   const whenWhy = {
-    desktop: "Needs a desktop: you chose a server in step 3",
-    server: "Needs a server: you chose a desktop in step 3",
-    heavy: "Needs heavy apps: switched off in step 3",
-    docker: "Needs Docker: switched off in step 3",
-    gpu: "Needs an NVIDIA GPU: you chose none in step 2",
+    desktop: "Needs a desktop: you chose a server under Options",
+    server: "Needs a server: you chose a desktop under Options",
+    heavy: "Needs heavy apps: switched off under Options",
+    docker: "Needs Docker: switched off under Options",
+    gpu: "Needs an NVIDIA GPU: you chose none under Hardware",
   };
   const fam = family(s.os);
-  const famName = catalog.rules.labels.family?.[fam] ?? fam;
   const osName = OSES.find(([v]) => v === s.os)?.[1] ?? s.os;
   return Object.entries(catalog.linux.apps).map(([name, a]) => {
     let reason = "";
     if (a.when.includes("persona") && !listed.has(name)) {
       const by = Object.entries(catalog.linux.personas).filter(([, p]) => p.apps.includes(name)).map(([p]) => p);
-      reason = `Comes with a toolset in step 4: ${by.join(", ")}`;
+      reason = `Comes with a toolset: ${by.map(toolsetTitle).join(", ")}`;
     } else if (a.families && !a.families.includes(fam)) {
-      reason = `Not packaged for ${fam === "fedora" ? "Fedora" : famName}: you chose ${osName} in step 1`;
+      reason = `Not available for ${osName}`;
     } else {
       reason = reasons(catalog, a, s)[0] ?? whenWhy[a.when.find((w) => w !== "persona" && !holds[w])] ?? "";
     }
@@ -269,7 +305,7 @@ export function toggleApp(catalog, s, name, on) {
 /** An option ("harden", "docker", or "set.<key>") and whether the earlier steps allow it. */
 export function optionStatus(catalog, s, option) {
   if (option === "wm") {
-    const reason = isWindows(s) ? `Sway is for Linux: you chose ${label(OSES, s.os)} in step 1` : s.role === "server" ? "Needs a desktop: you chose Server in step 3" : "";
+    const reason = isWindows(s) ? `Sway is for Linux: you chose ${label(OSES, s.os)}` : s.role === "server" ? "Needs a desktop: you chose a server under Options" : "";
     return { disabled: Boolean(reason), reason };
   }
   const ruleName = option.startsWith("set.") ? SETTING_RULE[option.slice(4)] : option;
@@ -308,33 +344,39 @@ export function change(catalog, s, patch) {
   return { state, unticked };
 }
 
+/** The visitor's system, as far as a browser says it. Many Linux browsers name no distribution. */
+export const systemOf = (agent) => (/Windows/.test(agent) ? "windows" : /Fedora/.test(agent) ? "fedora" : "ubuntu");
+
 /** The page's start: the link it was opened with, else the last saved link, else no choices, on the
  * visitor's own system. `saved` is null when nothing was ever saved. */
-export function restore(catalog, search, saved, windows = false) {
+export function restore(catalog, search, saved, os = "ubuntu") {
   if (search && search !== "?") return fromQuery(catalog, search);
   if (saved !== null && saved !== undefined) return fromQuery(catalog, saved);
-  return windows ? { ...defaults(catalog), os: "windows" } : defaults(catalog);
+  return { ...defaults(catalog), os };
 }
 
 const label = (pairs, v) => pairs.find(([k]) => k === v)?.[1] ?? v;
 
-/** The one line a closed step shows. */
+/** What Windows installs with these toolsets: every winget ID once, the base first. */
+export const windowsApps = (catalog, s) =>
+  [...new Set([...catalog.windows.apps, ...known(s.wpersonas, catalog.windows.personas).flatMap((p) => catalog.windows.personas[p].apps)])];
+
+/** The current value under a group's name. */
 export function summary(catalog, s, step) {
-  if (step === "os") return label(OSES, s.os);
+  if (step === "preset") return s.preset ? `${presetTitle(s.preset)}${customized(catalog, s) ? ", changed" : ""}` : "the installer asks";
   if (step === "hardware") {
     const parts = [s.gpu && label(GPUS, s.gpu), s.hybrid && "two GPUs", s.machine && label(MACHINES, s.machine).toLowerCase(), s.arch, s.ram && `${s.ram} GB`].filter(Boolean);
     return parts.length ? parts.join(" · ") : "the installer checks";
   }
-  if (step === "use") return [s.role, s.docker && "Docker", s.heavy && "heavy apps", s.harden !== "none" && `hardening ${s.harden}`, s.wm !== "none" && s.wm].filter(Boolean).join(" · ");
+  if (step === "use") return [s.role, s.docker && "Docker", s.heavy && "heavy apps", s.harden !== "none" && `hardening ${s.harden}`, s.wm !== "none" && s.wm, s.set["shells.default"]].filter(Boolean).join(" · ");
   if (step === "toolsets") {
     const chosen = isWindows(s) ? s.wpersonas : s.personas;
-    return chosen.length ? chosen.join(", ") : "none";
+    return chosen.length ? chosen.map(toolsetTitle).join(", ") : "none";
   }
   if (step === "apps") {
-    if (isWindows(s)) return "base apps plus each toolset's";
-    const n = appStatus(catalog, s).filter((a) => a.on).length;
-    return `${s.bundles.length ? s.bundles.join(", ") : "no bundles"} · ${n} apps`;
+    const n = isWindows(s) ? windowsApps(catalog, s).length : appStatus(catalog, s).filter((a) => a.on).length;
+    return `${n} apps`;
   }
-  const changed = Object.keys(s.set).length;
+  const changed = Object.keys(s.set).filter((key) => settingGroup(key) !== "Shell").length;
   return changed ? `${changed} changed` : "defaults";
 }
