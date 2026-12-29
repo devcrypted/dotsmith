@@ -18,18 +18,19 @@ installers and the package always match. `/version` says which release is live.
 ## Configurator page (`public/`)
 
 A static page, no build step and no outside requests (fonts are self-hosted, see
-`public/fonts/`; CSP is set in `worker.js`). A visitor picks a role, toolsets and apps
-and gets a command such as
-`curl -fsSL https://dot.kamal.sh | bash -s -- --preset fullstack-developer --role server`.
-Nothing is stored or sent; names come only from `public/catalog.json`.
+`public/fonts/`; CSP is set in `worker.js`). It shows one thing first (spec 0023): the command for the
+visitor's system, with a *Copy* button and three short steps. Nothing is sent; names come only from
+`public/catalog.json`.
 
-- The page is a step-by-step wizard (spec 0015): quick-start presets, then OS, hardware, use, toolsets, apps and advanced steps. Options the rules forbid stay visible but disabled, with the reason; the Use step also offers the sway window manager (`wm=sway`, Linux desktops only); choices live in the URL and in `localStorage` (`dot.v1`), and *Start over* clears both.
-- The quick-start row is the preset picker (`config/presets/` in the repo); the command is `--preset NAME` plus only the
-  flags that differ, so a preset keeps improving after someone copied the command. Look: terminal-native,
-  dark with a light theme for `prefers-color-scheme: light`; keyboard-only works, reduced motion is respected.
-- Step 4 has a distro picker (Debian family or Fedora) that filters the app list by each app's
-  `families`; it never changes the command, because the installer detects the distro itself. Next to
-  the command, three OS-specific steps say how to run it (on Windows: any PowerShell window).
+- Every choice is in the closed *Customize (optional)* section: presets (`config/presets/`), then the steps
+  of spec 0015. Options the rules forbid stay visible but disabled, with the reason. A link that carries
+  choices opens the section by itself.
+- Without choices the command is the plain one. With them it carries the preset plus only what differs, so
+  a preset keeps improving after someone copied the command. Choices live in the URL and in `localStorage`
+  (`dot.v2`); *Start over* clears both.
+- Dark, with a light theme for `prefers-color-scheme: light`; keyboard-only works, reduced motion is
+  respected. Keep the first view calm: something new goes into *Customize*.
+- The system step filters the app list by each app's `families`; the installer detects the real one itself.
 - A setup link's query (spec 0014) is checked here (2 KB, `A-Za-z0-9.,=&+-_`), then added to the
   served `install.sh` as one `DOT_LINK='…'` line; PowerShell gets a one-line wrapper calling
   `install.ps1 -Link`. Without a query the script is served unchanged.

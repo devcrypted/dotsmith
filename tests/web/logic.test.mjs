@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  appStatus, change, command, customized, defaults, fromPreset, fromQuery, optionStatus, presetsFor,
+  appStatus, change, command, customized, defaults, fromPreset, fromQuery, hasChoices, optionStatus, presetsFor,
   restore, shareUrl, steps, summary, toggleApp, toggleSetting, toQuery,
 } from "../../web/public/logic.js";
 
@@ -131,8 +131,25 @@ test("Windows: three steps, its own toolsets and presets, the -Preset command", 
 test("reloading restores: a link wins over the saved state, the saved state over the defaults", () => {
   assert.equal(restore(catalog, "?os=fedora", "os=debian").os, "fedora");
   assert.equal(restore(catalog, "", "os=debian").os, "debian");
-  assert.equal(restore(catalog, "", null).preset, "fullstack-developer"); // first visit: a ready-made start
+  assert.equal(restore(catalog, "", null).preset, ""); // first visit: no preset nobody picked
   assert.equal(restore(catalog, "", "").preset, ""); // saved as the defaults (Start over)
+});
+
+test("a first visit gives the plain command for the visitor's own system (spec 0023)", () => {
+  assert.equal(command(catalog, restore(catalog, "", null)), "curl -fsSL https://dot.kamal.sh | bash");
+  const w = restore(catalog, "", null, true);
+  assert.equal(command(catalog, w), "irm https://dot.kamal.sh | iex");
+  assert.match(command(catalog, w, { plan: true }), /\/windows\)\)\) -Plan$/);
+  assert.equal(restore(catalog, "?os=fedora", null, true).os, "fedora"); // a link wins
+  assert.equal(restore(catalog, "", "os=debian", true).os, "debian"); // so do saved choices
+});
+
+test("picking only the system is not a choice; anything in the command is (spec 0023)", () => {
+  assert.equal(hasChoices(catalog, defaults(catalog)), false);
+  assert.equal(hasChoices(catalog, { ...defaults(catalog), os: "windows" }), false);
+  assert.equal(hasChoices(catalog, { ...defaults(catalog), os: "fedora" }), true);
+  assert.equal(hasChoices(catalog, { ...defaults(catalog), os: "windows", wpersonas: ["python"] }), true);
+  assert.equal(hasChoices(catalog, fromPreset(catalog, "ai-engineer")), true);
 });
 
 test("a closed step's summary is one short line", () => {
@@ -160,6 +177,15 @@ test("the page has a no-JS fallback, both themes and reduced motion", () => {
   const css = read("../../web/public/style.css");
   assert.match(css, /prefers-color-scheme: light/);
   assert.match(css, /prefers-reduced-motion: reduce/);
+});
+
+test("the first view is one command; every option is in one closed section (spec 0023)", () => {
+  const html = read("../../web/public/index.html");
+  const [, inside] = html.match(/<details id="customize">([\s\S]*)<\/details>/);
+  for (const id of ["presets", "steps", "plan", "share"]) assert.ok(inside.includes(`id="${id}"`), id);
+  const first = html.replace(inside, "");
+  assert.ok(!/<input|<select/.test(first));
+  assert.match(first, /id="cmd"[^>]*>curl -fsSL https:\/\/dot\.kamal\.sh \| bash</); // there before the script runs
 });
 
 test("no click-only elements: every control is a native input or button", () => {

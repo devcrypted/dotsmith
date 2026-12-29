@@ -163,14 +163,18 @@ export function customized(catalog, s) {
   return own({ ...s, preset: s.preset }) !== own(base);
 }
 
+/** True when the command carries more than the plain one (Windows alone is not a choice). */
+export const hasChoices = (catalog, s) => !["", "os=windows"].includes(toQuery(catalog, s));
+
 export function command(catalog, s, { plan = false, base = BASE_URL } = {}) {
   if (isWindows(s)) {
     const usable = presetsFor(catalog, "windows").includes(s.preset);
     const chosen = known(s.wpersonas, catalog.windows.personas);
+    if (!usable && !chosen.length && !plan) return `irm ${base} | iex`;
     const wanted = usable ? catalog.presets[s.preset].windows : [];
     const args = usable
       ? ["-Preset", s.preset, ...(same(chosen, wanted) ? [] : ["-Persona", list(chosen)])]
-      : ["-Persona", list(chosen)];
+      : chosen.length ? ["-Persona", list(chosen)] : [];
     return `& ([scriptblock]::Create((irm ${base}/windows))) ${[...args, ...(plan ? ["-Plan"] : [])].join(" ")}`;
   }
   const q = toQuery(catalog, s);
@@ -304,13 +308,12 @@ export function change(catalog, s, patch) {
   return { state, unticked };
 }
 
-/** The page's start: the link it was opened with, else the last saved link, else a ready-made
- * preset on a first visit (most people want one). `saved` is null when nothing was ever saved. */
-export function restore(catalog, search, saved) {
+/** The page's start: the link it was opened with, else the last saved link, else no choices, on the
+ * visitor's own system. `saved` is null when nothing was ever saved. */
+export function restore(catalog, search, saved, windows = false) {
   if (search && search !== "?") return fromQuery(catalog, search);
   if (saved !== null && saved !== undefined) return fromQuery(catalog, saved);
-  const first = presetsFor(catalog, "linux").includes("fullstack-developer") ? "fullstack-developer" : "";
-  return fromPreset(catalog, first);
+  return windows ? { ...defaults(catalog), os: "windows" } : defaults(catalog);
 }
 
 const label = (pairs, v) => pairs.find(([k]) => k === v)?.[1] ?? v;
