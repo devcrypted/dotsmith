@@ -18,11 +18,11 @@ import yaml
 
 from dotsmith.commands import files, onboard, reinstall, repo, software, split
 from dotsmith.commands.adopt import AdoptError, adopt
-from dotsmith.core import catalog, completion, link, paths, presets, rules
+from dotsmith.core import catalog, completion, link, paths, presets, release, rules
 from dotsmith.core.config import Config, ConfigError, Profile, apply_rules, gaps, load, resolve
 from dotsmith.core.paths import machine_dir
 from dotsmith.core.state import State, fingerprint
-from dotsmith.host import layout, python, system
+from dotsmith.host import layout, python, sparse, system
 from dotsmith.host.fsops import display
 from dotsmith.host.hardware import link_query
 from dotsmith.host.system import CommandError, Facts, UnsupportedSystem, detect, sudo
@@ -111,7 +111,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "reinstall":
             return _reinstall(ctx, args.names)
-        return run(ctx, args, tasks)
+        found = _newer(ctx, args)
+        if found and _update_first(ctx, args, found):
+            python.start_again(sys.argv[1:] if argv is None else argv, {UPDATED: "1"})
+        code = run(ctx, args, tasks)
+        if found:
+            print(f"\ndotsmith {found} is out, you have {release.installed(REPO)}: run `dotsmith update`")
+        return code
     except KeyboardInterrupt:
         print("\ninterrupted")
         return 130
@@ -122,12 +128,51 @@ def main(argv: list[str] | None = None) -> int:
         sudo.stop()
 
 
+UPDATED = "DOTSMITH_UPDATED"  # set for the process that starts on the version just updated to
+
+
+def _newer(ctx: Context, args: argparse.Namespace) -> str:
+    """The newer release to tell about (spec 0027), or "" when there is none or it isn't the time."""
+    if os.environ.pop(UPDATED, "") or os.environ.get(RESUMED) or args.json or ctx.config.updates == "never":
+        return ""
+    if not ctx.state.path.exists() or not sparse.is_sparse(REPO) or sparse.is_pinned(REPO):
+        return ""  # the first run, a contributor's clone, a version somebody chose
+    return release.newer(REPO, ctx.config.site, paths.state_file().with_name("release.json"))
+
+
+def _update_first(ctx: Context, args: argparse.Namespace, found: str) -> bool:
+    """Before a command that changes the machine: update, if they want it. True when updated."""
+    if args.command not in ("apply", "upgrade"):
+        return False
+    if ctx.config.updates != "auto":
+        tty = None if args.yes else onboard.terminal()
+        if tty is None:
+            return False
+        print(f"dotsmith {found} is out, you have {release.installed(REPO)}.")
+        if not onboard.confirm(tty, "Update first?", default=True):
+            return False
+    before = release.installed(REPO)
+    try:
+        repo.update(REPO)
+    except repo.RepoError as exc:
+        _error(f"dotsmith was not updated: {exc}")
+        return False
+    now = release.installed(REPO)
+    if now == before:
+        return False
+    print(f"Updated dotsmith from {before} to {now}.\n")
+    return python.usable()
+
+
 def _parse(argv: list[str] | None) -> argparse.Namespace:
     names = ", ".join(t.name for t in TASKS)
     p = argparse.ArgumentParser(
         prog="install.sh",
         description="Bring this machine in line with config.yaml. Safe to rerun at any time.",
         epilog=f"tasks, in run order: {names}",
+    )
+    p.add_argument(
+        "-V", "--version", action="version", version=f"dotsmith {release.installed(REPO) or 'unknown'}"
     )
     p.add_argument(
         "command",
@@ -632,7 +677,8 @@ def _print_repo_result(command: str, result: dict) -> None:
             print("Your changes aren't backed up yet: `dots init --private` puts your repo on GitHub.")
     elif command == "update":
         merged = result["merged"]
-        print(f"Merged {merged} new commit(s) from {result['from']}." if merged else "Up to date.")
+        now = f"dotsmith {release.installed(REPO)}"
+        print(f"Updated to {now}." if merged else f"Up to date: {now}.")
         if result["older_copy"]:
             print(
                 "Your repo still holds the whole project. `dotsmith split` leaves only your own files in it."

@@ -27,7 +27,9 @@ CONFIG_KEYS = frozenset(
 )
 META_KEYS = frozenset({"about", "os", "profile", "windows"})
 # Personal or security-sensitive: each machine decides these itself.
-REFUSED = frozenset(["user", "sudo_nopasswd", "blocked_words", "upgrade", "swap", "ssh", "pre_commit"])
+REFUSED = frozenset(
+    ["user", "sudo_nopasswd", "blocked_words", "upgrade", "updates", "swap", "ssh", "pre_commit"]
+)
 
 
 @dataclass(frozen=True)

@@ -62,7 +62,7 @@ def test_os_defaults_to_linux(repo):
 
 
 @pytest.mark.parametrize(
-    "key", ["user", "sudo_nopasswd", "blocked_words", "upgrade", "swap", "ssh", "pre_commit"]
+    "key", ["user", "sudo_nopasswd", "blocked_words", "upgrade", "updates", "swap", "ssh", "pre_commit"]
 )
 def test_personal_and_security_settings_are_refused(repo, key):
     path = _write(repo, "bad", f"about: Bad\n{key}: x\n")

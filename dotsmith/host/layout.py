@@ -164,3 +164,8 @@ def user_presets(repo: Path) -> Path:
 
 def user_skills(repo: Path) -> Path:
     return user_dir(repo) / "skills"
+
+
+def project_file(repo: Path) -> Path:
+    """Holds the version of the code in this checkout."""
+    return repo / "pyproject.toml"

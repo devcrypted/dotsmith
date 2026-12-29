@@ -95,6 +95,15 @@ def project_url() -> str:
     return ""
 
 
+def _own_version() -> str:
+    from importlib import metadata
+
+    try:
+        return metadata.version("dotsmith")
+    except metadata.PackageNotFoundError:
+        return "unknown"
+
+
 def engine_url() -> str:
     """Where dotsmith itself is cloned from ($DOTSMITH_SOURCE: a mirror, or the tests)."""
     return os.environ.get("DOTSMITH_SOURCE") or project_url()
@@ -113,7 +122,10 @@ def _from_wheel(args: list[str]) -> int:
         return _rerun(engine, args)
     if "_ARGCOMPLETE" in os.environ:  # tab completion must never start a clone
         return 0
-    if {"-h", "--help", "--version"} & set(args):
+    if {"-V", "--version"} & set(args):
+        print(f"dotsmith {_own_version()}")
+        return 0
+    if {"-h", "--help"} & set(args):
         print(HELP.format(url=project_url() or "the dotsmith project"), end="")
         return 0
     if not shutil.which("git"):

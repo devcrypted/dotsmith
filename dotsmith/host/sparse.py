@@ -35,6 +35,13 @@ def apply(repo: Path) -> None:
     checkout(repo, RUNTIME)
 
 
+def is_pinned(repo: Path) -> bool:
+    """On a tag or commit (`--ref v1.2.3`) instead of a branch: it is meant to stay there."""
+    return (
+        subprocess.run(["git", "symbolic-ref", "-q", "HEAD"], cwd=repo, capture_output=True).returncode != 0
+    )
+
+
 def is_sparse(repo: Path) -> bool:
     done = subprocess.run(
         ["git", "config", "--get", "core.sparseCheckout"],
