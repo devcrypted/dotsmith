@@ -17,7 +17,7 @@ from pathlib import Path
 
 import yaml
 
-from dotsmith.commands import files, onboard, reinstall, repo, software, split
+from dotsmith.commands import files, look, onboard, reinstall, repo, software, split
 from dotsmith.commands.adopt import AdoptError, adopt
 from dotsmith.core import catalog, completion, link, paths, presets, release, rules
 from dotsmith.core.config import Config, ConfigError, Profile, apply_rules, gaps, load, resolve
@@ -29,6 +29,7 @@ from dotsmith.host.hardware import link_query
 from dotsmith.host.system import CommandError, Facts, UnsupportedSystem, detect, sudo
 from dotsmith.pkg.pm import package_manager
 from dotsmith.tasks import TASKS, Change, Context, Task, skill_links, ssh_key
+from dotsmith.tasks.gnome import Gnome
 
 from .output import Output
 
@@ -47,6 +48,7 @@ COMMANDS = (
         "completion",
         "skill",
         "ssh",
+        "look",
         "save-profile",
     ),
 )
@@ -77,6 +79,8 @@ def main(argv: list[str] | None = None) -> int:
             _error(f"{exc}: dotsmith completion bash|zsh|fish")
             return 2
         return 0
+    if args.command == "look":
+        return _look_command(args)
     if args.command == "hardware":
         return _hardware(args)
     if args.command in REPO_COMMANDS:
@@ -218,6 +222,11 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     ssh.add_argument("--force", action="store_true", help="ssh: replace a key that exists (backed up first)")
     ssh.add_argument("--dry-run", action="store_true", help="ssh: list what would happen, change nothing")
     ssh.add_argument("--allow-master", action="store_true", help="ssh: allow your main key on WSL")
+    looks = p.add_argument_group("look: switch GNOME's themes together (dotsmith look [NAME], spec 0031)")
+    sides = looks.add_mutually_exclusive_group()
+    for name in ("dark", "light"):
+        what = f"look: the {name} side"
+        sides.add_argument(f"--{name}", dest="side", action="store_const", const=name, help=what)
     prof = p.add_argument_group("machine profile (saved to profile.yaml; asked on the first run)")
     prof.add_argument("--role", choices=("desktop", "server"), help="server: CLI only, no GUI apps or fonts")
     prof.add_argument(
@@ -504,6 +513,37 @@ def _print_file_result(command: str, result: dict) -> None:
                 print(f"{source}: {', '.join(names)}")
     else:
         print(f"{result['name']}: {result['how']}")
+
+
+def _look_command(args: argparse.Namespace) -> int:
+    if len(args.names) > 1:
+        _error("usage: dotsmith look [NAME] [--light|--dark]")
+        return 2
+    try:
+        ctx = _context(args)
+        if not Gnome().enabled(ctx):
+            _error("looks are for GNOME desktops whose profile says yes to GNOME (dotsmith setup)")
+            return 2
+        name = args.names[0] if args.names else ""
+        if not name and args.json:
+            looks = {key: value.about for key, value in ctx.config.gnome.looks.items()}
+            print(json.dumps({"now": look.current(ctx) or look.ORIGINAL, "looks": looks}, indent=2))
+            return 0
+        if not name:
+            print(look.listing(ctx))
+            tty = _tty(args)
+            name = look.ask(ctx, tty) if tty else ""
+            if not name:
+                return 0
+        message = look.switch(ctx, name, args.side or "")
+    except (ConfigError, UnsupportedSystem, ValueError) as exc:
+        _error(str(exc))
+        return 2
+    except (CommandError, OSError) as exc:
+        _error(f"{exc}\n{getattr(exc, 'output', '')}".strip())
+        return 1
+    print(json.dumps({"message": message}) if args.json else message)
+    return 0
 
 
 def _ssh_command(args: argparse.Namespace) -> int:

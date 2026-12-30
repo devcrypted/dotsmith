@@ -248,6 +248,35 @@ class Cinnamon:
 
 
 @dataclass(frozen=True)
+class ThemeSource:
+    """A GitHub project that themes come from, at a fixed commit (spec 0031)."""
+
+    repo: str
+    commit: str
+    into: Literal["themes", "icons"]
+    run: tuple[tuple[str, ...], ...] = ()  # arguments for its install.sh, once each
+    unpack: tuple[str, ...] = ()  # archives in it that hold finished themes
+    copy: dict[str, str] = field(default_factory=dict)  # a folder in it -> the theme's name
+
+
+@dataclass(frozen=True)
+class LookSide:
+    theme: str
+    icons: str
+    cursor: str
+    shell: str = ""  # empty: the same as theme
+
+
+@dataclass(frozen=True)
+class Look:
+    """Matching themes that `dotsmith look` switches to together."""
+
+    about: str
+    dark: LookSide
+    light: LookSide
+
+
+@dataclass(frozen=True)
 class Gnome:
     """Defaults for a GNOME desktop (spec 0028); settings are in config/desktop/gnome/."""
 
@@ -256,6 +285,8 @@ class Gnome:
     optional_extensions: tuple[str, ...] = ()  # UUIDs the user asks for in their own config
     packages: tuple[Package, ...] = ()
     themes: tuple[Package, ...] = ()  # installed where the distribution has them
+    sources: dict[str, ThemeSource] = field(default_factory=dict)
+    looks: dict[str, Look] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
