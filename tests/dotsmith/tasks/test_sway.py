@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
 from dataclasses import replace
+from itertools import pairwise
 
 import pytest
 from conftest import FACTS
@@ -130,6 +132,7 @@ def test_the_sway_module_links_into_config(make_ctx):
     targets = {str(t.relative_to(ctx.home)) for t in desired_links(ctx)}
     for name in (
         ".config/sway/config",
+        ".config/sway/keys.sh",
         ".config/waybar/config",
         ".config/waybar/style.css",
         ".config/wofi/config",
@@ -183,3 +186,58 @@ def test_files_do_not_take_a_key_from_sways_own_defaults():
     assert "bindsym $mod+e layout toggle split\n" in text
     assert "bindsym $mod+n exec xdg-open ~\n" in text
     assert "$mod+t " not in text
+
+
+def _keys(home):
+    """What Super+/ shows, for a home with the shipped config."""
+    folder = home / ".config/sway"
+    shutil.copytree(layout.modules_dir(REPO) / "sway/.config/sway", folder, dirs_exist_ok=True)
+    result = subprocess.run(
+        ["sh", str(folder / "keys.sh"), "--print"],
+        env={**os.environ, "HOME": str(home)},
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0 and not result.stderr, result.stderr
+    return dict(re.split(r"\s{2,}", line, maxsplit=1) for line in result.stdout.splitlines())
+
+
+def test_the_shortcut_list_shows_the_keys_and_what_they_do(tmp_path):
+    keys = _keys(tmp_path)
+    assert keys["Super+Enter"] == "Terminal"
+    assert keys["Super+/"] == "This list"
+    assert keys["Super+Tab"] == "Back to the last workspace"
+    assert {"Ctrl+Super+Left", "Ctrl+Super+Right", "Alt+F4", "Super+1"} <= set(keys)
+    assert not any("$" in key or "bindsym" in key for key in keys)
+
+
+def test_the_shortcut_list_has_your_own_keys(tmp_path):
+    own = tmp_path / ".config/sway/config.d"
+    own.mkdir(parents=True)
+    (own / "mine.conf").write_text("#: Open my notes\nbindsym $mod+o exec notes\nbindsym Mod4+p exec plain")
+    keys = _keys(tmp_path)
+    assert keys["Super+O"] == "Open my notes"
+    assert keys["Super+P"] == "exec plain"  # no description: the command itself
+
+
+def test_every_kind_of_shortcut_is_described():
+    """A new key without a description would be missing from the list."""
+    lines = (layout.modules_dir(REPO) / "sway/.config/sway/config").read_text().splitlines()
+    bare = [
+        line
+        for above, line in pairwise(lines)
+        if line.startswith("bindsym ")
+        and not above.startswith("#:")
+        and not re.search(r"\+\$(left|down|up|right) |[2-9] |0 |(Down|Up|Right) (focus|move) |XF86", line)
+    ]
+    assert not bare
+
+
+def test_moving_between_workspaces():
+    text = (layout.modules_dir(REPO) / "sway/.config/sway/config").read_text()
+    for line in (
+        "$mod+Ctrl+Left workspace prev",
+        "$mod+Ctrl+Right workspace next",
+        "$mod+Tab workspace back_and_forth",
+    ):
+        assert f"bindsym {line}\n" in text
