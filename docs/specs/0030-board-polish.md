@@ -26,6 +26,7 @@ what happened to the old page's questions. Checking that found the installer and
 - **Questions:** after a setup link that holds choices, the installer doesn't ask role, toolsets, bundles, graphics
   driver, Docker, heavy apps or Sway. What the link leaves out takes the detected default. It still asks what the page
   doesn't show: name and email, Mint hardening, the desktop's look, the AI skill. A link with only a system asks all.
+  On Windows, a preset or toolsets in the command settle the toolsets question; `-Setup` alone asks it again. (owner)
 - **The page** lists what is detected and what will be asked, for the chosen system.
 - **Icons:** `tools.json` gives an app a logo from `public/icons/`, a one-colour logo or symbol, or nothing (a letter).
 - **The command** sits in a raised panel named *Your command*. A light runs round its border twice on load, and once
@@ -47,5 +48,6 @@ Choosing the installer's own questions on the page; Windows screenshots.
 
 - `docs/customize.md`
 - `docs/features.md`
+- `docs/windows.md`
 - `web/README.md`
 - `CHANGELOG.md`

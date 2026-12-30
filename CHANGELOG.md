@@ -8,6 +8,7 @@ the website and the GitHub release together ([how](docs/managing.md#releasing)).
 - **A setup link installs exactly what its board shows.** Leaving out or adding one app no longer changes the others
   a preset leaves out.
 - After a setup link with choices, the installer asks only what the page doesn't show. The page lists those questions.
+  On Windows it no longer asks for toolsets after a preset.
 - The website: an icon for every tool, a command panel that is easier to notice, calmer text.
 
 ## 0.5.0
