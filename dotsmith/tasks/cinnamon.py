@@ -18,7 +18,7 @@ from functools import partial
 from pathlib import Path
 from urllib.parse import quote
 
-from dotsmith.host import layout
+from dotsmith.host import dconf, layout
 from dotsmith.host.fsops import backup
 from dotsmith.host.system import fetch, output, run
 
@@ -125,21 +125,5 @@ def _load(ini: Path) -> None:
 
 def _dconf_diff(wanted: str, current: str) -> list[str]:
     """Keys (as /path/key) whose value in ``wanted`` differs from the ``current`` dump."""
-    have = _parse_dump(current)
-    return [key for key, value in _parse_dump(wanted).items() if have.get(key) != value]
-
-
-def _parse_dump(text: str) -> dict[str, str]:
-    """`dconf dump` keyfile text -> {"/section/key": "gvariant text"}."""
-    values, section = {}, ""
-    for raw in text.splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        if line.startswith("[") and line.endswith("]"):
-            section = line[1:-1].strip("/")
-            continue
-        key, sep, value = line.partition("=")
-        if sep:
-            values[f"/{section}/{key.strip()}".replace("//", "/")] = value.strip()
-    return values
+    have = dconf.parse(current)
+    return [key for key, value in dconf.parse(wanted).items() if have.get(key) != value]

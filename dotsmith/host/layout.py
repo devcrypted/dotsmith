@@ -106,6 +106,10 @@ def cinnamon_dir(repo: Path) -> Path:
     return config_dir(repo) / "desktop" / "cinnamon"
 
 
+def gnome_dir(repo: Path) -> Path:
+    return config_dir(repo) / "desktop" / "gnome"
+
+
 def data_dir(repo: Path) -> Path:
     return config_dir(repo) / "data"
 

@@ -126,6 +126,7 @@ class Profile:
     heavy: bool = True  # apps marked `when: [heavy]`
     harden: HardenLevel = "none"  # dotsmith/scripts/mint/harden.sh; only asked on Linux Mint
     cinnamon: bool = False  # apply config/desktop/cinnamon/; only asked on a Mint Cinnamon desktop
+    gnome: bool = False  # GNOME defaults (spec 0028); only asked on a GNOME desktop
     wm: WindowManager = "none"  # tiling window manager to set up beside the desktop (spec 0016)
     personas: tuple[str, ...] = ()  # names from `personas`: what this machine is used for
     skip_apps: tuple[str, ...] = ()  # names from `apps` this machine doesn't want (not asked)
@@ -247,6 +248,17 @@ class Cinnamon:
 
 
 @dataclass(frozen=True)
+class Gnome:
+    """Defaults for a GNOME desktop (spec 0028); settings are in config/desktop/gnome/."""
+
+    enabled: bool = False
+    extensions: dict[str, tuple[str, ...]] = field(default_factory=dict)  # UUID -> UUIDs that replace it
+    optional_extensions: tuple[str, ...] = ()  # UUIDs the user asks for in their own config
+    packages: tuple[Package, ...] = ()
+    themes: tuple[Package, ...] = ()  # installed where the distribution has them
+
+
+@dataclass(frozen=True)
 class Sway:
     """The sway tiling window manager (spec 0016); used when the profile's `wm` is sway."""
 
@@ -358,6 +370,7 @@ class Config:
     snapshots: Snapshots = field(default_factory=Snapshots)
     btrfs: Btrfs = field(default_factory=Btrfs)
     cinnamon: Cinnamon = field(default_factory=Cinnamon)
+    gnome: Gnome = field(default_factory=Gnome)
     sway: Sway = field(default_factory=Sway)
     harden: Harden = field(default_factory=Harden)
     sudo_nopasswd: bool = False
@@ -629,6 +642,7 @@ def resolve(config: Config, *, nvidia_gpu: bool, family: str = "debian") -> Conf
         cinnamon=replace(
             config.cinnamon, enabled=config.cinnamon.enabled and holds["desktop"] and profile.cinnamon
         ),
+        gnome=replace(config.gnome, enabled=config.gnome.enabled and holds["desktop"] and profile.gnome),
         sway=replace(config.sway, enabled=sway),
         nvidia=replace(
             config.nvidia,
