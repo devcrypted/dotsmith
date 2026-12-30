@@ -3,6 +3,12 @@
 What changed for users, newest first. A new version here and in `pyproject.toml` releases the package,
 the website and the GitHub release together ([how](docs/managing.md#releasing)).
 
+## 0.6.3
+
+- **`dots save --push` tries every login you have:** the GitHub CLI, then your SSH key, then git's own. Before, it gave up
+  when the first one didn't work.
+- **Sway starts the password store at login**, as GNOME does. Without it the GitHub CLI looked logged out in Sway (Fedora).
+
 ## 0.6.2
 
 - **More shortcuts people know from Windows.** GNOME: Super+I for Settings, Super+R to run a command, Ctrl+Shift+Esc for

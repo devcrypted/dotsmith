@@ -24,6 +24,7 @@ New here? Start with [get-started.md](get-started.md). To make it yours: [custom
 | `dots apply` | Show the plan, ask, then apply everything, including pending one-time tasks |
 | `dots plan` | Show every change it would make |
 | `dots status` | One line per task: ok, pending, or done (one-time) |
+| `dots save --push` | Check for secrets, commit, and push to your repo with the first login that works: the GitHub CLI, your SSH key, then git's own |
 | `dots update` | Get the newest dotsmith; your repo is not touched |
 | `dots --version` | The version you have |
 | `dots split` | A repo from before 0.3.2: leave only your own files in it |
