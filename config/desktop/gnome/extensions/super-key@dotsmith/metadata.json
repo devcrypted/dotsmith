@@ -1,0 +1,7 @@
+{
+  "uuid": "super-key@dotsmith",
+  "name": "Super key opens search",
+  "description": "Tap Super alone to open the search bar of Launchpad Search.",
+  "shell-version": ["48", "50", "51"],
+  "url": "https://github.com/devcrypted/dotsmith"
+}

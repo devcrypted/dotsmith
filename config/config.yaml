@@ -425,7 +425,8 @@ gnome:
     appindicatorsupport@rgcjonas.gmail.com: [ubuntu-appindicators@ubuntu.com] # tray icons
     clipboard-indicator@tudmotu.com: [] # clipboard history
     user-theme@gnome-shell-extensions.gcampax.github.com: [] # shell themes
-    arcmenu@arcmenu.com: [] # start menu on the Super key
+    launchpad-search@mateusseiboth.github.io: [] # search bar for apps, files, settings
+    super-key@dotsmith: [] # opens it with Super alone; ours, in dotsmith/scripts/gnome/
     blur-my-shell@aunetx: []
     tilingshell@ferrarodomenico.com: [] # snap windows to zones
     Vitals@CoreCoding.com: [] # processor and memory in the top bar
