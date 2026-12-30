@@ -3,6 +3,12 @@
 What changed for users, newest first. A new version here and in `pyproject.toml` releases the package,
 the website and the GitHub release together ([how](docs/managing.md#releasing)).
 
+## 0.6.4
+
+- **Sway: Super+/ lists every shortcut**, with a search box. Keys you add in `~/.config/sway/config.d/` are in it too.
+- **Sway: more ways between workspaces:** Ctrl+Super+Left and Right go to the one beside this one, as in GNOME, and
+  Super+Tab goes back to the last one.
+
 ## 0.6.3
 
 - **`dots save --push` tries every login you have:** the GitHub CLI, then your SSH key, then git's own. Before, it gave up

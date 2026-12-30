@@ -191,6 +191,16 @@ shows all windows (the overview), and Super closes them. Files are found by name
 folder; a path such as `~/Doc` works at once. A search that starts with `?` goes to DuckDuckGo. The bar needs GNOME 48, 50 or 51;
 elsewhere Super opens GNOME's own search.
 
+## Sway
+
+**Super+/** lists every shortcut; type to search it. The list is read from the Sway config, so it is always right. To put
+your own key in it, write what it does on the line above, in any `.conf` file in `~/.config/sway/config.d/`:
+
+```text
+#: Open my notes
+bindsym $mod+o exec xdg-open ~/notes
+```
+
 It also sets window buttons, centred new windows, the weekday, battery percentage, tap to click, folders first in
 file dialogs, Papirus icons and the Bibata cursor. A setting you changed yourself, or a shortcut you already use,
 is left alone.
