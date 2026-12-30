@@ -38,6 +38,9 @@ description = "Public IPv4 address"
 regex = '''\b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b'''
 tags = ["pii"]
 [[rules.allowlists]]
+description = "Icon outlines: runs of numbers in SVG paths, not addresses"
+paths = ['''^web/public/tools\.json$''']
+[[rules.allowlists]]
 description = "Private, loopback, link-local, unspecified and documentation ranges"
 regexes = [
   '''^(?:10|127|0)\.''',
