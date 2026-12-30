@@ -174,9 +174,16 @@ clipboard history and a search bar. **Log out and in once: GNOME starts new exte
 | Super+Enter, Ctrl+Alt+T | Ghostty |
 | Super+B | Brave |
 | Super+V | Clipboard history (notifications stay on Super+M). It also keeps passwords you copy; clear them there |
+| Super+I | Settings |
+| Super+R | Run a command |
+| Ctrl+Shift+Esc | System Monitor, the task manager |
 | Super+Shift+S | Screenshot |
 | Super+D | Show the desktop |
+| Ctrl+Super+Left, Right | The desktop beside this one |
 | Alt+Tab | Switch windows, not apps (Super+Tab switches apps) |
+
+GNOME itself has: Super+L locks, Super+Left and Right put a window on half the screen, Super+Up maximises,
+Super+P picks the screen, Super+. opens emoji, Alt+F4 closes, Super+1 to 9 open the dock's apps.
 
 **Super** alone opens a search bar in the middle of the screen, like Spotlight on a Mac. Type to find apps, open
 windows, files and settings, or to calculate; Enter opens the first result. Super again or Esc closes it (with text in it, Esc clears that first). Super+W

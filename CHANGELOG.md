@@ -3,6 +3,12 @@
 What changed for users, newest first. A new version here and in `pyproject.toml` releases the package,
 the website and the GitHub release together ([how](docs/managing.md#releasing)).
 
+## 0.6.2
+
+- **More shortcuts people know from Windows.** GNOME: Super+I for Settings, Super+R to run a command, Ctrl+Shift+Esc for
+  System Monitor, Ctrl+Super+Left and Right to change desktops. Sway: Alt+F4 closes, Ctrl+Shift+Esc opens btop. Keys you
+  use for something else stay yours.
+
 ## 0.6.1
 
 - **GNOME: the Super key opens a search bar** in the middle of the screen, like Spotlight on a Mac: apps, windows, files,
