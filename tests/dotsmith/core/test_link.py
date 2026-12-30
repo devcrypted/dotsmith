@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import io
 
 import pytest
 from conftest import run_cli, saved_profile
 
+from dotsmith.commands import onboard
 from dotsmith.core import link
 from dotsmith.core.link import LinkError
 from dotsmith.host import layout
@@ -177,3 +179,53 @@ def test_the_catalogue_carries_the_advanced_settings_for_the_website():
     settings = catalog.build(Path())["settings"]
     assert set(settings) == set(link.SETTINGS)
     assert settings["prompt"]["default"] == "starship"
+
+
+# --- the board keeps its word (spec 0030) ---------------------------------------------------------
+
+
+@pytest.fixture
+def shop(repo):
+    """The throwaway repo with two more apps than its preset knows."""
+    config = layout.config_file(repo)
+    more = "".join(
+        f"  {name}: {{about: An app, when: [desktop], apt: [{name}]}}\n" for name in ("brave", "zed")
+    )
+    config.write_text(config.read_text() + more)
+    return repo
+
+
+def _skipped(repo, *args):
+    return set(run_cli(repo, "plan", "-y", *args).config.profile.skip_apps)
+
+
+def test_a_link_adds_to_what_its_preset_leaves_out(shop):
+    assert _skipped(shop, "--link", "preset=node-dev&apps=-brave") == {"jan", "brave"}
+
+
+def test_a_link_puts_back_an_app_its_preset_leaves_out(shop):
+    ctx = run_cli(shop, "plan", "-y", "--link", "preset=node-dev&apps=+jan")
+    assert ctx.config.profile.skip_apps == () and ctx.config.profile.add_apps == ("jan",)
+
+
+def test_typed_app_flags_still_replace_the_presets(shop):
+    assert _skipped(shop, "--link", "preset=node-dev&apps=-brave", "--skip-apps", "zed") == {"zed"}
+    assert _skipped(shop, "--preset", "node-dev", "--skip-apps", "zed") == {"zed"}
+
+
+BOARD = ("Desktop or server?", "Personas:", "App bundles:", "Install Docker?", "heavy apps", "tiling window")
+
+
+@pytest.mark.parametrize("query", ["preset=node-dev", "bundles=none", "docker=0", "apps=-zed"])
+def test_after_a_link_with_choices_the_boards_questions_are_not_asked(shop, monkeypatch, capsys, query):
+    monkeypatch.setattr(onboard, "terminal", lambda: io.StringIO("\n" * 20))
+    run_cli(shop, "plan", "--link", query)
+    out = capsys.readouterr().out
+    assert [q for q in BOARD if q in out] == [] and "Name" in out
+
+
+def test_a_link_with_only_a_system_asks_everything(shop, monkeypatch, capsys):
+    monkeypatch.setattr(onboard, "terminal", lambda: io.StringIO("\n" * 20))
+    run_cli(shop, "plan", "--link", "os=fedora")
+    out = capsys.readouterr().out
+    assert "Desktop or server?" in out and "Personas:" in out

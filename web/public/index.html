@@ -24,7 +24,7 @@
     </header>
     <main>
       <h1>Set up your computer with one command</h1>
-      <p class="lede">It installs your apps, shell and settings, on a new computer or the one you already use.<span id="how-board" hidden> Click a tool to leave it out, or an empty outline to add it.</span></p>
+      <p class="lede">It installs your apps, shell and settings, on a new computer or the one you already use.<span id="how-board" hidden> Click a tool to leave it out, or an empty outline to add it. Then <a href="#copy" id="to-copy">copy your command</a>.</span></p>
       <noscript><p class="lede">Linux: <code>curl -fsSL https://dot.kamal.sh | bash</code><br>Windows 11: <code>irm https://dot.kamal.sh | iex</code></p></noscript>
       <div class="ask" id="ask" hidden>
         <div class="q"><h2>Your system</h2><div id="system"></div></div>
@@ -41,6 +41,17 @@
     </main>
   </div>
   <section class="proof" aria-labelledby="proof-h">
+    <div class="rest" id="rest" hidden>
+      <h2>The rest it finds out or asks</h2>
+      <div>
+        <h3>It checks the computer</h3>
+        <p id="finds"></p>
+      </div>
+      <div>
+        <h3>It asks when you run it</h3>
+        <ul id="questions"></ul>
+      </div>
+    </div>
     <h2 id="proof-h">What it looks like when it's done</h2>
     <div class="shots">
       <figure>
@@ -63,8 +74,10 @@
         </ol>
       </div>
       <figure>
-        <pre class="plan" tabindex="0" aria-label="Part of a real list of changes"><b>dotfiles plan</b>  fedora 45 amd64 · fish (default), zsh, bash
+        <pre class="plan" tabindex="0" aria-label="Part of a real list of changes"><b>dotfiles plan</b>  <s>fedora 45 amd64 · fish (default), zsh, bash</s>
 
+  <em>~</em> upgrade
+      <em>~</em> dnf full upgrade
   <i>+</i> packages
       <i>+</i> install 6 package(s): wget fd yaru-theme …
   <i>+</i> links
@@ -75,19 +88,21 @@
       <i>+</i> use python@latest
   <i>+</i> fonts
       <i>+</i> install JetBrainsMono Nerd Font</pre>
-        <figcaption>Part of a real run on Fedora</figcaption>
+        <figcaption>Part of a real run on Fedora: <b class="add">+</b> is new, <b class="chg">~</b> is a change</figcaption>
       </figure>
     </div>
     <footer class="foot">Linux Mint, Ubuntu, Debian, Fedora and Windows 11 <a href="credits.txt">Icon credits</a> <a id="version" href="https://github.com/devcrypted/dotsmith/blob/main/CHANGELOG.md" rel="noopener" hidden></a></footer>
   </section>
-  <div class="bar" id="bar" role="region" aria-label="Install command">
+  <div class="bar" id="bar" role="region" aria-label="Your command">
+    <div class="panel">
     <p class="note" id="note" role="status" aria-live="polite"></p>
     <div class="bar-row">
-      <p class="count" id="count"></p>
+      <p class="label">Your command <span id="count"></span></p>
       <pre class="cmd" id="cmd" tabindex="0" aria-label="Command">curl -fsSL https://dot.kamal.sh | bash</pre>
       <button class="linkish" id="full" type="button" aria-expanded="false" aria-controls="cmd" hidden>Full command</button>
       <label class="only" id="only" hidden><input type="checkbox" id="plan"><span>Preview only</span></label>
       <button class="copy" id="copy" type="button">Copy command</button>
+    </div>
     </div>
   </div>
 </body>

@@ -8,7 +8,7 @@ irm https://dot.kamal.sh | iex
 
 1. It asks for Administrator rights itself and goes on in a new window. Give them with the account you want
    to set up; it stops if another account answers.
-2. It asks a few questions, lists what it will set up and waits for your yes.
+2. It asks a few questions (not the toolsets, when a preset or the command already picked them), lists what it will set up and waits for your yes.
 3. It installs the apps, links the config files, debloats and hardens Windows, and turns on WSL.
 4. When Windows has to restart, it asks. After you sign in again, a window opens by itself.
 5. You make your Ubuntu user (a name and a password), type `exit`, and the [Linux setup](get-started.md)

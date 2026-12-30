@@ -82,7 +82,7 @@ export function fromPreset(catalog, name, base = defaults(catalog)) {
   if (!p) return clean;
   const { role, personas, docker, gpu, heavy, harden, wm, skip_apps: skip, bundles, add_apps: add } = p.profile;
   const given = { role, personas, docker, driver: gpu, heavy, harden, wm, skip, bundles, add };
-  const picked = Object.fromEntries(Object.entries(given).filter(([, v]) => v !== undefined));
+  const picked = Object.fromEntries(Object.entries(given).filter(([, v]) => v !== undefined).map(([k, v]) => [k, Array.isArray(v) ? [...v] : v]));
   return { ...clean, ...picked, preset: name, wpersonas: [...(p.windows ?? [])] };
 }
 
@@ -114,8 +114,10 @@ export function toQuery(catalog, s) {
   if (s.wm !== from.wm) put("wm", s.wm);
   if (!same(s.personas, from.personas)) put("personas", list(s.personas));
   if (!same(s.bundles, from.bundles)) put("bundles", list(s.bundles));
-  const add = s.add.filter((n) => !from.add.includes(n));
-  const skip = s.skip.filter((n) => !from.skip.includes(n));
+  // Both ways: what the preset adds or leaves out can be undone too (spec 0030).
+  const beyond = (own, base, undone, other) => [...new Set([...own.filter((n) => !base.includes(n)), ...undone.filter((n) => !other.includes(n))])];
+  const add = beyond(s.add, from.add, from.skip, s.skip);
+  const skip = beyond(s.skip, from.skip, from.add, s.add);
   if (add.length || skip.length) put("apps", [...add.map((n) => `+${n}`), ...skip.map((n) => `-${n}`)].join(","));
   for (const key of Object.keys(catalog.settings ?? {})) {
     if (key in s.set) put(`set.${key}`, typeof s.set[key] === "boolean" ? bit(s.set[key]) : s.set[key]);
@@ -161,8 +163,15 @@ export function fromQuery(catalog, query) {
   for (const item of String(get.apps ?? "").split(",").filter(Boolean)) {
     const [sign, name] = [item[0], item.slice(1)];
     if (!known([name], catalog.linux.apps).length) continue;
-    if (sign === "+" && !s.add.includes(name)) s.add.push(name);
-    if (sign === "-" && !s.skip.includes(name)) s.skip.push(name);
+    if (sign === "+") {
+      const undone = s.skip.includes(name); // the preset leaves it out
+      s.skip = s.skip.filter((n) => n !== name);
+      if (!s.add.includes(name) && !(undone && inBase(catalog, s, name))) s.add.push(name);
+    }
+    if (sign === "-") {
+      s.add = s.add.filter((n) => n !== name);
+      if (!s.skip.includes(name)) s.skip.push(name);
+    }
   }
   for (const [key, spec] of Object.entries(catalog.settings ?? {})) {
     const value = get[`set.${key}`] === undefined ? undefined : settingValue(spec, get[`set.${key}`]);
@@ -274,10 +283,11 @@ export function appStatus(catalog, s) {
   });
 }
 
+const inBase = (catalog, s, name) => appStatus(catalog, s).find((a) => a.name === name)?.base;
+
 export function toggleApp(catalog, s, name, on) {
-  const inBase = appStatus(catalog, s).find((a) => a.name === name)?.base;
   const without = (xs) => xs.filter((n) => n !== name);
-  if (inBase) return { ...s, skip: on ? without(s.skip) : [...without(s.skip), name] };
+  if (inBase(catalog, s, name)) return { ...s, skip: on ? without(s.skip) : [...without(s.skip), name] };
   return { ...s, add: on ? [...without(s.add), name] : without(s.add) };
 }
 
@@ -359,7 +369,7 @@ export function info(tools, key) {
   const found = Object.hasOwn(tools.names, id) ? tools.names[id] : null;
   const own = key.startsWith("winget:") ? id.split(".").pop() : id.replace(/^toolset:/, "").replaceAll("-", " ");
   const title = found?.title ?? capital(own);
-  return { title, letter: title.charAt(0).toUpperCase(), icon: tools.icons[found?.icon] ?? null };
+  return { title, letter: title.charAt(0).toUpperCase(), icon: tools.icons[found?.icon] ?? null, ...(found?.image ? { image: found.image, full: Boolean(found.full) } : {}) };
 }
 
 /** Zones of tools. Each tool keeps its place whatever is chosen, so taking one off leaves its outline. */
@@ -421,6 +431,27 @@ export function hang(catalog, s, key, on) {
     if (a.on && a.name !== id && !before.has(a.name)) state = toggleApp(catalog, state, a.name, false);
   }
   return { state, note: `Also switched on: ${needs.map((n) => SWITCH_ON[n][1]).join(" and ")}.` };
+}
+
+/** What the installer still asks after this command, in plain words (dotsmith/commands/onboard.py, windows/install.ps1). */
+export function questions(catalog, s) {
+  if (isWindows(s)) {
+    return [
+      !s.preset && !s.wpersonas.length && "Which toolsets you want",
+      "How far to clean up and harden Windows",
+      "What to keep, such as OneDrive and Xbox",
+    ].filter(Boolean);
+  }
+  const desktop = s.role === "desktop";
+  const given = catalog.presets?.[s.preset]?.profile ?? {};
+  return [
+    "Your name and email, for Git",
+    "Where to keep your own settings: a private repo, or only this computer",
+    s.os === "mint" && s.harden === "none" && "Whether to clean up and harden Linux Mint",
+    desktop && s.os === "mint" && !("cinnamon" in given) && "Whether to use the ready-made Cinnamon look",
+    desktop && s.os !== "mint" && "On GNOME: whether to add the dock, shortcuts and themes",
+    "Whether your AI assistants may use dotsmith, if you have any",
+  ].filter(Boolean);
 }
 
 /** What the command holds that the board can't show, in plain words. */

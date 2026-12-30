@@ -12,3 +12,23 @@ Deno       MIT            https://github.com/denoland/docs
 Fonts, SIL Open Font License 1.1:
 Barlow and Barlow Condensed   https://github.com/jpt/barlow
 JetBrains Mono                https://github.com/JetBrains/JetBrainsMono
+
+The projects' own logos, resized, in icons/:
+Azure, Azure CLI, VS Code, Windows Terminal, PowerShell, PowerToys   trademarks of Microsoft
+Slack                    trademark of Slack Technologies
+Doppler                  trademark of Doppler
+Jan                      https://github.com/janhq/jan
+herdr                    https://herdr.dev
+Timeshift                GPL    https://github.com/linuxmint/timeshift
+Btrfs Assistant          GPL-3.0   https://gitlab.com/btrfs-assistant/btrfs-assistant
+Whatsie                  MIT    https://github.com/keshavbhatt/whatsie
+OpenRGB                  GPL-2.0   https://github.com/CalcProgrammer1/OpenRGB
+Flameshot                GPL-3.0   https://github.com/flameshot-org/flameshot
+Meld                     GPL-2.0   https://github.com/GNOME/meld
+GParted                  GPL-2.0   https://github.com/GNOME/gparted
+MangoHud                 MIT    https://github.com/flightlessmango/MangoHud
+zoxide                   MIT    https://github.com/ajeetdsouza/zoxide
+Bulk Crap Uninstaller    Apache-2.0   https://github.com/Klocman/Bulk-Crap-Uninstaller
+ImageGlass               https://github.com/d2phap/ImageGlass
+
+Tools without a readable logo have a symbol from Material Design Icons 7.4.47 (Apache 2.0, https://pictogrammers.com).

@@ -408,9 +408,11 @@ def _context(args: argparse.Namespace) -> Context:
     profile_path = _machine_dir() / "profile.yaml"
     ref = _preset_ref(args, profile_path)
     preset = presets.find(ref, _preset_folders()) if ref else None
+    if parsed and preset:
+        link.fit_preset(parsed, args, preset.profile)
     config = load(config_path, overlay, repo=REPO, profile=profile_path, preset=preset)
     facts = detect()
-    config = _profile(args, config, facts, profile_path, preset, ref)
+    config = _profile(args, config, facts, profile_path, preset, ref, settled=link.settled(parsed))
     config, rule_notes = apply_rules(config, facts.rule_facts())
     home = Path.home()
     ctx = Context(
@@ -755,8 +757,10 @@ def _profile(
     path: Path,
     preset: presets.Preset | None = None,
     ref: str = "",
+    settled: frozenset[str] = frozenset(),
 ) -> Config:
-    """Make sure the config has a machine profile, asking for one on the first run."""
+    """Make sure the config has a machine profile, asking for one on the first run. ``settled``
+    names answers a setup link's page already showed: they are not asked."""
     keys = _profile_keys()
     given = {k: getattr(args, k) for k in (*keys, "skip_apps") if getattr(args, k) is not None}
     disk = _on_disk(path)
@@ -793,7 +797,11 @@ def _profile(
     tty = _tty(args) if asking else None
     if tty and preset:
         print(f"Preset {preset.name}: {preset.about}\nIts answers are not asked again.\n")
-    profile = onboard.onboard(config, facts, given=given, tty=tty, answered=answered, skip=from_preset)
+    elif tty and settled:
+        print("What you chose on the website is not asked again.\n")
+    profile = onboard.onboard(
+        config, facts, given=given, tty=tty, answered=answered, skip=from_preset | settled
+    )
     # Identity is asked with the other questions; a flags-only change keeps what is saved.
     user = onboard.identity(config, tty, onboard.git_identity()) if asking else config.user
     if tty and preset and not given and onboard.confirm_changes(tty):

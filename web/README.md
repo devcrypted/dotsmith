@@ -23,9 +23,13 @@ A static page, no build step and no outside requests (fonts, icons and screensho
 - **Order:** your system, *What is it for?*, the board, the bar with the command, then the proof.
 - **The board** has every tool in a fixed place. One you get is on the board, one you don't is a painted outline, and
   one that can't run is an outline with the reason. A new app in `config.yaml` appears by itself.
-- **Names and icons** are in `public/tools.json`, by app name, winget ID or `toolset:<name>`. An app that isn't there
-  gets its own name and a letter. Icons come from [Simple Icons](https://simpleicons.org), used only to
-  name the app; `public/credits.txt` lists the ones whose licence asks for credit. Add to it when you add one.
+- **Names and icons** are in `public/tools.json`, by app name, winget ID or `toolset:<name>`: `image` is the project's
+  own logo in `public/icons/` (128 px webp; `full` when it fills the tile), `icon` a one-colour logo from
+  [Simple Icons](https://simpleicons.org) or a symbol from [Material Design Icons](https://pictogrammers.com/library/mdi/)
+  (`mdi-…`) for a tool without a readable logo. An app that isn't there gets its own name and a letter; a test asks for
+  an icon. Logos only name the app; credit each in `public/credits.txt`.
+- **What is left:** `questions` in `logic.js` lists what the installer detects and still asks. Change it with the
+  questions in `dotsmith/commands/onboard.py` or `windows/install.ps1`.
 - **Everything in the command is visible.** What the board can't show (hardware, settings, hardening from a link)
   is listed under it by `extras` in `logic.js`.
 - Without choices, or with only a system picked, the command is the plain one. With them it carries the preset plus only what differs, so
