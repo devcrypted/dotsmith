@@ -3,6 +3,15 @@
 What changed for users, newest first. A new version here and in `pyproject.toml` releases the package,
 the website and the GitHub release together ([how](docs/managing.md#releasing)).
 
+## 0.6.0
+
+- **Whole looks for GNOME:** `dotsmith look` switches apps, shell, icons and cursor together. Nine to choose from:
+  WhiteSur (macOS), Fluent (Windows 11), Orchis, Graphite, Catppuccin, Nord, Dracula, Gruvbox and Everforest, each
+  dark and light. `dotsmith look original` goes back. They are in GNOME Tweaks too.
+- **The Super key opens a start menu**; Super+W shows the overview. New extensions: ArcMenu, Blur my Shell, Tiling Shell,
+  Vitals and Just Perfection, with light settings. The Extensions app is installed.
+- The run now ends by telling you to log out and in when GNOME has new extensions to start.
+
 ## 0.5.1
 
 - **A setup link installs exactly what its board shows.** Leaving out or adding one app no longer changes the others

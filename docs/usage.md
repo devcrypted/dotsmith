@@ -9,7 +9,7 @@ New here? Start with [get-started.md](get-started.md). To make it yours: [custom
 
 | For | Commands |
 | --- | --- |
-| This machine | `dots plan`, `dots apply`, `dots upgrade`, `dots status`, `dots setup`, `dots hardware`, `dots doctor` |
+| This machine | `dots plan`, `dots apply`, `dots upgrade`, `dots status`, `dots setup`, `dots look`, `dots hardware`, `dots doctor` |
 | Apps | `dots search <term>`, `dots add <name>`, `dots remove <name>`, `dots reinstall <name>` |
 | Your files | `dots which <path>`, `dots edit <path>`, `dots adopt <path>`, `dots release <path>`, `dots scan` |
 | Your repo | `dots init [--private]`, `dots update`, `dots split`, `dots check`, `dots save [-m MSG] [--push]`, `dots save-profile NAME` |
@@ -32,6 +32,7 @@ New here? Start with [get-started.md](get-started.md). To make it yours: [custom
 | `dots setup` | Answer the machine profile questions again |
 | `dots apply --role server --persona node` | Set profile answers without asking (saved) |
 | `dots apply --skip-apps jan,zed` | Leave those apps out on this machine (`none` clears) |
+| `dots look [NAME] [--light\|--dark]` | GNOME: switch apps, shell, icons and cursor together; `dots look original` goes back ([looks](features.md#looks)) |
 | `dots catalog` | Print the choices the web configurator offers, as JSON |
 | `dots apply --no-once` | Routine sync: skip one-time tasks |
 | `dots apply --once-only` | Only the one-time tasks |

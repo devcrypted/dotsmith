@@ -26,6 +26,7 @@ They run again when their config section changes or with `--rerun <task>`.
 | `seeds` | always | Copies each file in `config/seed/<name>/` (named in `seeds`, or by an app's `seed`) to the same path in `$HOME` only where nothing exists yet, for apps that rewrite their own settings such as Brave. An existing file is never touched. |
 | `cinnamon` | one-time | Only on a Linux Mint Cinnamon desktop whose profile said yes to the saved desktop look. Downloads the `cinnamon.applets` and `cinnamon.themes` from [Cinnamon Spices](https://cinnamon-spices.linuxmint.com), installs `cinnamon.packages`, copies the saved applet settings in `config/desktop/cinnamon/spices/` and loads `config/desktop/cinnamon/dconf.ini` (panels, themes, shortcuts, gestures, Nemo). Runs again when either changes; `dotsmith/scripts/mint/cinnamon-capture.sh` saves the current desktop into the repo. |
 | `gnome` | one-time | On a desktop with GNOME Shell (not WSL) whose profile says yes. Installs the `gnome.extensions` from [extensions.gnome.org](https://extensions.gnome.org) in the version made for this GNOME (one without such a version is skipped with a note), and applies `config/desktop/gnome/dconf.ini`: [dock, shortcuts, defaults](#gnome). Only settings you never changed are set; your extensions and shortcuts stay. The themes in `gnome.themes` that your distribution packages are installed by `packages`. Runs again when this data changes. |
+| `themes` | always | On the same machines as `gnome`: gets the theme sources in `gnome.sources` from GitHub, each at a fixed commit, builds them in a temporary folder and installs them in `~/.local/share/themes` and `icons`, for [`dotsmith look`](#looks) and Tweaks. It never switches your theme. A source that fails is noted and tried again on the next run. |
 | `sway` | every run | Only on a desktop whose profile says `wm: sway` (not WSL). Asks the `packages` task for the `sway.packages` in `config.yaml` (sway, waybar, wofi, swaylock, swayidle, mako, grim, slurp, brightnessctl, playerctl, cliphist, pavucontrol, mate-polkit for password prompts, the wlr and gtk portals for screen sharing and file pickers); the config in `config/modules/sway/` (sway with Super as the modifier, waybar, wofi, mako, swaylock, a wallpaper, all in Catppuccin Mocha) is linked by `links`. Your own settings go in `~/.config/sway/config.d/`, which is read last. Sway installs beside the current desktop: pick its session at the login screen. Change nothing itself, so a second run plans nothing. |
 | `docker` | always | Installs Docker Engine (with buildx and compose) from download.docker.com (apt or dnf repo; on Fedora it also enables the service) unless a `docker` CLI already exists. Podman's `podman-docker` wrapper doesn't count: the plan shows it replaced, and it is removed before Docker installs (the two conflict). If the existing Docker lacks buildx, installs the matching package. Adds you to the `docker` group. Never in a container (see [Hardware](#hardware-and-compatibility)). |
 | `nvidia` | one-time | When the profile says yes to the GPU and the machine has an NVIDIA GPU (not WSL or a container): installs the driver its generation can load. `nvidia.flavor: auto` (default) takes the open driver for GTX 16/RTX and newer and the proprietary 580 branch for GTX 10 and older (`nvidia.legacy`); older GPUs get none, with a note. Through `ubuntu-drivers` on Ubuntu/Mint, the CUDA repo on Debian, RPM Fusion's akmods on Fedora. With Secure Boot on, the module-signing key is prepared and queued with `mokutil`, and the next boot asks to enroll it. Hybrid laptops get `switcheroo-control` and PRIME on-demand, so the built-in GPU drives the display. Also installs `nvidia-container-toolkit` registered with Docker when Docker is installed. |
@@ -165,7 +166,7 @@ deleted. Settings and per-machine switches: `snapshots` and `btrfs` in `config.y
 ## GNOME
 
 On a GNOME desktop the `gnome` task adds a Mac-like dock that hides when a window needs the space, tray icons,
-clipboard history and User Themes. Log out and in once to start them. The shortcuts:
+clipboard history and a start menu. **Log out and in once: GNOME starts new extensions only then.** The shortcuts:
 
 | Keys | Opens |
 | --- | --- |
@@ -177,20 +178,48 @@ clipboard history and User Themes. Log out and in once to start them. The shortc
 | Super+D | Show the desktop |
 | Alt+Tab | Switch windows, not apps (Super+Tab switches apps) |
 
+**Super** alone opens a start menu with search and power buttons; Super+W shows all windows (the overview).
+
 It also sets window buttons, centred new windows, the weekday, battery percentage, tap to click, folders first in
 file dialogs, Papirus icons and the Bibata cursor. A setting you changed yourself, or a shortcut you already use,
 is left alone.
 
-**Themes:** open GNOME Tweaks → *Appearance* to switch. Which ones you get depends on what your distribution
-packages.
+| Extension | For |
+| --- | --- |
+| Dash to Dock | The dock |
+| ArcMenu | The start menu |
+| Blur my Shell | Blur behind the top bar, dock and overview; not behind menus or apps, to stay light |
+| Tiling Shell | Snap a window to an edge or a zone, as in Windows 11 |
+| Vitals | Processor and memory in the top bar, read every 5 seconds |
+| Just Perfection | Switches to show or hide parts of GNOME |
+| AppIndicator, Clipboard Indicator, User Themes | Tray icons, clipboard history, shell themes |
 
-| Kind | Fedora | Also on Ubuntu or Debian, where packaged |
-| --- | --- | --- |
-| Apps and shell | Yaru (10 colours), Arc, adw-gtk3 (apps only) | Orchis, Materia, Numix |
-| Icons | Papirus, Yaru, Breeze, elementary | Numix Circle |
-| Cursor | Bibata | |
+Turn any of them off in the Extensions app; dotsmith leaves it off.
 
-Newer GNOME apps such as Files and Settings ignore app themes; icons and cursor still change there.
+### Looks
+
+A look is a set of matching app, shell, icon and cursor themes:
+
+```bash
+dotsmith look                 # list them and pick one
+dotsmith look nord            # switch; --light or --dark picks the side
+dotsmith look original        # back to what you had before the first look
+```
+
+| Style | Look |
+| --- | --- |
+| macOS | `whitesur` |
+| Windows 11 | `fluent` |
+| Material, rounded | `orchis` |
+| Black, white and grey | `graphite` |
+| The popular colour schemes | `catppuccin`, `nord`, `dracula`, `gruvbox`, `everforest` |
+
+All of them together take about 300 MB of disk space. To mix parts yourself, open GNOME Tweaks → *Appearance*: all of these are listed there, with Yaru, Arc, adw-gtk3,
+Papirus, Breeze and Bibata where your distribution packages them.
+
+Newer apps such as Files and Settings follow a look through `~/.config/gtk-4.0`. GNOME doesn't support that officially,
+so after a big GNOME update one may look odd until its theme catches up; `dotsmith look original` undoes it. Restart an
+open app to see its new look. Flatpak apps keep their own.
 
 **Claude and Codex usage in the top bar** is off by default; turn it on [in your config](customize.md#gnome).
 
