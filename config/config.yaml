@@ -436,6 +436,7 @@ gnome:
   packages:
     - {apt: dconf-cli, dnf: dconf}
     - gnome-tweaks # switches themes
+    - gnome-system-monitor # Ctrl+Shift+Esc
     - {apt: gnome-shell-extension-prefs, dnf: gnome-extensions-app} # the Extensions app
     - sassc # builds the themes in `sources`
     - {apt: libglib2.0-bin, dnf: glib2-devel} # gresource, for the same
