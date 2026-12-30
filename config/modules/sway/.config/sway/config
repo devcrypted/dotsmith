@@ -1,4 +1,5 @@
 # Sway config (spec 0016). Super is the modifier. Reload: Super+Shift+c.
+# Super+/ lists the shortcuts (keys.sh): a line "#: What it does" above a bindsym puts it in the list.
 set $mod Mod4
 set $left h
 set $down j
@@ -31,16 +32,27 @@ input type:touchpad {
 }
 
 ### Apps
+#: This list
+bindsym $mod+slash exec sh ~/.config/sway/keys.sh
+#: Terminal
 bindsym $mod+Return exec $term
+#: Open an app
 bindsym $mod+d exec $menu
+#: Brave
 bindsym $mod+b exec brave-browser
+#: Files
 bindsym $mod+n exec xdg-open ~
+#: Close the window
 bindsym $mod+Shift+q kill
 # As in Windows: close the window, the task manager.
+#: Close the window
 bindsym Alt+F4 kill
+#: Task manager (btop)
 bindsym Ctrl+Shift+Escape exec $term -e btop
 floating_modifier $mod normal
+#: Load the config again after a change
 bindsym $mod+Shift+c reload
+#: Exit Sway
 bindsym $mod+Shift+e exec swaynag -t warning -m 'Exit sway?' -B 'Yes, exit' 'swaymsg exit'
 
 ### Focus and move
@@ -48,6 +60,7 @@ bindsym $mod+$left focus left
 bindsym $mod+$down focus down
 bindsym $mod+$up focus up
 bindsym $mod+$right focus right
+#: Go to the window on the left (all arrows; also H J K L)
 bindsym $mod+Left focus left
 bindsym $mod+Down focus down
 bindsym $mod+Up focus up
@@ -56,12 +69,14 @@ bindsym $mod+Shift+$left move left
 bindsym $mod+Shift+$down move down
 bindsym $mod+Shift+$up move up
 bindsym $mod+Shift+$right move right
+#: Move the window left (all arrows; also H J K L)
 bindsym $mod+Shift+Left move left
 bindsym $mod+Shift+Down move down
 bindsym $mod+Shift+Up move up
 bindsym $mod+Shift+Right move right
 
 ### Workspaces
+#: Go to workspace 1 (up to 9; 0 is 10)
 bindsym $mod+1 workspace number 1
 bindsym $mod+2 workspace number 2
 bindsym $mod+3 workspace number 3
@@ -72,6 +87,7 @@ bindsym $mod+7 workspace number 7
 bindsym $mod+8 workspace number 8
 bindsym $mod+9 workspace number 9
 bindsym $mod+0 workspace number 10
+#: Send the window to workspace 1 (up to 9; 0 is 10)
 bindsym $mod+Shift+1 move container to workspace number 1
 bindsym $mod+Shift+2 move container to workspace number 2
 bindsym $mod+Shift+3 move container to workspace number 3
@@ -82,18 +98,35 @@ bindsym $mod+Shift+7 move container to workspace number 7
 bindsym $mod+Shift+8 move container to workspace number 8
 bindsym $mod+Shift+9 move container to workspace number 9
 bindsym $mod+Shift+0 move container to workspace number 10
+#: The workspace before this one
+bindsym $mod+Ctrl+Left workspace prev
+#: The workspace after this one
+bindsym $mod+Ctrl+Right workspace next
+#: Back to the last workspace
+bindsym $mod+Tab workspace back_and_forth
 
 ### Layout
+#: Next window opens beside this one
 bindsym $mod+Ctrl+b splith
+#: Next window opens below this one
 bindsym $mod+Ctrl+v splitv
+#: Stack the windows
 bindsym $mod+s layout stacking
+#: Windows as tabs
 bindsym $mod+w layout tabbed
+#: Side by side, or one above the other
 bindsym $mod+e layout toggle split
+#: Fullscreen
 bindsym $mod+f fullscreen
+#: Float the window, or put it back
 bindsym $mod+Shift+space floating toggle
+#: Switch between floating and other windows
 bindsym $mod+space focus mode_toggle
+#: Select the group around this window
 bindsym $mod+a focus parent
+#: Hide the window
 bindsym $mod+Shift+minus move scratchpad
+#: Show the hidden window
 bindsym $mod+minus scratchpad show
 
 mode "resize" {
@@ -104,13 +137,19 @@ mode "resize" {
     bindsym Return mode "default"
     bindsym Escape mode "default"
 }
+#: Resize with H J K L (Esc ends it)
 bindsym $mod+r mode "resize"
 
 ### Screenshots, lock, volume, brightness, media
+#: Copy a picture of an area
 bindsym Print exec grim -g "$(slurp)" - | wl-copy
+#: Copy a picture of the whole screen
 bindsym $mod+Print exec grim - | wl-copy
+#: Save a picture of an area in Pictures
 bindsym $mod+Shift+s exec grim -g "$(slurp)" ~/Pictures/screenshot-$(date +%F-%H%M%S).png
+#: Lock the screen
 bindsym $mod+Escape exec $lock
+#: Clipboard history
 bindsym $mod+v exec cliphist list | wofi --dmenu | cliphist decode | wl-copy
 bindsym --locked XF86AudioRaiseVolume exec pactl set-sink-volume @DEFAULT_SINK@ +5%
 bindsym --locked XF86AudioLowerVolume exec pactl set-sink-volume @DEFAULT_SINK@ -5%
