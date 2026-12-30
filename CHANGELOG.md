@@ -3,6 +3,14 @@
 What changed for users, newest first. A new version here and in `pyproject.toml` releases the package,
 the website and the GitHub release together ([how](docs/managing.md#releasing)).
 
+## 0.3.5
+
+- **Sway looks finished:** a wallpaper, a bar with icons, a themed launcher and lock screen, coloured window
+  borders and wider gaps. The keys are the same.
+- Sway now loads the distribution's session files and installs the portals for screen sharing and file pickers,
+  a password prompt for apps that need admin rights, and `pavucontrol`, which a click on the volume opens.
+- Sway no longer shows its NVIDIA warning at every login.
+
 ## 0.3.4
 
 - **dotsmith tells you when a newer version is out**, and `apply` offers to update first. `updates: auto` in your
