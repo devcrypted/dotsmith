@@ -166,7 +166,7 @@ deleted. Settings and per-machine switches: `snapshots` and `btrfs` in `config.y
 ## GNOME
 
 On a GNOME desktop the `gnome` task adds a Mac-like dock that hides when a window needs the space, tray icons,
-clipboard history and a start menu. **Log out and in once: GNOME starts new extensions only then.** The shortcuts:
+clipboard history and a search bar. **Log out and in once: GNOME starts new extensions only then.** The shortcuts:
 
 | Keys | Opens |
 | --- | --- |
@@ -178,7 +178,11 @@ clipboard history and a start menu. **Log out and in once: GNOME starts new exte
 | Super+D | Show the desktop |
 | Alt+Tab | Switch windows, not apps (Super+Tab switches apps) |
 
-**Super** alone opens a start menu with search and power buttons; Super+W shows all windows (the overview).
+**Super** alone opens a search bar in the middle of the screen, like Spotlight on a Mac. Type to find apps, open
+windows, files and settings, or to calculate; Enter opens the first result. Super again or Esc closes it (with text in it, Esc clears that first). Super+W
+shows all windows (the overview), and Super closes them. Files are found by name once GNOME has indexed your home
+folder; a path such as `~/Doc` works at once. A search that starts with `?` goes to DuckDuckGo. The bar needs GNOME 48, 50 or 51;
+elsewhere Super opens GNOME's own search.
 
 It also sets window buttons, centred new windows, the weekday, battery percentage, tap to click, folders first in
 file dialogs, Papirus icons and the Bibata cursor. A setting you changed yourself, or a shortcut you already use,
@@ -187,7 +191,8 @@ is left alone.
 | Extension | For |
 | --- | --- |
 | Dash to Dock | The dock |
-| ArcMenu | The start menu |
+| Launchpad Search | The search bar |
+| Super key opens search | Ours: opens that bar with Super alone |
 | Blur my Shell | Blur behind the top bar, dock and overview; not behind menus or apps, to stay light |
 | Tiling Shell | Snap a window to an edge or a zone, as in Windows 11 |
 | Vitals | Processor and memory in the top bar, read every 5 seconds |

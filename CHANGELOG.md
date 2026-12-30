@@ -3,6 +3,12 @@
 What changed for users, newest first. A new version here and in `pyproject.toml` releases the package,
 the website and the GitHub release together ([how](docs/managing.md#releasing)).
 
+## 0.6.1
+
+- **GNOME: the Super key opens a search bar** in the middle of the screen, like Spotlight on a Mac: apps, windows, files,
+  settings and a calculator. It replaces the ArcMenu start menu, which new machines no longer get. If you have ArcMenu,
+  it stays as you left it; turn it off in the Extensions app to get the search bar on Super.
+
 ## 0.6.0
 
 - **Whole looks for GNOME:** `dotsmith look` switches apps, shell, icons and cursor together. Nine to choose from:
