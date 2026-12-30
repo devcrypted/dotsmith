@@ -9,7 +9,7 @@ project's own options, never run anything, name a URL or path, or change who you
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, get_args, get_type_hints
 
@@ -21,6 +21,8 @@ MAX_LENGTH = 2048
 SAFE = re.compile(r"^[A-Za-z0-9.,=&+\-_]*$")  # the Worker allows exactly the same characters
 NAME = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 GPU_TYPES = ("none", "nvidia", "nvidia-legacy", "amd", "intel")
+# Profile answers the website's board shows; one the link leaves out was seen and left as it is.
+BOARD = frozenset({"role", "personas", "bundles", "gpu", "docker", "heavy", "wm"})
 LINK_OS = {"linuxmint": "mint"}  # os-release ID -> the link's name for it, where they differ
 
 
@@ -193,6 +195,22 @@ def apply(parsed: Parsed, args: Any) -> None:
     for key, value in parsed.answers.items():
         if getattr(args, key, None) is None:
             setattr(args, key, value)
+
+
+def fit_preset(parsed: Parsed, args: Any, preset: Mapping[str, Any]) -> None:
+    """The link's `apps` change the preset's own lists, as on its page; typed flags replace them."""
+    added, skipped = (parsed.answers.get(key, []) for key in ("add_apps", "skip_apps"))
+    if not added and not skipped:
+        return
+    for key, own, undone in (("add_apps", added, skipped), ("skip_apps", skipped, added)):
+        if getattr(args, key, None) == parsed.answers.get(key):  # not typed
+            kept = [name for name in preset.get(key, ()) if name not in undone]
+            setattr(args, key, list(dict.fromkeys([*kept, *own])))
+
+
+def settled(parsed: Parsed | None) -> frozenset[str]:
+    """The questions a link's page has already shown; none when it only names a system."""
+    return BOARD if parsed and (parsed.answers or parsed.settings) else frozenset()
 
 
 def os_name(facts: Any) -> str:
