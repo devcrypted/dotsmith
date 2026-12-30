@@ -15,22 +15,25 @@ The same URL serves `install.sh` to curl/wget and `windows/install.ps1` to Power
 a script explicitly. Both scripts come from the release tag of the deployed version, so the page, the
 installers and the package always match. `/version` says which release is live.
 
-## Configurator page (`public/`)
+## The page (`public/`): a tool board
 
-A static page, no build step and no outside requests (fonts are self-hosted, see
-`public/fonts/`; CSP is set in `worker.js`). The order is: your system, the command with a *Copy*
-button, then every choice in named groups (specs 0023 and 0026). Nothing is sent; names come only from
-`public/catalog.json`.
+A static page, no build step and no outside requests (fonts, icons and screenshots are self-hosted; CSP is set in
+`worker.js`). It shows what a computer gets, and people edit that (spec 0029). Nothing is sent.
 
-- *Choose what you get* works like a settings app: a list of groups, each with its current value, and one open
-  beside it. The groups come from `steps` in `logic.js`; Windows has fewer. Options the rules forbid show the
-  reason. A new choice goes into the group it belongs to; nothing goes behind a "more" button.
+- **Order:** your system, *What is it for?*, the board, the bar with the command, then the proof.
+- **The board** has every tool in a fixed place. One you get is on the board, one you don't is a painted outline, and
+  one that can't run is an outline with the reason. A new app in `config.yaml` appears by itself.
+- **Names and icons** are in `public/tools.json`, by app name, winget ID or `toolset:<name>`. An app that isn't there
+  gets its own name and a letter. Icons come from [Simple Icons](https://simpleicons.org), used only to
+  name the app; `public/credits.txt` lists the ones whose licence asks for credit. Add to it when you add one.
+- **Everything in the command is visible.** What the board can't show (hardware, settings, hardening from a link)
+  is listed under it by `extras` in `logic.js`.
 - Without choices, or with only a system picked, the command is the plain one. With them it carries the preset plus only what differs, so
   a preset keeps improving after someone copied the command. Choices live in the URL and in `localStorage`
   (`dot.v2`); *Start over* clears both.
-- Dark, with a light theme for `prefers-color-scheme: light`; keyboard-only works, reduced motion is
-  respected. Keep the top calm: something new goes into a group.
-- The system step filters the app list by each app's `families`; the installer detects the real one itself.
+- One light look on purpose. Keyboard-only works, reduced motion is respected.
+- **Screenshots** in `public/shots/` are of the real setups in an empty account: no names, networks or drives.
+- The system filters the tools by each app's `families`; the installer detects the real one itself.
 - A setup link's query (spec 0014) is checked here (2 KB, `A-Za-z0-9.,=&+-_`), then added to the
   served `install.sh` as one `DOT_LINK='…'` line; PowerShell gets a one-line wrapper calling
   `install.ps1 -Link`. Without a query the script is served unchanged.
@@ -39,7 +42,7 @@ button, then every choice in named groups (specs 0023 and 0026). Nothing is sent
   regenerate, and release.
 - `logic.js` builds the commands; `app.js` draws the page. Tests: `node --test tests/web/*.test.mjs`.
 - Preview locally: `cd web && wrangler dev --local-protocol https`.
-- Font: JetBrains Mono, SIL Open Font License 1.1, via Fontsource (body text uses the system font).
+- Fonts: Barlow, Barlow Condensed and JetBrains Mono, SIL Open Font License 1.1, via Fontsource.
 
 ## Deploy
 

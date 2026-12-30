@@ -1,0 +1,14 @@
+Icons come from Simple Icons 16.42.0 (https://simpleicons.org, CC0 1.0). They name the apps dotsmith installs.
+Each logo and name belongs to its owner; none of them endorses dotsmith.
+
+Logos under their own licence, shown in one colour:
+GIMP       CC BY-SA 4.0   https://gitlab.gnome.org/GNOME/gimp-data
+Inkscape   CC BY-SA 3.0   https://inkscape.org/gallery/=inkscape-branding/inkscape-brand-assets/
+Git        CC BY 3.0      https://git-scm.com/community/logos (Jason Long)
+Neovim     CC BY-SA 3.0   https://neovim.io
+Ruby       CC BY-SA 2.5   https://www.ruby-lang.org/en/about/logo/ (Yukihiro Matsumoto)
+Deno       MIT            https://github.com/denoland/docs
+
+Fonts, SIL Open Font License 1.1:
+Barlow and Barlow Condensed   https://github.com/jpt/barlow
+JetBrains Mono                https://github.com/JetBrains/JetBrainsMono
