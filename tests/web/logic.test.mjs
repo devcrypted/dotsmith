@@ -329,6 +329,7 @@ test("the page says what the installer finds out and still asks, for each system
   assert.doesNotMatch(ask("preset=minimal-server&os=fedora"), /GNOME/);
   assert.match(ask("os=windows"), /toolsets.*OneDrive/);
   assert.doesNotMatch(ask("os=windows&personas=node"), /toolsets/);
+  assert.doesNotMatch(ask("os=windows&preset=fullstack-developer"), /toolsets/);
   for (const os of ["mint", "ubuntu", "debian", "fedora"]) assert.match(ask(`os=${os}`), /email/);
 });
 

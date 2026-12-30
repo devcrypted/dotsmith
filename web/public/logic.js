@@ -436,9 +436,8 @@ export function hang(catalog, s, key, on) {
 /** What the installer still asks after this command, in plain words (dotsmith/commands/onboard.py, windows/install.ps1). */
 export function questions(catalog, s) {
   if (isWindows(s)) {
-    const picked = !same(s.wpersonas, baseline(catalog, s).wpersonas); // only then does the command name them
     return [
-      !picked && `Which toolsets you want${s.preset ? "; Enter keeps the ones on the board" : ""}`,
+      !s.preset && !s.wpersonas.length && "Which toolsets you want",
       "How far to clean up and harden Windows",
       "What to keep, such as OneDrive and Xbox",
     ].filter(Boolean);
