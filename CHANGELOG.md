@@ -8,6 +8,8 @@ the website and the GitHub release together ([how](docs/managing.md#releasing)).
 - **`dots save --push` tries every login you have:** the GitHub CLI, then your SSH key, then git's own. Before, it gave up
   when the first one didn't work.
 - **Sway starts the password store at login**, as GNOME does. Without it the GitHub CLI looked logged out in Sway (Fedora).
+- **Sway: Super+E is the split direction again**, as in Sway's own defaults, and Super+N opens your files. GNOME keeps
+  Super+E for files.
 
 ## 0.6.2
 
