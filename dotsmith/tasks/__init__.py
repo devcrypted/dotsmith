@@ -28,6 +28,7 @@ from dotsmith.tasks.ssh import Ssh
 from dotsmith.tasks.sudo import Sudo
 from dotsmith.tasks.swap import Swap
 from dotsmith.tasks.sway import Sway
+from dotsmith.tasks.themes import Themes
 from dotsmith.tasks.upgrade import Upgrade
 
 TASKS: tuple[Task, ...] = (
@@ -50,6 +51,7 @@ TASKS: tuple[Task, ...] = (
     Seeds(),  # after apps: a seed describes an installed app's first run
     Cinnamon(),  # after apps: the panel's favorites and shortcuts point at them
     Gnome(),  # after apps: its shortcuts open them
+    Themes(),  # its build tools come via `packages`
     Sway(),  # its packages come via `packages`, its config via `links`
     Docker(),
     Nvidia(),  # after docker: the container toolkit registers itself with Docker

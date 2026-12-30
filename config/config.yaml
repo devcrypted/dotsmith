@@ -424,12 +424,20 @@ gnome:
     dash-to-dock@micxgx.gmail.com: [ubuntu-dock@ubuntu.com] # Mac-like dock
     appindicatorsupport@rgcjonas.gmail.com: [ubuntu-appindicators@ubuntu.com] # tray icons
     clipboard-indicator@tudmotu.com: [] # clipboard history
-    user-theme@gnome-shell-extensions.gcampax.github.com: [] # lets Tweaks switch the shell theme
+    user-theme@gnome-shell-extensions.gcampax.github.com: [] # shell themes
+    arcmenu@arcmenu.com: [] # start menu on the Super key
+    blur-my-shell@aunetx: []
+    tilingshell@ferrarodomenico.com: [] # snap windows to zones
+    Vitals@CoreCoding.com: [] # processor and memory in the top bar
+    just-perfection-desktop@just-perfection: [] # show or hide parts of GNOME
   # Off unless you list them in your own config.yaml (docs/customize.md#gnome), e.g. Claude and Codex usage.
   optional_extensions: []
   packages:
     - {apt: dconf-cli, dnf: dconf}
     - gnome-tweaks # switches themes
+    - {apt: gnome-shell-extension-prefs, dnf: gnome-extensions-app} # the Extensions app
+    - sassc # builds the themes in `sources`
+    - {apt: libglib2.0-bin, dnf: glib2-devel} # gresource, for the same
   themes: # to choose from in Tweaks; one a release doesn't package is left out
     - {apt: yaru-theme-gtk, dnf: yaru-theme}
     - {apt: yaru-theme-gnome-shell, dnf: ""} # in yaru-theme on Fedora
@@ -444,6 +452,110 @@ gnome:
     - breeze-icon-theme
     - {apt: elementary-xfce-icon-theme, dnf: elementary-icon-theme}
     - {apt: bibata-cursor-theme, dnf: bibata-cursor-themes}
+  # Popular themes no distribution packages, from GitHub at a fixed commit (spec 0031). `run`: arguments for the project's
+  # install.sh, once per line; `unpack`: archives in it; `copy`: folder -> theme name. `into`: themes or icons.
+  sources:
+    whitesur:
+      repo: vinceliuice/WhiteSur-gtk-theme
+      commit: d5782652d412137e26fb8ff55b55a5572e4c6995
+      into: themes
+      unpack:
+        - release/WhiteSur-Dark.tar.xz
+        - release/WhiteSur-Light.tar.xz
+    whitesur-icons:
+      repo: vinceliuice/WhiteSur-icon-theme
+      commit: 73d8040da51a9ed74e47c7366e7e9ff437601a5c
+      into: icons
+      run: [[]]
+    whitesur-cursors:
+      repo: vinceliuice/WhiteSur-cursors
+      commit: e190baf618ed95ee217d2fd45589bd309b37672b
+      into: icons
+      copy: {dist: WhiteSur-cursors}
+    fluent:
+      repo: vinceliuice/Fluent-gtk-theme
+      commit: 781a4b267faf55935141bdbd86af6a726c24ffaf
+      into: themes
+      run: [[-s, standard]]
+    fluent-icons:
+      repo: vinceliuice/Fluent-icon-theme
+      commit: c8a244f571ef8fb47812bdc9dbce76546cedce69
+      into: icons
+      run: [[]]
+      copy: {cursors/dist: Fluent-cursors, cursors/dist-dark: Fluent-dark-cursors}
+    orchis:
+      repo: vinceliuice/Orchis-theme
+      commit: a4c48a425e63808345e824495964bd9c2f462e04
+      into: themes
+      run: [[-s, standard]]
+    graphite:
+      repo: vinceliuice/Graphite-gtk-theme
+      commit: 364173f47407164948788e4abb5e2eb46600f71a
+      into: themes
+      run: [[--tweaks, normal, rimless]] # the usual sidebar, no white line around windows
+    tela-circle:
+      repo: vinceliuice/Tela-circle-icon-theme
+      commit: ee3cf47bcb05c3d99a0860b54254d2ff3d1d2c69
+      into: icons
+      run: [[]]
+    colloid:
+      repo: vinceliuice/Colloid-gtk-theme
+      commit: fe11342f37f124f1b29d44cf33e9a06053f4bba2
+      into: themes
+      run:
+        - [--tweaks, catppuccin]
+        - [--tweaks, nord]
+        - [--tweaks, dracula]
+        - [--tweaks, gruvbox]
+        - [--tweaks, everforest]
+    colloid-icons:
+      repo: vinceliuice/Colloid-icon-theme
+      commit: ceac6608ecd0e40025cbc2ebbd32bf0e0f4ebc6a
+      into: icons
+      run:
+        - [-s, catppuccin]
+        - [-s, nord]
+        - [-s, dracula]
+        - [-s, gruvbox]
+        - [-s, everforest]
+  # What `dotsmith look` switches between. `shell` is the same as `theme` unless given.
+  looks:
+    whitesur:
+      about: macOS
+      dark: {theme: WhiteSur-Dark, icons: WhiteSur-dark, cursor: WhiteSur-cursors}
+      light: {theme: WhiteSur-Light, icons: WhiteSur-light, cursor: WhiteSur-cursors}
+    fluent:
+      about: Windows 11
+      dark: {theme: Fluent-Dark, icons: Fluent-dark, cursor: Fluent-dark-cursors}
+      light: {theme: Fluent-Light, icons: Fluent-light, cursor: Fluent-cursors}
+    orchis:
+      about: "Material, rounded"
+      dark: {theme: Orchis-Dark, icons: Tela-circle-dark, cursor: Bibata-Modern-Ice}
+      light: {theme: Orchis-Light, icons: Tela-circle-light, cursor: Bibata-Modern-Classic}
+    graphite:
+      about: "Black, white and grey"
+      dark: {theme: Graphite-Dark, icons: Tela-circle-dark, cursor: Bibata-Modern-Ice}
+      light: {theme: Graphite-Light, icons: Tela-circle-light, cursor: Bibata-Modern-Classic}
+    catppuccin:
+      about: Soft pastels
+      dark: {theme: Colloid-Dark-Catppuccin, icons: Colloid-Catppuccin-Dark, cursor: Bibata-Modern-Ice}
+      light: {theme: Colloid-Light-Catppuccin, icons: Colloid-Catppuccin-Light, cursor: Bibata-Modern-Classic}
+    nord:
+      about: Cool blue-grey
+      dark: {theme: Colloid-Dark-Nord, icons: Colloid-Nord-Dark, cursor: Bibata-Modern-Ice}
+      light: {theme: Colloid-Light-Nord, icons: Colloid-Nord-Light, cursor: Bibata-Modern-Classic}
+    dracula:
+      about: Purple and pink on dark
+      dark: {theme: Colloid-Dark-Dracula, icons: Colloid-Dracula-Dark, cursor: Bibata-Modern-Ice}
+      light: {theme: Colloid-Light-Dracula, icons: Colloid-Dracula-Light, cursor: Bibata-Modern-Classic}
+    gruvbox:
+      about: Warm and retro
+      dark: {theme: Colloid-Dark-Gruvbox, icons: Colloid-Gruvbox-Dark, cursor: Bibata-Modern-Ice}
+      light: {theme: Colloid-Light-Gruvbox, icons: Colloid-Gruvbox-Light, cursor: Bibata-Modern-Classic}
+    everforest:
+      about: Calm greens
+      dark: {theme: Colloid-Dark-Everforest, icons: Colloid-Everforest-Dark, cursor: Bibata-Modern-Ice}
+      light: {theme: Colloid-Light-Everforest, icons: Colloid-Everforest-Light, cursor: Bibata-Modern-Classic}
 
 # The sway tiling window manager (spec 0016). Set up only on a desktop whose profile says
 # `wm: sway` (`--wm sway`); `enabled: false` here (or in config.local.yaml) vetoes it.

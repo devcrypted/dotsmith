@@ -73,8 +73,10 @@ class Gnome(Task):
         if settings:
             summary = f"apply {len(settings)} GNOME setting(s) you have not changed (dconf)"
             changes.append(Change(summary, partial(_load, settings)))
-        if changes:
-            ctx.note("Log out and back in to start the new GNOME extensions; switch themes in GNOME Tweaks.")
+        if any("extension" in change.summary for change in changes):
+            ctx.note("Log out and back in once: GNOME starts new extensions (dock, start menu) only then.")
+        if changes and cfg.looks:
+            ctx.note("Choose how GNOME looks with `dotsmith look`.")
         return changes
 
 

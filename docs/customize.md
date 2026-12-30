@@ -121,7 +121,18 @@ gnome:
     - codex-usage-indicator@stone.dev
 ```
 
-Both are third-party extensions, not from Anthropic or OpenAI. They read the login saved by Claude Code or Codex
+Your own look is one entry more, made of any themes this machine has:
+
+```yaml
+gnome:
+  looks:
+    mine:
+      about: Yaru with Papirus
+      dark: {theme: Yaru-dark, icons: Papirus-Dark, cursor: Bibata-Modern-Ice}
+      light: {theme: Yaru, icons: Papirus-Light, cursor: Bibata-Modern-Classic}
+```
+
+The usage extensions are third-party, not from Anthropic or OpenAI. They read the login saved by Claude Code or Codex
 and ask that company's server for your usage. `gnome: {enabled: false}` or `--no-gnome` turns the whole setup off.
 
 ## Setup links

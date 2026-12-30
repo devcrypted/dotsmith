@@ -28,6 +28,9 @@ regexes = [
   '''^clipboard-indicator@tudmotu\.com$''',
   '''^user-theme@gnome-shell-extensions\.gcampax\.github\.com$''',
   '''^ubuntu-(?:dock|appindicators)@ubuntu\.com$''',
+  '''^arcmenu@arcmenu\.com$''',
+  '''^tilingshell@ferrarodomenico\.com$''',
+  '''^Vitals@CoreCoding\.com$''',
   '''^claude-quota@andrearicchi\.com$''',
   '''^codex-usage-indicator@stone\.dev$''',
 ]
