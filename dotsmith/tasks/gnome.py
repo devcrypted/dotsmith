@@ -22,6 +22,7 @@ from urllib.parse import quote
 
 from dotsmith.core.config import Package, names_for
 from dotsmith.host import dconf, layout
+from dotsmith.host.fsops import write_if_changed
 from dotsmith.host.system import fetch, output, run
 
 from .base import Change, Context, Task
@@ -56,6 +57,7 @@ class Gnome(Task):
         return {
             "extensions": [*cfg.extensions, *cfg.optional_extensions],
             "settings": ini.read_text() if ini.is_file() else "",
+            "bundled": {uuid: _bundled(ctx, uuid) for uuid in cfg.extensions},
         }
 
     def plan(self, ctx: Context) -> list[Change]:
@@ -64,7 +66,7 @@ class Gnome(Task):
         for uuid in dict.fromkeys([*cfg.extensions, *cfg.optional_extensions]):
             if uuid in off or any(_present(ctx, other) for other in cfg.extensions.get(uuid, ())):
                 continue
-            if not _present(ctx, uuid):
+            if not _present(ctx, uuid) or _outdated(ctx, uuid):
                 changes.append(Change(f"install GNOME extension {uuid}", partial(_install, ctx, uuid)))
             elif uuid not in on:
                 changes.append(Change(f"turn on GNOME extension {uuid}", partial(_turn_on, uuid)))
@@ -74,7 +76,7 @@ class Gnome(Task):
             summary = f"apply {len(settings)} GNOME setting(s) you have not changed (dconf)"
             changes.append(Change(summary, partial(_load, settings)))
         if any("extension" in change.summary for change in changes):
-            ctx.note("Log out and back in once: GNOME starts new extensions (dock, start menu) only then.")
+            ctx.note("Log out and back in once: GNOME starts new extensions (dock, search bar) only then.")
         if changes and cfg.looks:
             ctx.note("Choose how GNOME looks with `dotsmith look`.")
         return changes
@@ -144,6 +146,25 @@ def _present(ctx: Context, uuid: str) -> bool:
     return _in_data_dirs(ctx, f"gnome-shell/extensions/{uuid}")
 
 
+def _bundled(ctx: Context, uuid: str) -> dict[str, str]:
+    """The files of ``uuid`` when it is one of our own, else nothing."""
+    data, code = layout.gnome_extension(ctx.repo, uuid)
+    return _files(data) | _files(code)
+
+
+def _own(ctx: Context, uuid: str) -> Path:
+    return ctx.home / ".local/share/gnome-shell/extensions" / uuid
+
+
+def _files(folder: Path) -> dict[str, str]:
+    return {str(p.relative_to(folder)): p.read_text() for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
+def _outdated(ctx: Context, uuid: str) -> bool:
+    bundled = _bundled(ctx, uuid)
+    return bool(bundled) and bundled != _files(_own(ctx, uuid))
+
+
 def _turn_on(uuid: str) -> None:
     on = _list(SHELL, "enabled-extensions")
     if uuid not in on:
@@ -151,18 +172,28 @@ def _turn_on(uuid: str) -> None:
 
 
 def _install(ctx: Context, uuid: str) -> None:
-    """Install ``uuid`` from extensions.gnome.org and turn it on, or note that it doesn't fit."""
+    """Install ``uuid`` (ours, else from extensions.gnome.org) and turn it on, or note that it doesn't fit."""
     match = re.search(r"\d+", output(["gnome-shell", "--version"]))
     version = match.group() if match else ""
-    data = _download(uuid, version)
-    if data is None:
+    bundled = _bundled(ctx, uuid)
+    data = None if bundled else _download(uuid, version)
+    if not (_fits(json.loads(bundled["metadata.json"]), version) if bundled else data):
         ctx.note(f"GNOME extension {uuid} has no version for GNOME {version} yet: skipped.")
         return
-    with tempfile.TemporaryDirectory() as tmp:
-        archive = Path(tmp) / f"{uuid}.zip"
-        archive.write_bytes(data)
-        run(["gnome-extensions", "install", "--force", str(archive)])
+    if data is None:
+        shutil.rmtree(_own(ctx, uuid), ignore_errors=True)
+        for name, text in bundled.items():
+            write_if_changed(_own(ctx, uuid) / name, text)
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / f"{uuid}.zip"
+            archive.write_bytes(data)
+            run(["gnome-extensions", "install", "--force", str(archive)])
     _turn_on(uuid)
+
+
+def _fits(metadata: dict, version: str) -> bool:
+    return version in {str(v).split(".")[0] for v in metadata.get("shell-version", [])}
 
 
 def _download(uuid: str, version: str) -> bytes | None:
@@ -185,5 +216,4 @@ def _download(uuid: str, version: str) -> bytes | None:
     if meta.get("uuid") != uuid:
         raise OSError(f"{uuid}: the download is for {meta.get('uuid')!r}")
     # The site answers with its newest version when none fits, so the zip itself decides.
-    fits = version in {str(v).split(".")[0] for v in meta.get("shell-version", [])}
-    return data if fits else None
+    return data if _fits(meta, version) else None

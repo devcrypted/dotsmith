@@ -29,6 +29,7 @@ regexes = [
   '''^user-theme@gnome-shell-extensions\.gcampax\.github\.com$''',
   '''^ubuntu-(?:dock|appindicators)@ubuntu\.com$''',
   '''^arcmenu@arcmenu\.com$''',
+  '''^launchpad-search@mateusseiboth\.github\.io$''',
   '''^tilingshell@ferrarodomenico\.com$''',
   '''^Vitals@CoreCoding\.com$''',
   '''^claude-quota@andrearicchi\.com$''',

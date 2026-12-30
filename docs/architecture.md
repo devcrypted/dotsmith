@@ -43,7 +43,7 @@ A package may import only packages to its left. `tests/repo/` checks every impor
 | `tasks/` | `base`, one file per task, `skill_links`, `ssh_key` | Plan, then apply. `__init__.py` holds the run order. |
 | `commands/` | `repo`, `split`, `files`, `adopt`, `software`, `reinstall`, `onboard`, `look`, `hooks` | What a subcommand does. |
 | `cli/` | `main`, `launcher`, `output` | Argument parsing, output, the PyPI entry point. |
-| `scripts/` | `mint/harden.sh`, `mint/cinnamon-capture.sh` | Shell code that runs on machines. |
+| `scripts/` | `mint/harden.sh`, `mint/cinnamon-capture.sh`, `gnome/` | Shell code, and the code of our own GNOME extensions: what runs on machines. |
 
 - `host/layout.py` is the only place a repo path is written (`config/config.yaml`, `config/modules`, …).
   Everything else asks it. A literal repo path anywhere else fails `tests/repo/`.
@@ -65,7 +65,7 @@ A package may import only packages to its left. `tests/repo/` checks every impor
 | `config/skills/` | Agent Skills shipped to users' AI tools (not `.claude/skills`, which is for this repo) | `layout.skills_dir` |
 | `config/etc/` | System files installed under `/etc` | `layout.etc_dir` |
 | `config/desktop/cinnamon/` | Saved Mint desktop look | `layout.cinnamon_dir` |
-| `config/desktop/gnome/` | GNOME defaults (`dconf.ini`) | `layout.gnome_dir` |
+| `config/desktop/gnome/` | GNOME defaults (`dconf.ini`), `metadata.json` of our own extensions | `layout.gnome_dir` |
 | `config/data/` | Generated reference data (`nvidia-gpus.json`) | `layout.data_dir` |
 | `config/windows/` | Windows data: `packages.json`, `personas.json`, `harden.json`, generated `presets.json`, `home/` | `layout.windows_data_dir` |
 

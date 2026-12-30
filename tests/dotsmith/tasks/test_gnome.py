@@ -194,6 +194,48 @@ def test_one_without_a_version_for_this_gnome_is_skipped_with_a_note(ctx, pc, mo
     assert any(DOCK in n and "51" in n for n in ctx.notes)
 
 
+def _bundle(ctx, versions=("50", "51"), code="one"):
+    data, folder = layout.gnome_extension(ctx.repo, DOCK)
+    write(data / "metadata.json", json.dumps({"uuid": DOCK, "shell-version": list(versions)}))
+    write(folder / "extension.js", code)
+    return ctx.home / ".local/share/gnome-shell/extensions" / DOCK / "extension.js"
+
+
+def test_a_bundled_extension_is_copied_and_replaced_when_it_changes(ctx, pc, monkeypatch):
+    monkeypatch.setattr(gnome, "fetch", lambda url, **_: pytest.fail("no download needed"))
+    installed = _bundle(ctx)
+    apply(Gnome().plan(ctx))
+    assert installed.read_text() == "one"
+    assert f"enabled-extensions=['{DOCK}']" in pc.loaded
+    before = Gnome().fingerprint(ctx)
+    pc.lists["enabled-extensions"], pc.dump = f"['{DOCK}']", INI
+    assert Gnome().plan(ctx) == []
+    _bundle(ctx, code="two")
+    assert Gnome().fingerprint(ctx) != before
+    apply(Gnome().plan(ctx))
+    assert installed.read_text() == "two" and Gnome().plan(ctx) == []
+
+
+def test_a_bundled_extension_for_another_gnome_or_turned_off_is_not_copied(ctx, pc):
+    installed = _bundle(ctx, versions=("50",))
+    apply(Gnome().plan(ctx))
+    assert not installed.exists() and any(DOCK in n for n in ctx.notes)
+    installed = _bundle(ctx)
+    pc.lists["disabled-extensions"] = f"['{DOCK}']"
+    apply(Gnome().plan(ctx))
+    assert not installed.exists()
+
+
+def test_our_own_extensions_name_themselves_right():
+    shipped = load(layout.config_file(layout.REPO), repo=layout.REPO).gnome.extensions
+    folders = list((layout.gnome_dir(layout.REPO) / "extensions").iterdir())
+    assert folders
+    for folder in folders:
+        data, code = layout.gnome_extension(layout.REPO, folder.name)
+        assert json.loads((data / "metadata.json").read_text())["uuid"] == folder.name in shipped
+        assert (code / "extension.js").is_file()
+
+
 @pytest.mark.parametrize(
     "archive", [_zip(uuid="other@example.com"), _zip(extra="../evil"), _zip(extra="/etc/evil")]
 )
@@ -239,7 +281,7 @@ def test_optional_extensions_are_installed_only_when_listed(ctx):
 
 def test_the_shipped_data_is_complete_and_logic_names_none_of_it():
     cfg = load(layout.config_file(layout.REPO), repo=layout.REPO).gnome
-    assert cfg.enabled and len(cfg.extensions) == 9 and len(cfg.themes) >= 8
+    assert cfg.enabled and len(cfg.extensions) == 10 and len(cfg.themes) >= 8
     assert cfg.optional_extensions == ()
     ini = (layout.gnome_dir(layout.REPO) / "dconf.ini").read_text()
     for key in ("'<Super>e'", "'<Super>Return'", "'<Primary><Alt>t'", "'<Super>v'", "'BOTTOM'", "'<Super>w'"):
