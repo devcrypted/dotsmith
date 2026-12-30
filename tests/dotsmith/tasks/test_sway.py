@@ -176,3 +176,10 @@ def test_no_personal_data_in_the_sway_files():
     for path in (layout.modules_dir(REPO) / "sway").rglob("*"):
         if path.is_file() and path.suffix != ".jpg":
             assert not re.search(r"[\w.]+@[\w-]+\.\w+", path.read_text()), path
+
+
+def test_files_do_not_take_a_key_from_sways_own_defaults():
+    text = (layout.modules_dir(REPO) / "sway/.config/sway/config").read_text()
+    assert "bindsym $mod+e layout toggle split\n" in text
+    assert "bindsym $mod+n exec xdg-open ~\n" in text
+    assert "$mod+t " not in text
