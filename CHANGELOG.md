@@ -3,6 +3,14 @@
 What changed for users, newest first. A new version here and in `pyproject.toml` releases the package,
 the website and the GitHub release together ([how](docs/managing.md#releasing)).
 
+## 0.4.0
+
+- **GNOME gets good defaults:** a Mac-like dock, tray icons, clipboard history on Super+V, Super+E for Files,
+  Super+Enter or Ctrl+Alt+T for the terminal, and a set of themes, icons and a cursor to switch between in GNOME
+  Tweaks. Anything you already changed stays. The next run asks once; `--no-gnome` says no. See
+  [GNOME](docs/features.md#gnome).
+- Your Claude and Codex usage can show in the top bar, if you [turn it on](docs/customize.md#gnome).
+
 ## 0.3.5
 
 - **Sway looks finished:** a wallpaper, a bar with icons, a themed launcher and lock screen, coloured window

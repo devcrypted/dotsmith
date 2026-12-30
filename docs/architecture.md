@@ -37,7 +37,7 @@ A package may import only packages to its left. `tests/repo/` checks every impor
 
 | Package | Holds | Rule |
 | --- | --- | --- |
-| `host/` | `layout`, `system`, `hardware`, `progress`, `fsops`, `sparse`, `python` | The lowest layer: the machine, the filesystem, where the repo's files are. Knows nothing of config. |
+| `host/` | `layout`, `system`, `hardware`, `progress`, `dconf`, `fsops`, `sparse`, `python` | The lowest layer: the machine, the filesystem, where the repo's files are. Knows nothing of config. |
 | `core/` | `paths`, `checks`, `rules`, `state`, `config`, `presets`, `link`, `render`, `completion`, `catalog`, `release` | The model: schema, rules, rendering. No installs. |
 | `pkg/` | `pm`, `apt`, `dnf` | Package-manager backends; tasks use `ctx.pm`, never apt or dnf directly. |
 | `tasks/` | `base`, one file per task, `skill_links`, `ssh_key` | Plan, then apply. `__init__.py` holds the run order. |
@@ -65,6 +65,7 @@ A package may import only packages to its left. `tests/repo/` checks every impor
 | `config/skills/` | Agent Skills shipped to users' AI tools (not `.claude/skills`, which is for this repo) | `layout.skills_dir` |
 | `config/etc/` | System files installed under `/etc` | `layout.etc_dir` |
 | `config/desktop/cinnamon/` | Saved Mint desktop look | `layout.cinnamon_dir` |
+| `config/desktop/gnome/` | GNOME defaults (`dconf.ini`) | `layout.gnome_dir` |
 | `config/data/` | Generated reference data (`nvidia-gpus.json`) | `layout.data_dir` |
 | `config/windows/` | Windows data: `packages.json`, `personas.json`, `harden.json`, generated `presets.json`, `home/` | `layout.windows_data_dir` |
 
