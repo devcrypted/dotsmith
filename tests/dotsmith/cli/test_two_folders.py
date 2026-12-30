@@ -164,7 +164,12 @@ def test_save_commits_and_pushes_your_repo_even_with_nothing_new(ready, monkeypa
     _write(own / "modules/vim/.vimrc", "set nu\n")
     assert repo.save(engine, message="Update my dotfiles")["committed"] == ["modules/vim/.vimrc"]
     assert "modules/vim/.vimrc" not in _tracked(bare, "main")
-    assert repo.save(engine, message="x", push=True) == {"committed": [], "outside_user": [], "pushed": True}
+    assert repo.save(engine, message="x", push=True) == {
+        "committed": [],
+        "outside_user": [],
+        "pushed": True,
+        "login": "git's own login",
+    }
     assert "modules/vim/.vimrc" in _tracked(bare, "main")
 
 

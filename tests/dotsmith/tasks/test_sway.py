@@ -160,6 +160,7 @@ def test_the_session_reaches_portals_and_can_ask_for_a_password():
     system, own = "include /etc/sway/config.d/*", "include ~/.config/sway/config.d/*"
     assert system in text and text.index(system) < text.index(own)
     assert re.search(r"^exec \S*polkit\S*agent", text, re.M)
+    assert re.search(r"^exec systemctl --user start oo7-daemon", text, re.M)  # as gnome-session does
 
 
 def test_every_program_the_bar_opens_on_click_is_installed():

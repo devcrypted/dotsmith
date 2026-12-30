@@ -751,7 +751,7 @@ def _print_repo_result(command: str, result: dict) -> None:
             else f"Nothing new to save in {_yours()}."
         )
         if result["pushed"]:
-            print("Pushed to your repo.")
+            print(f"Pushed to your repo with {result['login']}.")
         if result["outside_user"]:
             print("Not saved (outside user/): " + ", ".join(result["outside_user"]) + ". Use `dots edit`.")
     else:

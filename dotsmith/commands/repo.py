@@ -11,6 +11,7 @@ Standard library only at import: the PyPI launcher uses it before anything is in
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -65,6 +66,17 @@ CHECKS = (
     ("blocked-words",),
 )
 
+GITHUB = re.compile(
+    r"^(?:https://(?:[^@/]+@)?github\.com/|(?:ssh://)?git@github\.com[:/])(?P<path>.+?)(?:\.git)?/?$"
+)
+GITHUB_SSH = "git@github.com:{}.git"
+GITHUB_HTTPS = "https://github.com/{}.git"
+# What git, ssh and GitHub say when the login is the problem, not the push itself.
+_NO_LOGIN = re.compile(
+    "could not read (Username|Password)|Authentication failed|Permission denied|Host key verification failed"
+    "|terminal prompts disabled|returned error: 40[13]|Repository not found|without `workflow` scope"
+)
+
 
 class RepoError(Exception):
     pass
@@ -113,6 +125,36 @@ def _gh(*argv: str) -> str:
 
 def _remote(repo: Path, name: str) -> str:
     return _git(repo, "remote", "get-url", name, check=False).strip()
+
+
+def push_out(repo: Path, ref: str) -> str:
+    """Push ``ref`` to origin with the first login that works (spec 0033); returns which one."""
+    url = _remote(repo, "origin")
+    github = GITHUB.match(url)
+    if not github:
+        _git(repo, "push", "--quiet", "origin", ref)
+        return "git's own login"
+    path = github["path"]
+    ssh = ("your SSH key", GITHUB_SSH.format(path), None)  # ssh itself asks for a passphrase
+    ways = [("the GitHub CLI", GITHUB_HTTPS.format(path), None)] if shutil.which("gh") else []
+    ways.insert(0 if not url.startswith("https") else len(ways), ssh)
+    # Without the GitHub CLI's login that _git adds.
+    ways.append(("git's own login", GITHUB_HTTPS.format(path), {"GIT_CONFIG_COUNT": "0"}))
+    failed = []
+    for name, address, env in ways:
+        try:
+            # Another address for this one push: origin stays, and git still notes what it has.
+            _git(repo, "-c", f"remote.origin.pushurl={address}", "push", "--quiet", "origin", ref, env=env)
+            return name
+        except RepoError as exc:
+            if not _NO_LOGIN.search(str(exc)):
+                raise
+            failed.append(f"  {name}: {str(exc).partition('failed: ')[2] or exc}")
+    raise RepoError(
+        "not pushed, no login for GitHub works:\n"
+        + "\n".join(failed)
+        + "\nLog in with `gh auth login`, or set up a key with `dotsmith ssh`"
+    )
 
 
 def _same(a: str, b: str) -> bool:
@@ -366,9 +408,8 @@ def save(repo: Path, *, message: str, push: bool = False) -> dict[str, Any]:
     outside = [] if split else [p for p in _changed(repo) if not p.startswith(USER)]
     if staged:
         _git(own, "commit", "--quiet", "-m", message, env=OWN_COMMITS)
-    if push:  # also what was committed since the last push
-        _git(own, "push", "--quiet", "origin", "HEAD")
-    return {"committed": staged, "outside_user": outside, "pushed": push}
+    login = push_out(own, "HEAD") if push else ""  # also what was committed since the last push
+    return {"committed": staged, "outside_user": outside, "pushed": push, "login": login}
 
 
 def doctor(repo: Path) -> dict[str, Any]:
