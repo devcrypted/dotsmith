@@ -417,8 +417,8 @@ cinnamon:
 
 # The sway tiling window manager (spec 0016). Set up only on a desktop whose profile says
 # `wm: sway` (`--wm sway`); `enabled: false` here (or in config.local.yaml) vetoes it.
-# Its config comes from config/modules/sway/ (sway, waybar, wofi, mako); pick the sway session at the
-# login screen. Packages: bar, launcher, lock and idle, notifications, screenshots, keys.
+# Its config comes from config/modules/sway/ (sway, waybar, wofi, mako, swaylock); pick the sway session
+# at the login screen. Packages: bar, launcher, lock and idle, notifications, screenshots, keys, portals.
 sway:
   enabled: true
   packages:
@@ -433,6 +433,10 @@ sway:
     - brightnessctl
     - playerctl
     - cliphist
+    - pavucontrol # opened by a click on the bar's volume
+    - mate-polkit # asks for the password when an app needs admin rights
+    - xdg-desktop-portal-wlr # screen sharing
+    - xdg-desktop-portal-gtk # file pickers
 
 # Linux Mint debloat and hardening (dotsmith/scripts/mint/harden.sh). Each Mint machine's profile
 # chooses the level (asked on the first run: standard | aggressive | none; change it with

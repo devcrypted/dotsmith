@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import re
 import shutil
 import subprocess
@@ -133,6 +134,10 @@ def test_the_sway_module_links_into_config(make_ctx):
         ".config/waybar/style.css",
         ".config/wofi/config",
         ".config/mako/config",
+        ".config/sway/wallpaper.jpg",
+        ".config/swaylock/config",
+        ".config/wofi/style.css",
+        ".config/environment.d/50-sway.conf",
     ):
         assert name in targets, name
 
@@ -148,7 +153,25 @@ def test_the_sway_config_is_valid():
         assert result.returncode == 0, result.stderr
 
 
+def test_the_session_reaches_portals_and_can_ask_for_a_password():
+    text = (layout.modules_dir(REPO) / "sway/.config/sway/config").read_text()
+    # The distribution's session files give portals (screen sharing, file picker) sway's environment;
+    # the user's own files come last, so they win.
+    system, own = "include /etc/sway/config.d/*", "include ~/.config/sway/config.d/*"
+    assert system in text and text.index(system) < text.index(own)
+    assert re.search(r"^exec \S*polkit\S*agent", text, re.M)
+
+
+def test_every_program_the_bar_opens_on_click_is_installed():
+    bar = json.loads((layout.modules_dir(REPO) / "sway/.config/waybar/config").read_text())
+    clicks = {v["on-click"].split()[0] for v in bar.values() if isinstance(v, dict) and "on-click" in v}
+    names = {
+        p if isinstance(p, str) else p.apt for p in load(layout.config_file(REPO), repo=REPO).sway.packages
+    }
+    assert clicks and clicks <= names
+
+
 def test_no_personal_data_in_the_sway_files():
     for path in (layout.modules_dir(REPO) / "sway").rglob("*"):
-        if path.is_file():
+        if path.is_file() and path.suffix != ".jpg":
             assert not re.search(r"[\w.]+@[\w-]+\.\w+", path.read_text()), path

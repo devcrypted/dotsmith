@@ -1,15 +1,34 @@
 {
     "layer": "top",
     "position": "top",
-    "height": 28,
-    "modules-left": ["sway/workspaces", "sway/mode"],
+    "height": 34,
+    "margin-top": 8,
+    "margin-left": 10,
+    "margin-right": 10,
+    "modules-left": ["sway/workspaces", "sway/mode", "sway/window"],
     "modules-center": ["clock"],
     "modules-right": ["pulseaudio", "network", "cpu", "memory", "battery", "tray"],
-    "clock": { "format": "{:%a %d %b  %H:%M}" },
-    "cpu": { "format": "cpu {usage}%" },
-    "memory": { "format": "mem {percentage}%" },
-    "battery": { "format": "bat {capacity}%", "format-charging": "bat {capacity}% +" },
-    "network": { "format-wifi": "{essid}", "format-ethernet": "eth", "format-disconnected": "offline" },
-    "pulseaudio": { "format": "vol {volume}%", "format-muted": "muted", "on-click": "pavucontrol" },
+    "sway/window": { "max-length": 50 },
+    "clock": { "format": "\uf017  {:%a %d %b  %H:%M}", "tooltip-format": "<tt>{calendar}</tt>" },
+    "cpu": { "format": "\uf2db  {usage}%" },
+    "memory": { "format": "\uefc5  {percentage}%" },
+    "battery": {
+        "states": { "warning": 30, "critical": 15 },
+        "format": "{icon}  {capacity}%",
+        "format-charging": "\uf0e7  {capacity}%",
+        "format-icons": ["\uf244", "\uf243", "\uf242", "\uf241", "\uf240"]
+    },
+    "network": {
+        "format-wifi": "\uf1eb  {essid}",
+        "format-ethernet": "\uf0e8  eth",
+        "format-disconnected": "\uf127  offline",
+        "tooltip-format": "{ifname}: {ipaddr}"
+    },
+    "pulseaudio": {
+        "format": "{icon}  {volume}%",
+        "format-muted": "\uf026  muted",
+        "format-icons": { "default": ["\uf027", "\uf028"] },
+        "on-click": "pavucontrol"
+    },
     "tray": { "spacing": 8 }
 }

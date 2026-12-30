@@ -1,6 +1,8 @@
 show=drun
-width=480
-height=360
-prompt=run
-allow_images=false
+width=560
+height=420
+prompt=Search
+allow_images=true
+image_size=28
 insensitive=true
+no_actions=true

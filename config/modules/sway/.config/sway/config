@@ -6,11 +6,20 @@ set $up k
 set $right l
 set $term ghostty
 set $menu wofi --show drun
+set $lock swaylock -f
 
-output * bg #1e1e2e solid_color
-font pango:monospace 10
+### Look: Catppuccin Mocha. The colour after the wallpaper shows if the image is missing.
+output * bg ~/.config/sway/wallpaper.jpg fill #1e1e2e
+font pango:JetBrainsMono Nerd Font, monospace 10
 default_border pixel 2
-gaps inner 4
+default_floating_border pixel 2
+gaps inner 8
+gaps outer 2
+# class                 border  background text    indicator child_border
+client.focused          #89b4fa #89b4fa    #1e1e2e #cba6f7   #89b4fa
+client.focused_inactive #585b70 #313244    #cdd6f4 #585b70   #585b70
+client.unfocused        #313244 #1e1e2e    #a6adc8 #313244   #313244
+client.urgent           #f38ba8 #f38ba8    #1e1e2e #f38ba8   #f38ba8
 
 # Keyboard: us layout, change here (or in ~/.config/sway/config.d/) for another.
 input type:keyboard {
@@ -97,7 +106,7 @@ bindsym $mod+r mode "resize"
 bindsym Print exec grim -g "$(slurp)" - | wl-copy
 bindsym $mod+Print exec grim - | wl-copy
 bindsym $mod+Shift+s exec grim -g "$(slurp)" ~/Pictures/screenshot-$(date +%F-%H%M%S).png
-bindsym $mod+Escape exec swaylock -f -c 000000
+bindsym $mod+Escape exec $lock
 bindsym $mod+v exec cliphist list | wofi --dmenu | cliphist decode | wl-copy
 bindsym --locked XF86AudioRaiseVolume exec pactl set-sink-volume @DEFAULT_SINK@ +5%
 bindsym --locked XF86AudioLowerVolume exec pactl set-sink-volume @DEFAULT_SINK@ -5%
@@ -110,11 +119,16 @@ bindsym --locked XF86AudioPrev exec playerctl previous
 
 ### Idle: lock after 5 minutes, screen off after 10, lock before sleep
 exec swayidle -w \
-    timeout 300 'swaylock -f -c 000000' \
+    timeout 300 '$lock' \
     timeout 600 'swaymsg "output * power off"' resume 'swaymsg "output * power on"' \
-    before-sleep 'swaylock -f -c 000000'
+    before-sleep '$lock'
 
 ### Startup
+# The distribution's session files: they pass sway's environment to systemd and D-Bus, which screen
+# sharing and file pickers need.
+include /etc/sway/config.d/*
+# Asks for the password when an app needs admin rights.
+exec /usr/libexec/polkit-mate-authentication-agent-1
 exec mako
 exec wl-paste --watch cliphist store
 
