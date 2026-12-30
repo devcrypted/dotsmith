@@ -110,6 +110,11 @@ def gnome_dir(repo: Path) -> Path:
     return config_dir(repo) / "desktop" / "gnome"
 
 
+def gnome_extension(repo: Path, uuid: str) -> tuple[Path, Path]:
+    """The two folders of one of our own GNOME extensions: its data (metadata.json) and its code."""
+    return gnome_dir(repo) / "extensions" / uuid, scripts_dir(repo) / "gnome" / uuid
+
+
 def data_dir(repo: Path) -> Path:
     return config_dir(repo) / "data"
 
