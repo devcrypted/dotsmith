@@ -3,6 +3,11 @@
 What changed for users, newest first. A new version here and in `pyproject.toml` releases the package,
 the website and the GitHub release together ([how](docs/managing.md#releasing)).
 
+## 0.5.0
+
+- **The website shows what you get:** pick your system and what the computer is for, and every tool appears on a
+  board. Click one to leave it out or add it. Screenshots show the finished desktop. Existing links still work.
+
 ## 0.4.0
 
 - **GNOME gets good defaults:** a Mac-like dock, tray icons, clipboard history on Super+V, Super+E for Files,

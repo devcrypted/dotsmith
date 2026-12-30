@@ -126,7 +126,7 @@ and ask that company's server for your usage. `gnome: {enabled: false}` or `--no
 
 ## Setup links
 
-A setup is one link: open it in a browser to see the choices, or install them with
+A setup is one link: open it in a browser to see its tools on the board and change them, or install them with
 `curl -fsSL "<link>" | bash` (Windows: `irm "<link>" | iex`). For example:
 `https://dot.kamal.sh/?preset=fullstack-developer&bundles=essentials,gaming&apps=+vlc,-zed&set.prompt=builtin`.
 
