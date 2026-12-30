@@ -2,7 +2,7 @@
 // logic.js; this file draws it and keeps the state in the address bar and localStorage (the same link the
 // command uses, spec 0014).
 import {
-  OSES, board, change, command, defaults, extras, hang, hasChoices, isWindows, pickUse, restore, shareUrl, systemOf, toQuery, useOf, uses,
+  OSES, board, change, command, defaults, extras, hang, hasChoices, isWindows, pickUse, questions, restore, shareUrl, systemOf, toQuery, useOf, uses,
 } from "./logic.js";
 
 const $ = (id) => document.getElementById(id);
@@ -42,6 +42,22 @@ const SCRIPT = {
   windows: "https://github.com/devcrypted/dotsmith/blob/main/windows/install.ps1",
 };
 
+const FINDS = {
+  linux: "Processor, memory, graphics card, laptop or virtual machine. You don't have to know any of it. A tool that can't run there is skipped, and the list of changes says so.",
+  windows: "What is already installed and which changes it still needs. The list shows them before anything happens.",
+};
+
+/** A light round the command's border: a few seconds, so it is noticed and then out of the way. */
+function light(rounds) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  $("bar").getAnimations({ subtree: true }).filter((a) => a.id === "light").forEach((a) => a.cancel());
+  const turn = (deg) => `translate(-50%, -50%) rotate(${deg}deg)`;
+  $("bar").animate(
+    [{ opacity: 1, transform: turn(0) }, { opacity: 1, transform: turn(360) }],
+    { pseudoElement: "::before", duration: 2200, iterations: rounds, easing: "linear", id: "light" },
+  );
+}
+
 function set({ state: next, note = "" }) {
   state = next;
   $("note").textContent = note;
@@ -79,8 +95,12 @@ function glyphOn(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.36 ? "#1c1608" : "#fff";
 }
 
-function peg({ icon, letter }) {
-  const box = el("span", { className: "peg", ariaHidden: "true" });
+function peg({ icon, letter, image, full }) {
+  const box = el("span", { className: `peg${image ? " logo" : ""}${full ? " full" : ""}`, ariaHidden: "true" });
+  if (image) {
+    box.append(el("img", { src: `icons/${image}.webp`, alt: "", width: 64, height: 64 }));
+    return box;
+  }
   if (!icon) {
     box.append(el("b", { textContent: letter }));
     return box;
@@ -117,7 +137,7 @@ function renderBoard() {
     el("ul", { className: "tools" }, ...z.tools.map((t) => tool(t, order++))))));
   const on = zones.flatMap((z) => z.tools).filter((t) => t.on);
   shown = new Set(on.map((t) => t.key));
-  $("count").textContent = `${on.length} tools`;
+  $("count").textContent = `installs ${on.length} tools`;
 }
 
 function save() {
@@ -135,7 +155,7 @@ function render() {
   const win = isWindows(state);
   const use = useOf(catalog, state);
   $("system").replaceChildren(radios("Your system", OSES, state.os, (os) => update({ os })));
-  $("use").replaceChildren(radios("What is it for?", uses(catalog, state), use, (v) => set({ state: pickUse(catalog, state, v) })));
+  $("use").replaceChildren(radios("What is it for?", uses(catalog, state), use, (v) => { set({ state: pickUse(catalog, state, v) }); light(1); }));
   $("hint").textContent = use === "" && !hasChoices(catalog, state) ? "This is the usual setup. The installer asks a few questions before it decides." : "";
   $("always").textContent = win
     ? "Windows installs these with winget. Single apps can't be left out here yet."
@@ -145,7 +165,10 @@ function render() {
   $("extras").hidden = !more.length;
   $("extras-text").textContent = `Also in this command: ${more.join(", ")}.`;
   $("reset").hidden = !hasChoices(catalog, state);
+  $("finds").textContent = FINDS[win ? "windows" : "linux"];
+  $("questions").replaceChildren(...questions(catalog, state).map((q) => el("li", { textContent: q })));
   cmd = command(catalog, state, { plan });
+  $("bar").classList.toggle("win", win);
   $("cmd").textContent = cmd;
   $("safe").textContent = SAFE[win ? "windows" : "linux"];
   $("script").href = SCRIPT[win ? "windows" : "linux"];
@@ -180,7 +203,8 @@ async function copyText(text, btn, label) {
     area.remove();
   }
   btn.textContent = "Copied ✓";
-  setTimeout(() => { btn.textContent = label; }, 1800);
+  btn.classList.add("done");
+  setTimeout(() => { btn.textContent = label; btn.classList.remove("done"); }, 1800);
 }
 
 /** The release this page came from; without an answer (a local preview) nothing is shown. */
@@ -213,7 +237,7 @@ async function main() {
   }
   state = restore(catalog, location.search, saved, systemOf(navigator.userAgent));
   $("ask").hidden = false;
-  for (const id of ["actions", "how-board", "only"]) $(id).hidden = false;
+  for (const id of ["actions", "how-board", "only", "rest"]) $(id).hidden = false;
   $("plan").onchange = (e) => { plan = e.target.checked; render(); };
   $("full").onclick = () => openCommand(!$("bar").classList.contains("open"));
   $("share").onclick = () => copyText(shareUrl(catalog, state), $("share"), "Copy a link to this setup");
@@ -229,8 +253,10 @@ async function main() {
     set({ state: { ...defaults(catalog), os: state.os } });
     $("copy").focus(); // the button just used is gone
   };
+  $("to-copy").onclick = (e) => { e.preventDefault(); light(1); $("copy").focus(); };
   addEventListener("resize", fit);
   render();
+  light(2);
 }
 
 main();

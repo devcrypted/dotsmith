@@ -1,11 +1,11 @@
 // The step-by-step page (spec 0015): state, the link it becomes (spec 0014), what each step offers.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import {
-  OSES, appStatus, change, command, customized, defaults, fromPreset, fromQuery, hasChoices, board, extras, hang, info, optionStatus, pickUse, presetsFor, restore, shareUrl, systemOf, toQuery, toggleApp, useOf, uses, windowsApps,
+  OSES, appStatus, change, command, customized, defaults, fromPreset, fromQuery, hasChoices, board, extras, hang, info, optionStatus, pickUse, presetsFor, questions, restore, shareUrl, systemOf, toQuery, toggleApp, useOf, uses, windowsApps,
 } from "../../web/public/logic.js";
 
 const catalog = JSON.parse(readFileSync(new URL("../../web/public/catalog.json", import.meta.url)));
@@ -305,4 +305,51 @@ test("the page has the board, the command in view, a no-JS fallback and reduced 
 test("icons whose licence asks for credit are credited", () => {
   const credits = read("../../web/public/credits.txt");
   for (const name of ["GIMP", "Inkscape", "Git", "Neovim", "Ruby", "Deno", "Simple Icons", "Barlow", "JetBrains Mono"]) assert.ok(credits.includes(name), name);
+});
+
+// --- the board keeps its word (spec 0030) ---------------------------------------------------------
+
+test("an app the preset leaves out can be put on the board, and the link says so and reopens the same", () => {
+  const web = fromQuery(catalog, "preset=fullstack-developer&os=fedora");
+  assert.equal(app(web, "todoist").on, false);
+  const added = hang(catalog, web, "app:todoist", true).state;
+  assert.equal(toQuery(catalog, added), "preset=fullstack-developer&os=fedora&apps=+todoist");
+  const again = fromQuery(catalog, toQuery(catalog, added));
+  assert.deepEqual(on(again), on(added));
+  assert.ok(app(again, "todoist").on);
+  assert.equal(app(again, "openrgb").on, false, "the preset's others stay off");
+  assert.equal(toQuery(catalog, hang(catalog, again, "app:todoist", false).state), "preset=fullstack-developer&os=fedora");
+});
+
+test("the page says what the installer finds out and still asks, for each system", () => {
+  const ask = (q) => questions(catalog, fromQuery(catalog, q)).join(" | ");
+  assert.match(ask("os=mint"), /Mint/);
+  assert.doesNotMatch(ask("os=fedora"), /Mint/);
+  assert.match(ask("os=fedora"), /GNOME/);
+  assert.doesNotMatch(ask("preset=minimal-server&os=fedora"), /GNOME/);
+  assert.match(ask("os=windows"), /toolsets.*OneDrive/);
+  assert.doesNotMatch(ask("os=windows&personas=node"), /toolsets/);
+  for (const os of ["mint", "ubuntu", "debian", "fedora"]) assert.match(ask(`os=${os}`), /email/);
+});
+
+test("every tool has an icon, and every image exists, is used and is credited", () => {
+  const keys = [...OSES.map(([os]) => os), "windows"].flatMap((os) => {
+    const s = { ...defaults(catalog), os, wpersonas: Object.keys(catalog.windows.personas) };
+    return board(catalog, s, tools).flatMap((z) => z.tools);
+  });
+  assert.deepEqual([...new Set(keys.filter((t) => !t.icon && !t.image).map((t) => t.key))], []);
+  const used = new Set(Object.values(tools.names).map((n) => n.image).filter(Boolean));
+  const folder = new URL("../../web/public/icons/", import.meta.url);
+  assert.deepEqual(readdirSync(folder).sort(), [...used].map((n) => `${n}.webp`).sort());
+  assert.ok(existsSync(folder));
+  const credits = readFileSync(new URL("../../web/public/credits.txt", import.meta.url), "utf8");
+  for (const n of Object.values(tools.names)) if (n.image) assert.ok(credits.includes(n.title), n.title);
+});
+
+test("opening a link never changes the preset itself", () => {
+  const clean = toQuery(catalog, pickUse(catalog, defaults(catalog), "fullstack-developer"));
+  fromQuery(catalog, "preset=fullstack-developer&apps=-brave");
+  const again = pickUse(catalog, defaults(catalog), "fullstack-developer");
+  assert.ok(app(again, "brave").on);
+  assert.equal(toQuery(catalog, again), clean);
 });
