@@ -373,6 +373,11 @@ function Ask([string]$Question, [bool]$Default) {
     }
 }
 
+# The toolsets are asked unless this run's command settled them: with -Persona, or a -Preset (spec 0030).
+function Test-AskPersona([System.Collections.IDictionary]$Bound) {
+    return -not ($Bound.Contains('Persona') -or ($Bound.Contains('Preset') -and $Bound['Preset'] -ne 'none'))
+}
+
 function Read-Choice([string]$Question, [string[]]$Choices, [string]$Default) {
     while ($true) {
         $reply = (Read-Host "  $Question ($($Choices -join ' / ')) [$Default]").Trim().ToLower()
@@ -384,7 +389,7 @@ function Read-Choice([string]$Question, [string[]]$Choices, [string]$Default) {
 
 if (-not $listOnly -and $interactive -and ($Setup -or $missing -or -not $personasKnown)) {
     Write-Host "`nA few questions about this machine (saved to $ProfileFile; Enter keeps the [default]):" -ForegroundColor Cyan
-    if (-not $personasGiven) {
+    if (Test-AskPersona $PSBoundParameters) {
         $personas = @(Read-PersonaChoice $knownPersonas $personas)
         $personasKnown = $true
     }

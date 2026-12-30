@@ -5,7 +5,7 @@
 BeforeAll {
     $script:Install = Join-Path $PSScriptRoot '..' '..' 'windows' 'install.ps1'
     $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:Install, [ref]$null, [ref]$null)
-    $wanted = 'Get-RelaunchCommand', 'Get-LinuxCommand', 'Get-PlanLine', 'Register-Resume', 'Invoke-LinuxSetup', 'Invoke-Wsl', 'Move-OldClone'
+    $wanted = 'Get-RelaunchCommand', 'Get-LinuxCommand', 'Get-PlanLine', 'Register-Resume', 'Invoke-LinuxSetup', 'Invoke-Wsl', 'Move-OldClone', 'Test-AskPersona'
     foreach ($f in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
         if ($wanted -contains $f.Name) { . ([scriptblock]::Create($f.Extent.Text)) }
     }
@@ -141,6 +141,19 @@ Describe 'Move-OldClone' {
         Move-OldClone $script:root | Should -BeFalse
         Test-Path $script:root | Should -BeTrue
         Should -Invoke Write-Warning -Times 2 -Exactly
+    }
+}
+
+Describe 'Test-AskPersona' {
+    It 'asks when the command picked nothing' {
+        Test-AskPersona -Bound @{ } | Should -BeTrue
+        Test-AskPersona -Bound @{ Setup = $true } | Should -BeTrue
+        Test-AskPersona -Bound @{ Preset = 'none' } | Should -BeTrue
+    }
+    It 'does not ask again what the command already says' {
+        Test-AskPersona -Bound @{ Preset = 'fullstack-developer' } | Should -BeFalse
+        Test-AskPersona -Bound @{ Persona = @('node') } | Should -BeFalse
+        Test-AskPersona -Bound @{ Persona = @('none') } | Should -BeFalse
     }
 }
 
