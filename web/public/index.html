@@ -5,61 +5,90 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>dotsmith · set up your computer with one command</title>
   <meta name="description" content="One command installs your apps, shell and settings on Linux or Windows 11. It lists the changes and waits for your yes.">
-  <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#0b0d0c" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f5f6f3" media="(prefers-color-scheme: light)">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0d0c'/%3E%3Cpath d='M8 10l7 6-7 6' fill='none' stroke='%237ee787' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M18 23h7' stroke='%237ee787' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="preload" href="fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f6b92b">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c1608'/%3E%3Cpath d='M8 10l7 6-7 6' fill='none' stroke='%23f6b92b' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M18 23h7' stroke='%23f6b92b' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <a class="skip" href="#cmd">Skip to the command</a>
-  <header class="top">
-    <a class="mark" href="/">dotsmith</a>
-    <nav aria-label="Project">
-      <a href="https://github.com/devcrypted/dotsmith/blob/main/docs/get-started.md" rel="noopener">Guide</a>
-      <a href="https://github.com/devcrypted/dotsmith" rel="noopener">GitHub</a>
-    </nav>
-  </header>
-
-  <main>
-    <h1>Set up your computer with one command</h1>
-    <p class="lede">It installs your apps, shell and settings, on a new computer or the one you already use.</p>
-
-    <div class="system" id="system"></div>
-    <div class="term">
-      <pre class="cmd" id="cmd" tabindex="0" aria-label="Install command">curl -fsSL https://dot.kamal.sh | bash</pre>
-      <button class="copy" id="copy" type="button">Copy</button>
-    </div>
-    <noscript><p class="safe">Linux: <code>curl -fsSL https://dot.kamal.sh | bash</code><br>Windows 11: <code>irm https://dot.kamal.sh | iex</code></p></noscript>
-    <p class="chosen" id="chosen" hidden><span id="chosen-text"></span> <button class="linkish" id="reset" type="button">Start over</button></p>
-    <p class="safe"><span id="safe">It installs git, uv and dotsmith, then lists every other change and waits for your yes.</span> <a id="script" href="https://github.com/devcrypted/dotsmith/blob/main/install.sh" rel="noopener">Read the script</a></p>
-
-    <section id="setup" aria-labelledby="setup-h" hidden>
-      <h2 id="setup-h">Choose what you get</h2>
-      <p class="sub">All of it is optional. What you leave alone, the installer asks or decides for you.</p>
-      <div class="panel">
-        <div class="groups" id="groups" role="tablist" aria-label="Groups" aria-orientation="vertical"></div>
-        <div class="pane" id="pane" role="tabpanel" tabindex="-1"></div>
+  <a class="skip" href="#copy">Skip to the command</a>
+  <div class="wall">
+    <header class="top">
+      <a class="mark" href="/">dotsmith</a>
+      <nav aria-label="Project">
+        <a href="https://github.com/devcrypted/dotsmith/blob/main/docs/get-started.md" rel="noopener">Guide</a>
+        <a href="https://github.com/devcrypted/dotsmith" rel="noopener">GitHub</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Set up your computer with one command</h1>
+      <p class="lede">It installs your apps, shell and settings, on a new computer or the one you already use.<span id="how-board" hidden> Click a tool to leave it out, or an empty outline to add it.</span></p>
+      <noscript><p class="lede">Linux: <code>curl -fsSL https://dot.kamal.sh | bash</code><br>Windows 11: <code>irm https://dot.kamal.sh | iex</code></p></noscript>
+      <div class="ask" id="ask" hidden>
+        <div class="q"><h2>Your system</h2><div id="system"></div></div>
+        <div class="q"><h2>What is it for?</h2><div id="use"></div></div>
       </div>
-      <p class="note" id="note" role="status" aria-live="polite"></p>
-      <div class="extras">
-        <label class="toggle"><input type="checkbox" id="plan"><span>Preview only, change nothing</span></label>
+      <p class="hint" id="hint"></p>
+      <section class="board" id="board" aria-label="What you get"></section>
+      <p class="hint" id="always"></p>
+      <p class="hint" id="extras" hidden><span id="extras-text"></span></p>
+      <p class="hint actions" id="actions" hidden>
         <button class="linkish" id="share" type="button">Copy a link to this setup</button>
+        <button class="linkish" id="reset" type="button">Start over</button>
+      </p>
+    </main>
+  </div>
+  <section class="proof" aria-labelledby="proof-h">
+    <h2 id="proof-h">What it looks like when it's done</h2>
+    <div class="shots">
+      <figure>
+        <img src="shots/gnome.webp" width="1600" height="1000" loading="lazy" alt="GNOME desktop with a dock at the bottom, the Files window and a terminal">
+        <figcaption><b>GNOME</b>, with a dock, tray icons, shortcuts and themes to choose from</figcaption>
+      </figure>
+      <figure>
+        <img src="shots/sway.webp" width="1600" height="1000" loading="lazy" alt="Sway desktop with two tiled terminals, a bar with icons and an app launcher">
+        <figcaption><b>Sway</b>, if you add it: tiled windows, one bar, everything from the keyboard</figcaption>
+      </figure>
+    </div>
+    <div class="trust">
+      <div>
+        <h2>You see every change first</h2>
+        <p><span id="safe">It installs git, uv and dotsmith, then lists every other change and waits for your yes.</span> <a id="script" href="https://github.com/devcrypted/dotsmith/blob/main/install.sh" rel="noopener">Read the script</a></p>
+        <ol class="howto" id="howto">
+          <li><b>Open a terminal</b> and paste the command.</li>
+          <li><b>Answer a few questions</b> and check the list of changes.</li>
+          <li><b>Say yes.</b> Run it again anytime: it adds only what is missing.</li>
+        </ol>
       </div>
-    </section>
+      <figure>
+        <pre class="plan" tabindex="0" aria-label="Part of a real list of changes"><b>dotfiles plan</b>  fedora 45 amd64 · fish (default), zsh, bash
 
-    <section aria-labelledby="how-h">
-      <h2 id="how-h">How to run it</h2>
-      <ol class="howto" id="howto">
-        <li><b>Open a terminal</b> and paste the command.</li>
-        <li><b>Answer a few questions</b> and check the list of changes.</li>
-        <li><b>Say yes.</b> It does the rest. You can run it again anytime.</li>
-      </ol>
-    </section>
-  </main>
-
-  <footer class="foot">Linux Mint, Ubuntu, Debian, Fedora and Windows 11 <a id="version" href="https://github.com/devcrypted/dotsmith/blob/main/CHANGELOG.md" rel="noopener" hidden></a></footer>
+  <i>+</i> packages
+      <i>+</i> install 6 package(s): wget fd yaru-theme …
+  <i>+</i> links
+      <i>+</i> link ~/.config/starship.toml
+      <i>+</i> link ~/.config/ghostty/config.ghostty
+  <i>+</i> mise
+      <i>+</i> use node@lts
+      <i>+</i> use python@latest
+  <i>+</i> fonts
+      <i>+</i> install JetBrainsMono Nerd Font</pre>
+        <figcaption>Part of a real run on Fedora</figcaption>
+      </figure>
+    </div>
+    <footer class="foot">Linux Mint, Ubuntu, Debian, Fedora and Windows 11 <a href="credits.txt">Icon credits</a> <a id="version" href="https://github.com/devcrypted/dotsmith/blob/main/CHANGELOG.md" rel="noopener" hidden></a></footer>
+  </section>
+  <div class="bar" id="bar" role="region" aria-label="Install command">
+    <p class="note" id="note" role="status" aria-live="polite"></p>
+    <div class="bar-row">
+      <p class="count" id="count"></p>
+      <pre class="cmd" id="cmd" tabindex="0" aria-label="Command">curl -fsSL https://dot.kamal.sh | bash</pre>
+      <button class="linkish" id="full" type="button" aria-expanded="false" aria-controls="cmd" hidden>Full command</button>
+      <label class="only" id="only" hidden><input type="checkbox" id="plan"><span>Preview only</span></label>
+      <button class="copy" id="copy" type="button">Copy command</button>
+    </div>
+  </div>
 </body>
 </html>

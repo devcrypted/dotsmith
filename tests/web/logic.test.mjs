@@ -5,10 +5,11 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import {
-  OSES, appStatus, change, command, customized, defaults, fromPreset, fromQuery, hasChoices, optionStatus, presetsFor, restore, settingGroups, shareUrl, steps, summary, systemOf, toQuery, toggleApp, toggleSetting, windowsApps,
+  OSES, appStatus, change, command, customized, defaults, fromPreset, fromQuery, hasChoices, board, extras, hang, info, optionStatus, pickUse, presetsFor, restore, shareUrl, systemOf, toQuery, toggleApp, useOf, uses, windowsApps,
 } from "../../web/public/logic.js";
 
 const catalog = JSON.parse(readFileSync(new URL("../../web/public/catalog.json", import.meta.url)));
+const tools = JSON.parse(readFileSync(new URL("../../web/public/tools.json", import.meta.url)));
 const on = (s) => appStatus(catalog, s).filter((a) => a.on).map((a) => a.name);
 const app = (s, name) => appStatus(catalog, s).find((a) => a.name === name);
 
@@ -73,20 +74,20 @@ test("ticking and unticking an app becomes +name or -name", () => {
   assert.equal(toQuery(catalog, s), "");
 });
 
-test("a server disables desktop apps with the reason, naming the group", () => {
+test("a server disables desktop apps with the reason, in plain words", () => {
   const brave = app({ ...defaults(catalog), role: "server" }, "brave");
   assert.equal(brave.disabled, true);
-  assert.equal(brave.reason, "Needs a desktop: you chose a server under Options");
+  assert.equal(brave.reason, "Needs a desktop (this setup: a server)");
 });
 
 test("Fedora disables Debian-only apps; an ARM CPU disables x86-only apps; RAM only warns", () => {
   assert.equal(app({ ...defaults(catalog), os: "fedora" }, "timeshift").reason, "Not available for Fedora");
   const arm = app({ ...defaults(catalog), arch: "arm64", bundles: ["gaming"] }, "steam");
-  assert.equal(arm.reason, "Needs a 64-bit Intel/AMD CPU (x86-64): you chose an ARM64 CPU under Hardware");
+  assert.equal(arm.reason, "Needs a 64-bit Intel/AMD CPU (x86-64) (this setup: an ARM64 CPU)");
   assert.equal(app({ ...defaults(catalog), bundles: ["gaming"] }, "steam").disabled, false); // CPU not said: allowed
   const small = app({ ...defaults(catalog), ram: 8, add: ["ollama"] }, "ollama");
   assert.equal(small.disabled, false);
-  assert.equal(small.warning, "Works best with 16 GB of RAM or more: you chose 8 GB under Hardware");
+  assert.equal(small.warning, "Works best with 16 GB of RAM or more (this setup: 8 GB)");
 });
 
 test("a toolset's app says which toolset brings it", () => {
@@ -94,20 +95,11 @@ test("a toolset's app says which toolset brings it", () => {
 });
 
 test("hardening is Mint only; NVIDIA settings need an NVIDIA GPU", () => {
-  assert.equal(optionStatus(catalog, { ...defaults(catalog), os: "fedora" }, "harden").reason, "Needs Linux Mint: you chose Fedora");
+  assert.equal(optionStatus(catalog, { ...defaults(catalog), os: "fedora" }, "harden").reason, "Needs Linux Mint (this setup: Fedora)");
   assert.equal(optionStatus(catalog, { ...defaults(catalog), os: "mint" }, "harden").disabled, false);
   const amd = optionStatus(catalog, { ...defaults(catalog), gpu: "amd" }, "set.nvidia.cuda");
-  assert.match(amd.reason, /^Needs an NVIDIA GPU .*: you chose an AMD GPU under Hardware$/);
+  assert.match(amd.reason, /^Needs an NVIDIA GPU .*\(this setup: an AMD GPU\)$/);
   assert.equal(optionStatus(catalog, defaults(catalog), "set.nvidia.cuda").disabled, false);
-});
-
-test("ticking the container toolkit switches Docker on and says so; a default leaves the link", () => {
-  const off = { ...defaults(catalog), docker: false, set: { "nvidia.container_toolkit": false } };
-  assert.equal(toQuery(catalog, off), "docker=0&set.nvidia.container_toolkit=0");
-  const { state, note } = toggleSetting(catalog, off, "nvidia.container_toolkit", true);
-  assert.equal(state.docker, true);
-  assert.equal(note, "Switched on Docker: NVIDIA Container Toolkit needs it");
-  assert.equal(toQuery(catalog, state), ""); // back to config.yaml's default: nothing in the link
 });
 
 test("changing an earlier step unticks what no longer fits and lists it once", () => {
@@ -118,9 +110,7 @@ test("changing an earlier step unticks what no longer fits and lists it once", (
   assert.deepEqual(change(catalog, state, { heavy: true }).unticked, []);
 });
 
-test("Windows: three groups, its own toolsets and presets, the -Preset command", () => {
-  assert.deepEqual(steps({ ...defaults(catalog), os: "windows" }).map((s) => s.id), ["preset", "toolsets", "apps"]);
-  assert.equal(steps(defaults(catalog)).length, 6);
+test("Windows: its own toolsets and presets, the -Preset command", () => {
   assert.ok(presetsFor(catalog, "windows").length > 0);
   const w = { ...fromPreset(catalog, "ai-engineer"), os: "windows" };
   assert.match(command(catalog, w), /-Preset ai-engineer$/);
@@ -158,24 +148,6 @@ test("picking only the system is not a choice; anything in the command is (spec 
   assert.equal(hasChoices(catalog, fromPreset(catalog, "ai-engineer")), true);
 });
 
-test("each group's value is one short line", () => {
-  const s = { ...defaults(catalog), os: "fedora", gpu: "nvidia", machine: "laptop" };
-  assert.equal(summary(catalog, s, "preset"), "the installer asks");
-  assert.equal(summary(catalog, fromPreset(catalog, "ai-engineer"), "preset"), "AI engineer");
-  assert.equal(summary(catalog, s, "hardware"), "NVIDIA RTX/GTX 16 or newer · laptop");
-  assert.equal(summary(catalog, defaults(catalog), "hardware"), "the installer checks");
-  assert.match(summary(catalog, defaults(catalog), "apps"), /^\d+ apps$/);
-  const w = { ...defaults(catalog), os: "windows" };
-  assert.equal(summary(catalog, w, "apps"), `${catalog.windows.apps.length} apps`);
-  assert.equal(windowsApps(catalog, { ...w, wpersonas: ["python"] }).length, catalog.windows.apps.length + 2);
-});
-
-test("every setting has a plain name, and is in exactly one group (spec 0026)", () => {
-  const shown = ["use", "advanced"].flatMap((step) => settingGroups(catalog, step).flatMap(([, rows]) => rows));
-  assert.deepEqual(shown.map(([key]) => key).sort(), Object.keys(catalog.settings).sort());
-  for (const [key, name] of shown) assert.notEqual(name, key, `${key} needs a name in SETTINGS`);
-});
-
 test("the browser's own system is picked when it says so (spec 0026)", () => {
   assert.equal(systemOf("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"), "windows");
   assert.equal(systemOf("Mozilla/5.0 (X11; Fedora; Linux x86_64; rv:140.0)"), "fedora");
@@ -194,21 +166,6 @@ test("the page makes no outside requests and has no inline script or style (CSP:
   assert.ok(!/fetch\(\s*["']https?:/.test(js) && !/XMLHttpRequest|sendBeacon|WebSocket/.test(js));
 });
 
-test("the page has a no-JS fallback, both themes and reduced motion", () => {
-  assert.match(read("../../web/public/index.html"), /<noscript>[\s\S]*curl -fsSL https:\/\/dot\.kamal\.sh \| bash/);
-  const css = read("../../web/public/style.css");
-  assert.match(css, /prefers-color-scheme: light/);
-  assert.match(css, /prefers-reduced-motion: reduce/);
-});
-
-test("system, command, then the choices, none of them behind a closed section (spec 0026)", () => {
-  const html = read("../../web/public/index.html");
-  const at = (id) => html.indexOf(`id="${id}"`);
-  assert.ok(0 < at("system") && at("system") < at("cmd") && at("cmd") < at("groups") && at("groups") < at("pane"));
-  assert.ok(!/<details|<summary/.test(html));
-  assert.match(html, /id="cmd"[^>]*>curl -fsSL https:\/\/dot\.kamal\.sh \| bash</); // there before the script runs
-});
-
 test("app.js parses: a slip there would leave the page without its choices", () => {
   execFileSync(process.execPath, ["--check", fileURLToPath(new URL("../../web/public/app.js", import.meta.url))]);
 });
@@ -217,18 +174,135 @@ test("no click-only elements: every control is a native input or button", () => 
   assert.ok(!/el\("(div|span|li)"[^)]*onclick/.test(read("../../web/public/app.js")));
 });
 
-test("the sway window manager (spec 0016): off by default, in the link and summary, unknown names dropped", () => {
+test("the sway window manager (spec 0016): off by default, in the link, unknown names dropped", () => {
   assert.equal(defaults(catalog).wm, "none");
   const s = { ...defaults(catalog), wm: "sway" };
   assert.ok(toQuery(catalog, s).split("&").includes("wm=sway"));
   assert.equal(fromQuery(catalog, "wm=sway").wm, "sway");
   assert.equal(fromQuery(catalog, "wm=i3").wm, "none");
-  assert.match(summary(catalog, s, "use"), /sway/);
-  assert.equal(summary(catalog, defaults(catalog), "use").includes("sway"), false);
   assert.equal(command(catalog, s), 'curl -fsSL "https://dot.kamal.sh/?wm=sway" | bash');
 });
 
 test("a server or Windows never gets a window manager", () => {
   assert.equal(change(catalog, { ...defaults(catalog), wm: "sway" }, { role: "server" }).state.wm, "none");
   assert.equal(optionStatus(catalog, { ...defaults(catalog), os: "windows" }, "wm").disabled, true);
+});
+
+// --- the tool board (spec 0029) ---------------------------------------------------------------------
+const tile = (s, key) => board(catalog, s, tools).flatMap((z) => z.tools).find((t) => t.key === key);
+const tiles = (s) => board(catalog, s, tools).flatMap((z) => z.tools);
+
+test("each use gives its own link; not sure yet keeps the plain command", () => {
+  const linux = uses(catalog, defaults(catalog)).map(([v]) => v);
+  assert.deepEqual(linux, ["", "basics", "fullstack-developer", "ai-engineer", "devops-engineer", "minimal-server"]);
+  const link = (use) => toQuery(catalog, pickUse(catalog, defaults(catalog), use));
+  assert.equal(link(""), "");
+  assert.equal(link("basics"), "bundles=essentials");
+  assert.equal(link("ai-engineer"), "preset=ai-engineer");
+  for (const use of linux) assert.equal(useOf(catalog, fromQuery(catalog, link(use))), use);
+  const w = { ...defaults(catalog), os: "windows" };
+  assert.deepEqual(uses(catalog, w).map(([v]) => v), ["", "fullstack-developer", "ai-engineer", "devops-engineer"]);
+});
+
+test("a use the list leaves out still shows when a link holds it", () => {
+  const s = fromQuery(catalog, "preset=kamal&os=fedora&ram=16");
+  assert.equal(useOf(catalog, s), "kamal");
+  assert.ok(uses(catalog, s).some(([v]) => v === "kamal"));
+  assert.equal(toQuery(catalog, s), "preset=kamal&os=fedora&ram=16");
+});
+
+test("picking a use keeps the system; a use the new system lacks is let go", () => {
+  assert.equal(pickUse(catalog, { ...defaults(catalog), os: "fedora" }, "ai-engineer").os, "fedora");
+  const { state } = change(catalog, fromPreset(catalog, "minimal-server"), { os: "windows" });
+  assert.equal(state.preset, "");
+  assert.equal(command(catalog, state), "irm https://dot.kamal.sh | iex");
+});
+
+test("the board has every app once, in the same place whatever is chosen", () => {
+  const keys = (s) => tiles(s).map((t) => t.key);
+  const all = keys(defaults(catalog));
+  assert.equal(new Set(all).size, all.length);
+  for (const name of Object.keys(catalog.linux.apps)) assert.ok(all.includes(`app:${name}`), name);
+  assert.deepEqual(keys({ ...fromPreset(catalog, "minimal-server"), os: "fedora" }), all);
+});
+
+test("a click takes a tool off and puts it back", () => {
+  const off = hang(catalog, defaults(catalog), "app:brave", false).state;
+  assert.equal(toQuery(catalog, off), "apps=-brave");
+  assert.equal(tile(off, "app:brave").on, false);
+  assert.equal(toQuery(catalog, hang(catalog, off, "app:brave", true).state), "");
+  const node = hang(catalog, defaults(catalog), "toolset:node", true).state;
+  assert.equal(toQuery(catalog, node), "personas=node");
+  assert.equal(toQuery(catalog, hang(catalog, defaults(catalog), "option:sway", true).state), "wm=sway");
+  assert.equal(toQuery(catalog, hang(catalog, defaults(catalog), "option:docker", false).state), "docker=0");
+  assert.equal(toQuery(catalog, hang(catalog, defaults(catalog), "option:nvidia", false).state), "gpu=0");
+});
+
+test("a tool that needs something switched on switches it on, says so, and brings nothing else", () => {
+  const start = fromPreset(catalog, "fullstack-developer"); // heavy apps off
+  const [name] = Object.entries(catalog.linux.apps).find(([, a]) => a.when.includes("heavy") && a.when.includes("desktop") && !a.when.includes("persona"));
+  const before = on(start);
+  assert.ok(!before.includes(name));
+  assert.equal(tile(start, `app:${name}`).disabled, false);
+  const { state, note } = hang(catalog, start, `app:${name}`, true);
+  assert.equal(state.heavy, true);
+  assert.match(note, /heavy apps/i);
+  assert.deepEqual(on(state).sort(), [...before, name].sort());
+  const gpu = hang(catalog, fromQuery(catalog, "gpu=amd"), "app:nvtop", true).state;
+  assert.ok(on(gpu).includes("nvtop") && gpu.gpu === "" && gpu.driver);
+});
+
+test("a tool that can't run is an outline with a reason, and names no group that is gone", () => {
+  const t = tile({ ...defaults(catalog), os: "fedora" }, "app:timeshift");
+  assert.deepEqual([t.on, t.disabled, t.reason], [false, true, "Not available for Fedora"]);
+  for (const q of ["role=server", "gpu=amd&arch=arm64&machine=vm", "docker=0&heavy=0&os=fedora", "preset=kamal&ram=4"]) {
+    for (const x of tiles(fromQuery(catalog, q))) assert.doesNotMatch(`${x.reason} ${x.warning}`, /under (Options|Hardware|Apps)/);
+  }
+});
+
+test("Docker that a toolset needs can't be taken off, and says which one", () => {
+  const t = tile({ ...defaults(catalog), docker: false, personas: ["node"] }, "option:docker");
+  assert.deepEqual([t.on, t.disabled, t.reason], [true, true, "Needed by Node.js"]);
+});
+
+test("Windows: toolsets can be picked, its apps are shown but stay", () => {
+  const w = { ...defaults(catalog), os: "windows" };
+  const apps = tiles(w).filter((t) => t.key.startsWith("winget:"));
+  assert.equal(apps.length, windowsApps(catalog, w).length);
+  assert.ok(apps.every((t) => t.on && t.disabled));
+  const { state } = hang(catalog, w, "toolset:python", true);
+  assert.deepEqual(state.wpersonas, ["python"]);
+  assert.equal(windowsApps(catalog, state).length, catalog.windows.apps.length + 2);
+});
+
+test("whatever the board can't show is listed, so nothing in the command is hidden", () => {
+  assert.deepEqual(extras(catalog, defaults(catalog)), []);
+  assert.deepEqual(extras(catalog, fromPreset(catalog, "ai-engineer")), []);
+  const q = "os=fedora&gpu=nvidia&hybrid=1&machine=laptop&arch=amd64&ram=16&role=server&heavy=0&harden=standard&set.snapshots.keep.weekly=3&set.swap.enabled=0";
+  const text = extras(catalog, fromQuery(catalog, q)).join("; ");
+  for (const part of ["NVIDIA RTX", "two GPUs", "laptop", "x86-64", "16 GB", "server", "heavy apps off", "hardening: standard", "Weekly snapshots to keep: 3", "Swap: off"]) {
+    assert.ok(text.includes(part), part);
+  }
+});
+
+test("a tool without a title or icon still has a name and a letter", () => {
+  assert.deepEqual(info({ names: {}, icons: {} }, "app:new-tool"), { title: "New tool", letter: "N", icon: null });
+  assert.equal(info(tools, "app:obs-studio").title, "OBS Studio");
+  assert.ok(info(tools, "app:brave").icon.path && info(tools, "toolset:python").icon.hex);
+  for (const { icon } of Object.values(tools.names)) assert.ok(!icon || tools.icons[icon], icon);
+});
+
+test("the page has the board, the command in view, a no-JS fallback and reduced motion", () => {
+  const html = read("../../web/public/index.html");
+  const at = (id) => html.indexOf(`id="${id}"`);
+  assert.ok(0 < at("system") && at("system") < at("use") && at("use") < at("board") && at("board") < at("cmd"));
+  assert.match(html, /id="cmd"[^>]*>curl -fsSL https:\/\/dot\.kamal\.sh \| bash</); // there before the script runs
+  assert.match(html, /<noscript>[\s\S]*curl -fsSL https:\/\/dot\.kamal\.sh \| bash/);
+  assert.match(read("../../web/public/style.css"), /prefers-reduced-motion: reduce/);
+  for (const [, alt] of html.matchAll(/<img[^>]*alt="([^"]*)"/g)) assert.ok(alt.length > 10);
+});
+
+test("icons whose licence asks for credit are credited", () => {
+  const credits = read("../../web/public/credits.txt");
+  for (const name of ["GIMP", "Inkscape", "Git", "Neovim", "Ruby", "Deno", "Simple Icons", "Barlow", "JetBrains Mono"]) assert.ok(credits.includes(name), name);
 });

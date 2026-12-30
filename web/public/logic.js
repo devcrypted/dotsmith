@@ -1,4 +1,4 @@
-// Pure functions behind the page (specs 0015, 0026): no DOM, so `node --test` runs them.
+// Pure functions behind the page (specs 0015, 0029): no DOM, so `node --test` runs them.
 // The page's state is a setup link (spec 0014): only catalogue names and fixed values ever reach
 // it, so there is nothing to inject; the Worker and the installer check it again anyway.
 import { check, warnings } from "./rules.js";
@@ -9,58 +9,38 @@ const LINK_MAX = 2048;
 
 export const OSES = [["mint", "Linux Mint"], ["ubuntu", "Ubuntu"], ["debian", "Debian"], ["fedora", "Fedora"], ["windows", "Windows 11"]];
 export const GPUS = [
-  ["", "Let the installer check"], ["none", "No dedicated GPU"], ["nvidia", "NVIDIA RTX/GTX 16 or newer"],
+  ["none", "No dedicated GPU"], ["nvidia", "NVIDIA RTX/GTX 16 or newer"],
   ["nvidia-legacy", "NVIDIA GTX 10 or older"], ["amd", "AMD"], ["intel", "Intel Arc"],
 ];
-export const MACHINES = [["", "Let the installer check"], ["desktop", "Desktop"], ["laptop", "Laptop"], ["vm", "Virtual machine"]];
-export const ARCHES = [["", "Let the installer check"], ["amd64", "x86-64 (Intel, AMD)"], ["arm64", "ARM64"]];
-export const RAMS = [0, 4, 8, 16, 32, 64];
+export const MACHINES = [["desktop", "Desktop"], ["laptop", "Laptop"], ["vm", "Virtual machine"]];
+export const ARCHES = [["amd64", "x86-64 (Intel, AMD)"], ["arm64", "ARM64"]];
 const DISTRO = { mint: "linuxmint", ubuntu: "ubuntu", debian: "debian", fedora: "fedora" };
-// Where a fact is chosen, for the reasons; the system is always in view.
-const WHERE = { arch: " under Hardware", gpu: " under Hardware", virt: " under Hardware", hybrid: " under Hardware", laptop: " under Hardware", role: " under Options" };
 const SETTING_RULE = { "nvidia.flavor": "nvidia", "nvidia.cuda": "cuda", "nvidia.container_toolkit": "container_toolkit" };
-const OPTION_LABEL = { docker: "Docker", nvidia: "the NVIDIA driver" };
-const SETTING_LABEL = { "nvidia.container_toolkit": "NVIDIA Container Toolkit", "nvidia.cuda": "CUDA", "nvidia.flavor": "NVIDIA driver flavour" };
-
-const STEPS = [
-  ["preset", "Starting point"], ["toolsets", "Toolsets"], ["apps", "Apps"],
-  ["use", "Options"], ["hardware", "Hardware"], ["advanced", "Advanced"],
-];
-const WINDOWS_STEPS = ["preset", "toolsets", "apps"];
-
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+const USE_TITLE = { "fullstack-developer": "Web development", "ai-engineer": "AI", "devops-engineer": "DevOps", "minimal-server": "A server" };
+const USE_ORDER = Object.keys(USE_TITLE);
+// Presets that only a link opens: one person's own setup says nothing to a visitor.
+const UNLISTED = ["kamal"];
 export const presetTitle = (name) => capital(name).replaceAll("-", " ").replace(/^Ai\b/, "AI").replace(/^Devops/, "DevOps").replace(/^Fullstack/, "Full-stack");
 const TOOLSETS = { node: "Node.js", python: "Python", k8s: "Kubernetes", ai: "AI agents", azure: "Azure", devops: "DevOps extras" };
 export const toolsetTitle = (name) => TOOLSETS[name] ?? capital(name);
 
-/** Each setting's group and name in plain words; the first group is shown under Options. */
-export const SETTINGS = {
-  "shells.default": ["Shell", "Default shell"],
-  prompt: ["Shell", "Prompt"],
-  "snapshots.keep.hourly": ["Snapshots", "Hourly snapshots to keep"],
-  "snapshots.keep.daily": ["Snapshots", "Daily snapshots to keep"],
-  "snapshots.keep.weekly": ["Snapshots", "Weekly snapshots to keep"],
-  "snapshots.keep.monthly": ["Snapshots", "Monthly snapshots to keep"],
-  "snapshots.keep.boot": ["Snapshots", "Snapshots at startup to keep"],
-  "btrfs.balance": ["Disk and memory", "Tidy btrfs disks regularly"],
-  "swap.enabled": ["Disk and memory", "Swap"],
-  "swap.size": ["Disk and memory", "Swap size"],
-  "nvidia.flavor": ["NVIDIA", "Driver type"],
-  "nvidia.container_toolkit": ["NVIDIA", "Use the GPU in containers"],
-  "nvidia.cuda": ["NVIDIA", "CUDA"],
+/** Each setting in plain words, for a link that holds one. */
+const SETTINGS = {
+  "shells.default": "Default shell",
+  prompt: "Prompt",
+  "snapshots.keep.hourly": "Hourly snapshots to keep",
+  "snapshots.keep.daily": "Daily snapshots to keep",
+  "snapshots.keep.weekly": "Weekly snapshots to keep",
+  "snapshots.keep.monthly": "Monthly snapshots to keep",
+  "snapshots.keep.boot": "Snapshots at startup to keep",
+  "btrfs.balance": "Tidy btrfs disks regularly",
+  "swap.enabled": "Swap",
+  "swap.size": "Swap size",
+  "nvidia.flavor": "NVIDIA driver type",
+  "nvidia.container_toolkit": "Use the GPU in containers",
+  "nvidia.cuda": "CUDA",
 };
-const settingGroup = (key) => SETTINGS[key]?.[0] ?? "Other";
-
-/** [group, [[key, name], ...]] for the settings of one step ("use" has the shell, "advanced" the rest). */
-export function settingGroups(catalog, step) {
-  const groups = new Map();
-  for (const key of Object.keys(catalog.settings ?? {})) {
-    const group = settingGroup(key);
-    if ((group === "Shell") !== (step === "use")) continue;
-    groups.set(group, [...(groups.get(group) ?? []), [key, SETTINGS[key]?.[1] ?? key]]);
-  }
-  return [...groups];
-}
 
 export const defaults = (catalog) => ({
   os: "ubuntu",
@@ -225,9 +205,6 @@ export function shareUrl(catalog, s, base = BASE_URL) {
   return q ? `${base}/?${q}` : `${base}/`;
 }
 
-export const steps = (s) =>
-  STEPS.filter(([id]) => !isWindows(s) || WINDOWS_STEPS.includes(id)).map(([id, title]) => ({ id, title }));
-
 /** What the page knows about the machine; unknown facts never disable anything. */
 export function facts(s) {
   const f = { distro: DISTRO[s.os], family: family(s.os), role: s.role };
@@ -244,7 +221,7 @@ export function facts(s) {
 
 const onlyKnown = (rule, f) => ({ ...rule, requires: Object.fromEntries(Object.entries(rule.requires ?? {}).filter(([k]) => k in f)) });
 
-/** "Needs X: you chose Y under Hardware", one per unmet requirement; the decision is rules.js's. */
+/** "Needs X (this setup: Y)", one per unmet requirement; the decision is rules.js's. */
 function reasons(catalog, rule, s) {
   const words = catalog.rules;
   const f = facts(s);
@@ -253,17 +230,24 @@ function reasons(catalog, rule, s) {
   const label = (key, value) => words.labels[key]?.[value] ?? value;
   return Object.entries(scoped.requires)
     .filter(([key, allowed]) => !allowed.includes(f[key]))
-    .map(([key, allowed]) => `Needs ${allowed.map((a) => label(key, a)).join(" or ")}: you chose ${label(key, f[key])}${WHERE[key] ?? ""}`);
+    .map(([key, allowed]) => `Needs ${allowed.map((a) => label(key, a)).join(" or ")} (this setup: ${label(key, f[key])})`);
 }
 
 function warning(catalog, rule, s) {
   const f = facts(s);
   if (!f.ram_gb || !warnings(catalog.rules, rule, f).length) return "";
-  return `Works best with ${catalog.rules.warns.ram_gb.replace("{n}", rule.warns.ram_gb)} or more: you chose ${s.ram} GB under Hardware`;
+  return `Works best with ${catalog.rules.warns.ram_gb.replace("{n}", rule.warns.ram_gb)} or more (this setup: ${s.ram} GB)`;
 }
 
 const personaApps = (catalog, s) => new Set(known(s.personas, catalog.linux.personas).flatMap((p) => catalog.linux.personas[p].apps));
 const dockerOn = (catalog, s) => s.docker || known(s.personas, catalog.linux.personas).some((p) => catalog.linux.personas[p].docker);
+
+/** What an app may need switched on, how, and the words for it. */
+const SWITCH_ON = {
+  heavy: [{ heavy: true }, "heavy apps (large downloads, best with 8 GB of RAM)"],
+  docker: [{ docker: true }, "Docker"],
+  gpu: [{ driver: true, gpu: "" }, "the NVIDIA driver"],
+};
 
 /** Every app with whether it is on, and why not when it can't be. */
 export function appStatus(catalog, s) {
@@ -271,27 +255,22 @@ export function appStatus(catalog, s) {
   const listed = personaApps(catalog, s);
   const base = new Set([...known(s.bundles, bundles).flatMap((b) => bundles[b].apps), ...listed]);
   const holds = { desktop: s.role === "desktop", server: s.role === "server", heavy: s.heavy, docker: dockerOn(catalog, s), gpu: s.driver };
-  const whenWhy = {
-    desktop: "Needs a desktop: you chose a server under Options",
-    server: "Needs a server: you chose a desktop under Options",
-    heavy: "Needs heavy apps: switched off under Options",
-    docker: "Needs Docker: switched off under Options",
-    gpu: "Needs an NVIDIA GPU: you chose none under Hardware",
-  };
+  const whenWhy = { desktop: "Needs a desktop (this setup: a server)", server: "Needs a server (this setup: a desktop)" };
   const fam = family(s.os);
   const osName = OSES.find(([v]) => v === s.os)?.[1] ?? s.os;
   return Object.entries(catalog.linux.apps).map(([name, a]) => {
     let reason = "";
+    const needs = a.when.filter((w) => w in SWITCH_ON && !holds[w]); // picking the app switches these on
     if (a.when.includes("persona") && !listed.has(name)) {
       const by = Object.entries(catalog.linux.personas).filter(([, p]) => p.apps.includes(name)).map(([p]) => p);
       reason = `Comes with a toolset: ${by.map(toolsetTitle).join(", ")}`;
     } else if (a.families && !a.families.includes(fam)) {
       reason = `Not available for ${osName}`;
     } else {
-      reason = reasons(catalog, a, s)[0] ?? whenWhy[a.when.find((w) => w !== "persona" && !holds[w])] ?? "";
+      reason = reasons(catalog, a, s)[0] ?? whenWhy[a.when.find((w) => w in whenWhy && !holds[w])] ?? "";
     }
     const wanted = (base.has(name) || s.add.includes(name)) && !s.skip.includes(name);
-    return { name, about: a.about, category: a.category, base: base.has(name), disabled: Boolean(reason), reason, on: wanted && !reason, warning: warning(catalog, a, s) };
+    return { name, about: a.about, category: a.category, base: base.has(name), disabled: Boolean(reason), reason, needs, on: wanted && !reason && !needs.length, warning: warning(catalog, a, s) };
   });
 }
 
@@ -305,7 +284,7 @@ export function toggleApp(catalog, s, name, on) {
 /** An option ("harden", "docker", or "set.<key>") and whether the earlier steps allow it. */
 export function optionStatus(catalog, s, option) {
   if (option === "wm") {
-    const reason = isWindows(s) ? `Sway is for Linux: you chose ${label(OSES, s.os)}` : s.role === "server" ? "Needs a desktop: you chose a server under Options" : "";
+    const reason = isWindows(s) ? `Sway is for Linux (this setup: ${label(OSES, s.os)})` : s.role === "server" ? "Needs a desktop (this setup: a server)" : "";
     return { disabled: Boolean(reason), reason };
   }
   const ruleName = option.startsWith("set.") ? SETTING_RULE[option.slice(4)] : option;
@@ -318,28 +297,14 @@ export function optionStatus(catalog, s, option) {
   return { disabled: Boolean(reason), reason };
 }
 
-/** Change one advanced setting; one that `needs` another option switches it on and says so. */
-export function toggleSetting(catalog, s, key, value) {
-  const set = { ...s.set };
-  if (value === catalog.settings[key].default) delete set[key];
-  else set[key] = value;
-  let state = { ...s, set };
-  let note = "";
-  const rule = catalog.rules.options[SETTING_RULE[key]] ?? {};
-  if (value === true && (rule.needs ?? []).includes("docker") && !dockerOn(catalog, s)) {
-    state = { ...state, docker: true };
-    note = `Switched on ${OPTION_LABEL.docker}: ${SETTING_LABEL[key] ?? key} needs it`;
-  }
-  return { state, note };
-}
-
-/** Apply a change from an earlier step; apps it rules out are unticked for good and listed. */
+/** Apply a change of system, use or option; apps it rules out are taken off for good and listed. */
 export function change(catalog, s, patch) {
   const before = new Set(appStatus(catalog, s).filter((a) => a.on).map((a) => a.name));
   let state = { ...s, ...patch };
+  if (state.preset && !presetsFor(catalog, isWindows(state) ? "windows" : "linux").includes(state.preset)) state = { ...defaults(catalog), os: state.os };
   if (optionStatus(catalog, state, "wm").disabled) state = { ...state, wm: "none" };
   const after = appStatus(catalog, state);
-  const unticked = after.filter((a) => before.has(a.name) && a.disabled).map((a) => a.name);
+  const unticked = after.filter((a) => before.has(a.name) && !a.on).map((a) => a.name);
   state = { ...state, add: state.add.filter((n) => !unticked.includes(n)) };
   return { state, unticked };
 }
@@ -361,22 +326,117 @@ const label = (pairs, v) => pairs.find(([k]) => k === v)?.[1] ?? v;
 export const windowsApps = (catalog, s) =>
   [...new Set([...catalog.windows.apps, ...known(s.wpersonas, catalog.windows.personas).flatMap((p) => catalog.windows.personas[p].apps)])];
 
-/** The current value under a group's name. */
-export function summary(catalog, s, step) {
-  if (step === "preset") return s.preset ? `${presetTitle(s.preset)}${customized(catalog, s) ? ", changed" : ""}` : "the installer asks";
-  if (step === "hardware") {
-    const parts = [s.gpu && label(GPUS, s.gpu), s.hybrid && "two GPUs", s.machine && label(MACHINES, s.machine).toLowerCase(), s.arch, s.ram && `${s.ram} GB`].filter(Boolean);
-    return parts.length ? parts.join(" · ") : "the installer checks";
+// --- what the computer is for -----------------------------------------------------------------------
+
+const BASICS = ["essentials"];
+
+/** The use the state stands for: a preset, "basics", or "" (the installer asks). */
+export function useOf(catalog, s) {
+  if (s.preset) return s.preset;
+  return !isWindows(s) && same(s.bundles, BASICS) ? "basics" : "";
+}
+
+/** [value, title] of each use for this system. An unlisted one shows only when a link chose it. */
+export function uses(catalog, s) {
+  const names = presetsFor(catalog, isWindows(s) ? "windows" : "linux").filter((n) => !UNLISTED.includes(n) || n === s.preset);
+  const place = (n) => (USE_ORDER.includes(n) ? USE_ORDER.indexOf(n) : USE_ORDER.length);
+  names.sort((a, b) => place(a) - place(b));
+  return [["", "Not sure yet"], ...(isWindows(s) ? [] : [["basics", "The basics"]]), ...names.map((n) => [n, USE_TITLE[n] ?? presetTitle(n)])];
+}
+
+export function pickUse(catalog, s, use) {
+  const state = fromPreset(catalog, use === "basics" ? "" : use, s);
+  return use === "basics" ? { ...state, bundles: [...BASICS] } : state;
+}
+
+// --- the board (spec 0029) --------------------------------------------------------------------------
+
+const idOf = (key) => (/^(app|winget|option):/.test(key) ? key.slice(key.indexOf(":") + 1) : key);
+
+/** A tool's title and icon from tools.json; one that isn't there gets its own name and a letter. */
+export function info(tools, key) {
+  const id = idOf(key);
+  const found = Object.hasOwn(tools.names, id) ? tools.names[id] : null;
+  const own = key.startsWith("winget:") ? id.split(".").pop() : id.replace(/^toolset:/, "").replaceAll("-", " ");
+  const title = found?.title ?? capital(own);
+  return { title, letter: title.charAt(0).toUpperCase(), icon: tools.icons[found?.icon] ?? null };
+}
+
+/** Zones of tools. Each tool keeps its place whatever is chosen, so taking one off leaves its outline. */
+export function board(catalog, s, tools) {
+  const make = (key, on, about, more = {}) => ({ key, ...info(tools, key), on, about, disabled: false, reason: "", warning: "", ...more });
+  if (isWindows(s)) {
+    return [
+      { id: "toolsets", title: "Toolsets", tools: Object.entries(catalog.windows.personas).map(([n, p]) => make(`toolset:${n}`, s.wpersonas.includes(n), p.about)) },
+      { id: "apps", title: "Apps", tools: windowsApps(catalog, s).map((id) => make(`winget:${id}`, true, id, { disabled: true })) },
+    ];
   }
-  if (step === "use") return [s.role, s.docker && "Docker", s.heavy && "heavy apps", s.harden !== "none" && `hardening ${s.harden}`, s.wm !== "none" && s.wm, s.set["shells.default"]].filter(Boolean).join(" · ");
-  if (step === "toolsets") {
-    const chosen = isWindows(s) ? s.wpersonas : s.personas;
-    return chosen.length ? chosen.map(toolsetTitle).join(", ") : "none";
+  const personas = Object.entries(catalog.linux.personas);
+  const by = personas.filter(([n, p]) => p.docker && s.personas.includes(n)).map(([n]) => toolsetTitle(n));
+  const option = (key, rule, on, about) => {
+    const { disabled, reason } = optionStatus(catalog, s, rule);
+    return make(key, on && !disabled, about, { disabled, reason });
+  };
+  const docker = option("option:docker", "docker", dockerOn(catalog, s), "Docker Engine and Compose");
+  const apps = appStatus(catalog, s);
+  return [
+    {
+      id: "toolsets", title: "Toolsets", tools: [
+        ...personas.map(([n, p]) => make(`toolset:${n}`, s.personas.includes(n), p.about)),
+        by.length && !docker.disabled ? { ...docker, disabled: true, reason: `Needed by ${by.join(", ")}` } : docker,
+      ],
+    },
+    ...Object.entries(catalog.categories).map(([id, title]) => ({
+      id, title, tools: apps.filter((a) => a.category === id).map((a) => make(`app:${a.name}`, a.on, a.about, { disabled: a.disabled, reason: a.reason, warning: a.warning })),
+    })).filter((z) => z.tools.length),
+    {
+      id: "desktop", title: "Desktop and drivers", tools: [
+        option("option:sway", "wm", s.wm === "sway", "Tiling windows, added beside your desktop"),
+        option("option:nvidia", "nvidia", s.driver, "Installed only when the computer has an NVIDIA card"),
+      ],
+    },
+  ];
+}
+
+/** Put a tool on the board or take it off. What it needs is switched on, and brings no other app. */
+export function hang(catalog, s, key, on) {
+  const id = idOf(key);
+  const flip = (names, name) => (on ? [...names.filter((n) => n !== name), name] : names.filter((n) => n !== name));
+  const patch = (p) => {
+    const { state, unticked } = change(catalog, s, p);
+    return { state, note: unticked.length ? `Also off the board: ${unticked.join(", ")}.` : "" };
+  };
+  if (key.startsWith("toolset:")) {
+    const list = isWindows(s) ? "wpersonas" : "personas";
+    return patch({ [list]: flip(s[list], id.slice("toolset:".length)) });
   }
-  if (step === "apps") {
-    const n = isWindows(s) ? windowsApps(catalog, s).length : appStatus(catalog, s).filter((a) => a.on).length;
-    return `${n} apps`;
+  if (key === "option:docker") return patch({ docker: on });
+  if (key === "option:sway") return patch({ wm: on ? "sway" : "none" });
+  if (key === "option:nvidia") return patch({ driver: on, gpu: "" });
+  const needs = on ? (appStatus(catalog, s).find((a) => a.name === id)?.needs ?? []) : [];
+  if (!needs.length) return { state: toggleApp(catalog, s, id, on), note: "" };
+  const before = new Set(appStatus(catalog, s).filter((a) => a.on).map((a) => a.name));
+  let state = toggleApp(catalog, Object.assign({ ...s }, ...needs.map((n) => SWITCH_ON[n][0])), id, true);
+  for (const a of appStatus(catalog, state)) {
+    if (a.on && a.name !== id && !before.has(a.name)) state = toggleApp(catalog, state, a.name, false);
   }
-  const changed = Object.keys(s.set).filter((key) => settingGroup(key) !== "Shell").length;
-  return changed ? `${changed} changed` : "defaults";
+  return { state, note: `Also switched on: ${needs.map((n) => SWITCH_ON[n][1]).join(" and ")}.` };
+}
+
+/** What the command holds that the board can't show, in plain words. */
+export function extras(catalog, s) {
+  if (isWindows(s)) return [];
+  const from = baseline(catalog, s);
+  const value = (v) => (v === true ? "on" : v === false ? "off" : v);
+  return [
+    s.gpu && label(GPUS, s.gpu),
+    s.hybrid && "two GPUs",
+    s.machine && label(MACHINES, s.machine).toLowerCase(),
+    s.arch && label(ARCHES, s.arch),
+    s.ram && `${s.ram} GB of RAM`,
+    s.role !== from.role && `set up as a ${s.role}`,
+    s.heavy !== from.heavy && `heavy apps ${value(s.heavy)}`,
+    s.harden !== from.harden && `hardening: ${s.harden}`,
+    ...Object.entries(s.set).map(([key, v]) => `${SETTINGS[key] ?? key}: ${value(v)}`),
+  ].filter(Boolean);
 }
