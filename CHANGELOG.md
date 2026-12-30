@@ -3,6 +3,13 @@
 What changed for users, newest first. A new version here and in `pyproject.toml` releases the package,
 the website and the GitHub release together ([how](docs/managing.md#releasing)).
 
+## 0.5.1
+
+- **A setup link installs exactly what its board shows.** Leaving out or adding one app no longer changes the others
+  a preset leaves out.
+- After a setup link with choices, the installer asks only what the page doesn't show. The page lists those questions.
+- The website: an icon for every tool, a command panel that is easier to notice, calmer text.
+
 ## 0.5.0
 
 - **The website shows what you get:** pick your system and what the computer is for, and every tool appears on a

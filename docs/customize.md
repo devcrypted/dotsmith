@@ -135,10 +135,11 @@ A setup is one link: open it in a browser to see its tools on the board and chan
 | `preset`, `role`, `harden`, `wm` | a preset name; `desktop`/`server`; `none`/`standard`/`aggressive`; `none`/`sway` |
 | `gpu`, `docker`, `heavy` | `0`/`1` (for `gpu` also a GPU type: `nvidia`, `nvidia-legacy`, `amd`, `intel`, `none`) |
 | `personas`, `bundles` | names, comma-separated, or `none` |
-| `apps` | `+name` adds, `-name` leaves out, e.g. `apps=+vlc,-zed` |
+| `apps` | `+name` adds, `-name` leaves out, on top of the preset's own list, e.g. `apps=+vlc,-zed` |
 | `os`, `hybrid`, `arch`, `machine` | the hardware the link was made for; this machine's own wins, and the run says what differed |
 | `set.<setting>` | `snapshots.keep.*`, `btrfs.balance`, `swap.enabled`, `swap.size`, `nvidia.flavor`, `nvidia.container_toolkit`, `nvidia.cuda`, `shells.default`, `prompt` |
 
 A link can't set anything else: no user details, sudo, repos, URLs, paths or free text, and any
-other character stops it before anything runs. Its settings are kept in
+other character stops it before anything runs. After a link with choices the installer asks only what its page
+doesn't show, such as your name and email. Its settings are kept in
 `~/.config/dotsmith/profile.yaml`; flags you type still win (`--link QUERY` passes one by hand).

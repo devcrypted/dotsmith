@@ -60,6 +60,9 @@ in the public `config.yaml`:
 A preset (`--preset NAME`, see [docs/customize.md](customize.md#presets)) answers some of these in advance; those are
 not asked again, and `profile.yaml` keeps `preset:` plus only the answers that differ from it.
 
+After a [setup link](customize.md#setup-links) with choices, everything its page showed is settled too: role, personas,
+bundles, NVIDIA driver, Docker, heavy apps and window manager. What the link leaves out takes the default above.
+
 `./install.sh setup` asks again with the saved answers as defaults. When a newer version of
 this repo adds a question, the next run asks only that one and keeps the other answers. Flags answer
 without asking and are saved too: `--role desktop|server`, `--persona node,k8s` (`none` clears), `--gpu`/`--no-gpu`,
