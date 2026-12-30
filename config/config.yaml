@@ -415,6 +415,36 @@ cinnamon:
     - gpaste-2 # for gpaste-reloaded
     - gir1.2-gpaste-2
 
+# GNOME defaults (spec 0028): used on a desktop with GNOME Shell whose profile says yes (`--gnome`). The settings
+# and shortcuts are in config/desktop/gnome/dconf.ini; only ones the user never changed are written.
+gnome:
+  enabled: true
+  # From extensions.gnome.org: the ID, then IDs that do the same job (when one is there, this is not installed).
+  extensions:
+    dash-to-dock@micxgx.gmail.com: [ubuntu-dock@ubuntu.com] # Mac-like dock
+    appindicatorsupport@rgcjonas.gmail.com: [ubuntu-appindicators@ubuntu.com] # tray icons
+    clipboard-indicator@tudmotu.com: [] # clipboard history
+    user-theme@gnome-shell-extensions.gcampax.github.com: [] # lets Tweaks switch the shell theme
+  # Off unless you list them in your own config.yaml (docs/customize.md#gnome), e.g. Claude and Codex usage.
+  optional_extensions: []
+  packages:
+    - {apt: dconf-cli, dnf: dconf}
+    - gnome-tweaks # switches themes
+  themes: # to choose from in Tweaks; one a release doesn't package is left out
+    - {apt: yaru-theme-gtk, dnf: yaru-theme}
+    - {apt: yaru-theme-gnome-shell, dnf: ""} # in yaru-theme on Fedora
+    - {apt: yaru-theme-icon, dnf: ""} # in yaru-theme on Fedora
+    - arc-theme
+    - {apt: "", dnf: adw-gtk3-theme}
+    - {apt: orchis-gtk-theme, dnf: ""}
+    - {apt: materia-gtk-theme, dnf: ""}
+    - {apt: numix-gtk-theme, dnf: ""}
+    - papirus-icon-theme
+    - {apt: numix-icon-theme-circle, dnf: ""}
+    - breeze-icon-theme
+    - {apt: elementary-xfce-icon-theme, dnf: elementary-icon-theme}
+    - {apt: bibata-cursor-theme, dnf: bibata-cursor-themes}
+
 # The sway tiling window manager (spec 0016). Set up only on a desktop whose profile says
 # `wm: sway` (`--wm sway`); `enabled: false` here (or in config.local.yaml) vetoes it.
 # Its config comes from config/modules/sway/ (sway, waybar, wofi, mako, swaylock); pick the sway session

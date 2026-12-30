@@ -109,6 +109,21 @@ containers & cloud, communication, productivity & notes, media & graphics, syste
 for browsing on [dot.kamal.sh](https://dot.kamal.sh). Add single apps with `dotsmith add vlc` or
 `--add-apps vlc,slack`; leave one out with `--skip-apps`. The list: `apps` in config.yaml.
 
+## GNOME
+
+`gnome:` in config.yaml lists the extensions and themes ([what you get](features.md#gnome)). To show your Claude and
+Codex usage in the top bar, add this to your own `config.yaml` and run `dotsmith apply`:
+
+```yaml
+gnome:
+  optional_extensions:
+    - claude-quota@andrearicchi.com
+    - codex-usage-indicator@stone.dev
+```
+
+Both are third-party extensions, not from Anthropic or OpenAI. They read the login saved by Claude Code or Codex
+and ask that company's server for your usage. `gnome: {enabled: false}` or `--no-gnome` turns the whole setup off.
+
 ## Setup links
 
 A setup is one link: open it in a browser to see the choices, or install them with

@@ -27,6 +27,7 @@ PATHS = {
     "skills_dir": "config/skills",
     "etc_dir": "config/etc",
     "cinnamon_dir": "config/desktop/cinnamon",
+    "gnome_dir": "config/desktop/gnome",
     "data_dir": "config/data",
     "windows_data_dir": "config/windows",
     "user_dir": "user",

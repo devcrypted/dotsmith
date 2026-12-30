@@ -11,6 +11,7 @@ from dotsmith.tasks.docker import Docker
 from dotsmith.tasks.dots import Dots
 from dotsmith.tasks.fonts import Fonts
 from dotsmith.tasks.git import Git
+from dotsmith.tasks.gnome import Gnome
 from dotsmith.tasks.harden import Harden
 from dotsmith.tasks.hooks import Hooks
 from dotsmith.tasks.links import Links
@@ -48,6 +49,7 @@ TASKS: tuple[Task, ...] = (
     Snapshots(),  # after apps: configures the snapshot tool they installed
     Seeds(),  # after apps: a seed describes an installed app's first run
     Cinnamon(),  # after apps: the panel's favorites and shortcuts point at them
+    Gnome(),  # after apps: its shortcuts open them
     Sway(),  # its packages come via `packages`, its config via `links`
     Docker(),
     Nvidia(),  # after docker: the container toolkit registers itself with Docker

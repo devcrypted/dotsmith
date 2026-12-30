@@ -78,7 +78,7 @@ def test_task_selection():
     assert _select(only=["links", "git"]) == ["links", "git"]
     assert "nvidia" not in _select(no_once=True)
     assert "nvidia" in _select(no_once=True, rerun=["nvidia"])
-    once = ("upgrade", "snapshots", "cinnamon", "nvidia", "ssh", "harden")
+    once = ("upgrade", "snapshots", "cinnamon", "gnome", "nvidia", "ssh", "harden")
     assert all(t in once for t in _select(once_only=True))
     with pytest.raises(ConfigError, match="unknown task 'nope'"):
         _select(skip=["nope"])

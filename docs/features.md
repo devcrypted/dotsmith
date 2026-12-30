@@ -25,6 +25,7 @@ They run again when their config section changes or with `--rerun <task>`.
 | `snapshots` | one-time | Sets up whichever snapshot tool `apps` installed: Timeshift on the Debian family, Snapper (+ Btrfs Assistant on desktops) on Fedora, whose default subvolume names Timeshift's btrfs mode can't use. `snapshots.keep` (default: 2 weekly, 1 monthly) becomes Timeshift's schedule and counts, or Snapper's timeline limits with its timeline and cleanup timers on. `snapshots.exclude` goes into Timeshift's exclude list, which only rsync mode (ext4) uses; on btrfs the `btrfs` task keeps those folders out. With no Timeshift config yet it writes one for the root device. Runs again when `snapshots` changes or a snapshot tool gets installed. |
 | `seeds` | always | Copies each file in `config/seed/<name>/` (named in `seeds`, or by an app's `seed`) to the same path in `$HOME` only where nothing exists yet, for apps that rewrite their own settings such as Brave. An existing file is never touched. |
 | `cinnamon` | one-time | Only on a Linux Mint Cinnamon desktop whose profile said yes to the saved desktop look. Downloads the `cinnamon.applets` and `cinnamon.themes` from [Cinnamon Spices](https://cinnamon-spices.linuxmint.com), installs `cinnamon.packages`, copies the saved applet settings in `config/desktop/cinnamon/spices/` and loads `config/desktop/cinnamon/dconf.ini` (panels, themes, shortcuts, gestures, Nemo). Runs again when either changes; `dotsmith/scripts/mint/cinnamon-capture.sh` saves the current desktop into the repo. |
+| `gnome` | one-time | On a desktop with GNOME Shell (not WSL) whose profile says yes. Installs the `gnome.extensions` from [extensions.gnome.org](https://extensions.gnome.org) in the version made for this GNOME (one without such a version is skipped with a note), and applies `config/desktop/gnome/dconf.ini`: [dock, shortcuts, defaults](#gnome). Only settings you never changed are set; your extensions and shortcuts stay. The themes in `gnome.themes` that your distribution packages are installed by `packages`. Runs again when this data changes. |
 | `sway` | every run | Only on a desktop whose profile says `wm: sway` (not WSL). Asks the `packages` task for the `sway.packages` in `config.yaml` (sway, waybar, wofi, swaylock, swayidle, mako, grim, slurp, brightnessctl, playerctl, cliphist, pavucontrol, mate-polkit for password prompts, the wlr and gtk portals for screen sharing and file pickers); the config in `config/modules/sway/` (sway with Super as the modifier, waybar, wofi, mako, swaylock, a wallpaper, all in Catppuccin Mocha) is linked by `links`. Your own settings go in `~/.config/sway/config.d/`, which is read last. Sway installs beside the current desktop: pick its session at the login screen. Change nothing itself, so a second run plans nothing. |
 | `docker` | always | Installs Docker Engine (with buildx and compose) from download.docker.com (apt or dnf repo; on Fedora it also enables the service) unless a `docker` CLI already exists. Podman's `podman-docker` wrapper doesn't count: the plan shows it replaced, and it is removed before Docker installs (the two conflict). If the existing Docker lacks buildx, installs the matching package. Adds you to the `docker` group. Never in a container (see [Hardware](#hardware-and-compatibility)). |
 | `nvidia` | one-time | When the profile says yes to the GPU and the machine has an NVIDIA GPU (not WSL or a container): installs the driver its generation can load. `nvidia.flavor: auto` (default) takes the open driver for GTX 16/RTX and newer and the proprietary 580 branch for GTX 10 and older (`nvidia.legacy`); older GPUs get none, with a note. Through `ubuntu-drivers` on Ubuntu/Mint, the CUDA repo on Debian, RPM Fusion's akmods on Fedora. With Secure Boot on, the module-signing key is prepared and queued with `mokutil`, and the next boot asks to enroll it. Hybrid laptops get `switcheroo-control` and PRIME on-demand, so the built-in GPU drives the display. Also installs `nvidia-container-toolkit` registered with Docker when Docker is installed. |
@@ -52,6 +53,7 @@ in the public `config.yaml`:
 | Heavy apps? | yes on a desktop with 8 GB+ RAM, no on a server | `when: [heavy]` apps. |
 | Debloat and harden? | `standard`; only asked on Linux Mint (elsewhere `none`) | `standard`, `aggressive` or `none` for the `harden` task. |
 | Apply the saved Cinnamon desktop? | yes; only asked on a Linux Mint Cinnamon desktop (elsewhere no) | The `cinnamon` task. No leaves the desktop exactly as it is. |
+| Set up GNOME (dock, shortcuts, themes)? | yes; only asked on a GNOME desktop (elsewhere no) | The `gnome` task. No leaves the desktop exactly as it is. |
 | Set up a tiling window manager? | `none`; only asked on a desktop (elsewhere `none`) | `sway` for the `sway` task; `none` sets nothing up. |
 | Give your AI assistants the dotsmith skill? | yes; only asked when an AI tool is found (`--ai-skill` / `--no-ai-skill`) | The `skill` task ([AI assistants](usage.md#ai-assistants)). |
 
@@ -61,7 +63,7 @@ not asked again, and `profile.yaml` keeps `preset:` plus only the answers that d
 `./install.sh setup` asks again with the saved answers as defaults. When a newer version of
 this repo adds a question, the next run asks only that one and keeps the other answers. Flags answer
 without asking and are saved too: `--role desktop|server`, `--persona node,k8s` (`none` clears), `--gpu`/`--no-gpu`,
-`--docker`/`--no-docker`, `--heavy`/`--no-heavy`, `--skip-apps jan,zed` (leave those `apps` out; not a question, `none` clears), `--harden none|standard|aggressive`, `--cinnamon`/`--no-cinnamon`, `--wm none|sway`, and `-y` to take the detected
+`--docker`/`--no-docker`, `--heavy`/`--no-heavy`, `--skip-apps jan,zed` (leave those `apps` out; not a question, `none` clears), `--harden none|standard|aggressive`, `--cinnamon`/`--no-cinnamon`, `--gnome`/`--no-gnome`, `--wm none|sway`, and `-y` to take the detected
 defaults for anything not given. Without a terminal (CI, cloud-init) the detected
 defaults are used and saved. `config.yaml` can still veto: `docker.enabled: false` or
 `nvidia.enabled: false` wins over a profile that says yes.
@@ -156,6 +158,38 @@ snapshots stay small. A monthly balance gives back space btrfs keeps allocated i
 half-empty chunks. `dots plan` lists each folder it will move; take a snapshot
 afterwards, because older snapshots still hold the old data until they expire or are
 deleted. Settings and per-machine switches: `snapshots` and `btrfs` in `config.yaml`.
+
+## GNOME
+
+On a GNOME desktop the `gnome` task adds a Mac-like dock that hides when a window needs the space, tray icons,
+clipboard history and User Themes. Log out and in once to start them. The shortcuts:
+
+| Keys | Opens |
+| --- | --- |
+| Super+E | Files |
+| Super+Enter, Ctrl+Alt+T | Ghostty |
+| Super+B | Brave |
+| Super+V | Clipboard history (notifications stay on Super+M). It also keeps passwords you copy; clear them there |
+| Super+Shift+S | Screenshot |
+| Super+D | Show the desktop |
+| Alt+Tab | Switch windows, not apps (Super+Tab switches apps) |
+
+It also sets window buttons, centred new windows, the weekday, battery percentage, tap to click, folders first in
+file dialogs, Papirus icons and the Bibata cursor. A setting you changed yourself, or a shortcut you already use,
+is left alone.
+
+**Themes:** open GNOME Tweaks → *Appearance* to switch. Which ones you get depends on what your distribution
+packages.
+
+| Kind | Fedora | Also on Ubuntu or Debian, where packaged |
+| --- | --- | --- |
+| Apps and shell | Yaru (10 colours), Arc, adw-gtk3 (apps only) | Orchis, Materia, Numix |
+| Icons | Papirus, Yaru, Breeze, elementary | Numix Circle |
+| Cursor | Bibata | |
+
+Newer GNOME apps such as Files and Settings ignore app themes; icons and cursor still change there.
+
+**Claude and Codex usage in the top bar** is off by default; turn it on [in your config](customize.md#gnome).
 
 ## Linux Mint (Cinnamon)
 

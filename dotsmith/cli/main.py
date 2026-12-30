@@ -7,6 +7,7 @@ import argparse
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import traceback
@@ -265,6 +266,11 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
         "--cinnamon",
         action=argparse.BooleanOptionalAction,
         help="Linux Mint Cinnamon: apply the saved desktop look (config/desktop/cinnamon/)",
+    )
+    prof.add_argument(
+        "--gnome",
+        action=argparse.BooleanOptionalAction,
+        help="GNOME: dock, shortcuts, defaults and themes (config/desktop/gnome/; spec 0028)",
     )
     prof.add_argument(
         "--wm",
@@ -908,6 +914,8 @@ class Runner:
                 extras.append("harden" if p.harden == "standard" else "harden:aggressive")
             if p.cinnamon and ctx.facts.distro_id == "linuxmint":
                 extras.append("cinnamon")
+            if p.gnome and ctx.config.gnome.enabled and shutil.which("gnome-shell"):
+                extras.append("gnome")
             if p.wm != "none":
                 extras.append(p.wm)
             self._say(

@@ -35,6 +35,7 @@ COMMENTS = {
     "heavy": "apps marked `when: [heavy]` in config.yaml",
     "harden": "none | standard | aggressive: dotsmith/scripts/mint/harden.sh (Linux Mint only)",
     "cinnamon": "apply the saved Cinnamon desktop look in config/desktop/cinnamon/",
+    "gnome": "GNOME dock, shortcuts, defaults and themes (config/desktop/gnome/)",
     "wm": "none | sway: set up the sway tiling window manager beside the desktop",
     "personas": "toolsets from `personas` in config.yaml",
     "skip_apps": "apps from config.yaml this machine doesn't want",
@@ -52,6 +53,7 @@ class Hardware:
     desktop: bool  # a graphical session or display manager exists
     gpu: str  # NVIDIA GPU name, "" when there is none
     cinnamon: bool = False  # the Cinnamon desktop is installed
+    gnome: bool = False  # GNOME Shell is installed
 
     @classmethod
     def probe(cls, facts: Facts) -> Hardware:
@@ -61,6 +63,7 @@ class Hardware:
             desktop=system.has_desktop(),
             gpu=system.gpu_name() if facts.nvidia_gpu else "",
             cinnamon=shutil.which("cinnamon") is not None,
+            gnome=shutil.which("gnome-shell") is not None,
         )
 
     def describe(self, facts: Facts) -> str:
@@ -86,6 +89,7 @@ def defaults(facts: Facts, hw: Hardware, role: str | None = None) -> Profile:
         heavy=desktop and hw.ram_gb >= 8,
         harden="standard" if facts.distro_id == MINT and not facts.wsl else "none",
         cinnamon=desktop and _mint_cinnamon(facts, hw),
+        gnome=desktop and hw.gnome and not facts.wsl,
     )
 
 
@@ -242,6 +246,18 @@ def onboard(
                 "gestures from config/desktop/cinnamon/)? It replaces this desktop's current look.",
                 cinnamon,
             )
+    if role != "desktop" or facts.wsl or not hw.gnome:
+        gnome = False
+    elif "gnome" in given:
+        gnome = given["gnome"]
+    else:
+        gnome = default("gnome", True)
+        if ask := asking("gnome"):
+            gnome = ask.yes(
+                "Set up GNOME (dock, tray icons, clipboard history, shortcuts, themes to choose from)? "
+                "Settings you changed yourself stay.",
+                gnome,
+            )
     if role != "desktop" or facts.wsl:
         wm = "none"  # a window manager needs a desktop session
     elif "wm" in given:
@@ -284,6 +300,7 @@ def onboard(
         heavy=bool(heavy),
         harden=harden,  # type: ignore[arg-type]
         cinnamon=bool(cinnamon),
+        gnome=bool(gnome),
         wm=wm,  # type: ignore[arg-type]
         personas=tuple(personas),
         skip_apps=skip_apps,

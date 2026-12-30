@@ -23,6 +23,7 @@ CONFIG_KEYS = frozenset(
     [
         *("packages", "tools", "apps", "personas", "modules", "aliases", "env", "path", "fonts"),
         *("shells", "prompt", "docker", "nvidia", "apt_repos", "dnf_repos", "seeds", "cinnamon", "harden"),
+        "gnome",
     ]
 )
 META_KEYS = frozenset({"about", "os", "profile", "windows"})
