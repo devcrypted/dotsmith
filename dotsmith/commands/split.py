@@ -151,7 +151,7 @@ def split(
     failed = ""
     if origin:
         try:
-            r._git(repo, "push", "--quiet", "origin", f"HEAD:refs/heads/{BRANCH}")
+            r.push_out(repo, f"HEAD:refs/heads/{BRANCH}")
         except r.RepoError as exc:
             failed = str(exc)
             if "workflow" in failed:

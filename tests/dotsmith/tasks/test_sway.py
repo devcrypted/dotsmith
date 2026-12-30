@@ -160,6 +160,7 @@ def test_the_session_reaches_portals_and_can_ask_for_a_password():
     system, own = "include /etc/sway/config.d/*", "include ~/.config/sway/config.d/*"
     assert system in text and text.index(system) < text.index(own)
     assert re.search(r"^exec \S*polkit\S*agent", text, re.M)
+    assert re.search(r"^exec systemctl --user start oo7-daemon", text, re.M)  # as gnome-session does
 
 
 def test_every_program_the_bar_opens_on_click_is_installed():
@@ -175,3 +176,10 @@ def test_no_personal_data_in_the_sway_files():
     for path in (layout.modules_dir(REPO) / "sway").rglob("*"):
         if path.is_file() and path.suffix != ".jpg":
             assert not re.search(r"[\w.]+@[\w-]+\.\w+", path.read_text()), path
+
+
+def test_files_do_not_take_a_key_from_sways_own_defaults():
+    text = (layout.modules_dir(REPO) / "sway/.config/sway/config").read_text()
+    assert "bindsym $mod+e layout toggle split\n" in text
+    assert "bindsym $mod+n exec xdg-open ~\n" in text
+    assert "$mod+t " not in text

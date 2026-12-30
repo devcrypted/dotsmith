@@ -170,3 +170,110 @@ def test_the_checks_find_pre_commit_in_local_bin_without_it_on_path(tmp_path, mo
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("PATH", "/usr/bin:/bin")
     assert dotrepo._run_hooks(["pre-commit", "run"], tmp_path) == (0, "found-it")
+
+
+# --- pushing with whichever login works (spec 0033) -------------------------------------
+
+NO_LOGIN = "fatal: could not read Username for 'https://github.com': terminal prompts disabled"
+NO_KEY = "git@github.com: Permission denied (publickey)."
+
+
+@pytest.fixture
+def remote(monkeypatch, tmp_path):
+    """A pretend GitHub: ``answers`` holds what each way says, "" for success."""
+
+    class Remote:
+        url, answers, tried = "https://github.com/ada/dots.git", {}, []
+
+    def fake(repo, *argv, env=None, **_):
+        text = " ".join(argv)
+        way = "ssh" if "git@github.com:ada/dots.git" in text else "https" if env else "gh"
+        Remote.tried.append(way)
+        if message := Remote.answers.get(way, ""):
+            raise dotrepo.RepoError(message)
+        return ""
+
+    Remote.tried = []
+    monkeypatch.setattr(dotrepo, "_git", fake)
+    monkeypatch.setattr(dotrepo, "_remote", lambda repo, name: Remote.url)
+    monkeypatch.setattr(dotrepo.shutil, "which", lambda name: name)
+    return Remote
+
+
+@pytest.mark.parametrize(
+    ("answers", "tried", "used"),
+    [
+        ({}, ["gh"], "the GitHub CLI"),
+        ({"gh": NO_LOGIN}, ["gh", "ssh"], "your SSH key"),
+        ({"gh": NO_LOGIN, "ssh": NO_KEY}, ["gh", "ssh", "https"], "git's own login"),
+    ],
+)
+def test_push_uses_the_first_login_that_works(remote, tmp_path, answers, tried, used):
+    remote.answers = answers
+    assert dotrepo.push_out(tmp_path, "HEAD") == used
+    assert remote.tried == tried
+
+
+def test_push_without_the_github_cli_starts_with_the_key(remote, tmp_path, monkeypatch):
+    monkeypatch.setattr(dotrepo.shutil, "which", lambda name: None)
+    dotrepo.push_out(tmp_path, "HEAD")
+    assert remote.tried == ["ssh"]
+
+
+def test_an_origin_with_an_ssh_address_starts_with_the_key(remote, tmp_path):
+    remote.url, remote.answers = "git@github.com:ada/dots.git", {"ssh": NO_KEY}
+    assert dotrepo.push_out(tmp_path, "HEAD") == "the GitHub CLI"
+    assert remote.tried == ["ssh", "gh"]
+
+
+def test_another_host_is_used_as_it_is(remote, tmp_path):
+    remote.url, remote.answers = "https://git.example.com/ada/dots.git", {"gh": NO_LOGIN}
+    with pytest.raises(dotrepo.RepoError):
+        dotrepo.push_out(tmp_path, "HEAD")
+    assert remote.tried == ["gh"]
+
+
+def test_a_rejected_push_is_not_tried_another_way(remote, tmp_path):
+    remote.answers = {"gh": "! [rejected] HEAD -> main (non-fast-forward)"}
+    with pytest.raises(dotrepo.RepoError, match="rejected"):
+        dotrepo.push_out(tmp_path, "HEAD")
+    assert remote.tried == ["gh"]
+
+
+def test_when_no_login_works_every_reason_and_the_fix_are_shown(remote, tmp_path):
+    remote.answers = {"gh": NO_LOGIN, "ssh": NO_KEY, "https": NO_LOGIN}
+    with pytest.raises(dotrepo.RepoError) as failed:
+        dotrepo.push_out(tmp_path, "HEAD")
+    for part in (
+        "no login for GitHub works",
+        "could not read Username",
+        "publickey",
+        "gh auth login",
+        "dotsmith ssh",
+    ):
+        assert part in str(failed.value)
+
+
+def test_a_real_push_through_another_address_leaves_origin_alone(tmp_path, monkeypatch):
+    bare, mine = tmp_path / "bare.git", tmp_path / "mine"
+    subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(mine)], check=True)
+    git(mine, "remote", "add", "origin", "https://github.com/ada/dots.git")
+    git(
+        mine,
+        "-c",
+        "user.name=Ada",
+        "-c",
+        "user.email=ada@example.com",
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        "x",
+    )
+    monkeypatch.setattr(dotrepo.shutil, "which", lambda name: None)
+    monkeypatch.setattr(dotrepo, "GITHUB_SSH", str(bare))
+    dotrepo.push_out(mine, "HEAD")
+    assert git(bare, "log", "--format=%s", "main").strip() == "x"
+    assert git(mine, "remote", "get-url", "origin").strip() == "https://github.com/ada/dots.git"
+    assert git(mine, "rev-parse", "origin/main") == git(mine, "rev-parse", "HEAD")
