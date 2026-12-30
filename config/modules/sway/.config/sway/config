@@ -133,6 +133,8 @@ exec swayidle -w \
 include /etc/sway/config.d/*
 # Asks for the password when an app needs admin rights.
 exec /usr/libexec/polkit-mate-authentication-agent-1
+# The store that holds your logins (GitHub CLI, browsers). GNOME starts it itself; Fedora's needs this in Sway.
+exec systemctl --user start oo7-daemon.service
 exec mako
 exec wl-paste --watch cliphist store
 
