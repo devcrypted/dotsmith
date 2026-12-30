@@ -284,7 +284,16 @@ def test_the_shipped_data_is_complete_and_logic_names_none_of_it():
     assert cfg.enabled and len(cfg.extensions) == 10 and len(cfg.themes) >= 8
     assert cfg.optional_extensions == ()
     ini = (layout.gnome_dir(layout.REPO) / "dconf.ini").read_text()
-    for key in ("'<Super>e'", "'<Super>Return'", "'<Primary><Alt>t'", "'<Super>v'", "'BOTTOM'", "'<Super>w'"):
+    for key in (
+        "'<Super>e'",
+        "'<Super>Return'",
+        "'<Primary><Alt>t'",
+        "'<Super>v'",
+        "'BOTTOM'",
+        "'<Super>w'",
+        "'<Super>i'",
+        "<Shift>Escape'",
+    ):
         assert key in ini, key
     code = "\n".join(p.read_text() for p in layout.code_dir(layout.REPO).rglob("*.py"))
     names = [*cfg.extensions, *(t if isinstance(t, str) else t.dnf or t.apt for t in cfg.themes)]
