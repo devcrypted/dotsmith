@@ -8,6 +8,8 @@ the website and the GitHub release together ([how](docs/managing.md#releasing)).
 - **Omarchy: the full upgrade no longer fails after five minutes.** `omarchy update` asks for your password a second time,
   and that prompt was hidden behind the progress line until it timed out.
 - **Omarchy: a saved `wm: sway` no longer links the Sway files.**
+- **Omarchy: a window takes the keyboard when you click it, not when the mouse passes over it.** To get Omarchy's way
+  back, change `follow_mouse` with `dots edit ~/.config/hypr/dotsmith.lua`.
 
 ## 0.7.0
 
