@@ -5,3 +5,6 @@
 --
 -- o.bind("SUPER + SHIFT + R", "SSH", "xdg-terminal-exec -e ssh your-server")
 -- o.rebind("SUPER + SHIFT + F", "File manager", { launch = "nautilus" })
+
+-- Hovering a window doesn't move the keyboard to it; a click does. Omarchy's own is 1 (follows the mouse).
+hl.config({ input = { follow_mouse = 2 } })
