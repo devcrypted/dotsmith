@@ -440,6 +440,7 @@ def _context(args: argparse.Namespace) -> Context:
     if parsed and preset:
         link.fit_preset(parsed, args, preset.profile)
     facts = detect()
+    system.prepare(facts.family)
     config = load(config_path, overlay, repo=REPO, profile=profile_path, preset=preset, family=facts.family)
     if unknown := unknown_skips(config):
         known = ", ".join(t.name for t in TASKS)

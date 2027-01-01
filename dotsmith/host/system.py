@@ -209,6 +209,12 @@ class _Sudo:
 sudo = _Sudo()
 
 
+def prepare(family: str) -> None:
+    """Omarchy's commands need OMARCHY_PATH, which only its own shells and desktop set."""
+    if family == "omarchy":
+        os.environ.setdefault("OMARCHY_PATH", str(OMARCHY))
+
+
 @dataclass(frozen=True)
 class Facts:
     """What we know about the host, detected once per run."""
