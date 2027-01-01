@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -97,3 +99,16 @@ def test_fish_reads_the_same_usage_helper(home):
         ["fish", "--no-config", "-c", f"source {script}; cprof"], env=env, capture_output=True, text=True
     ).stdout
     assert "ada@example.com" in out
+
+
+def test_the_usage_bars_come_from_what_claude_code_cached(tmp_path):
+    """No login here, so nothing is asked over the network."""
+    usage = {"five_hour": {"utilization": 90, "resets_at": "2100-01-01T00:00:00+00:00"}}
+    cached = {"utilization": usage, "fetchedAtMs": 0}
+    account = {"oauthAccount": {"emailAddress": "ada@example.com"}, "cachedUsageUtilization": cached}
+    (tmp_path / ".claude.json").write_text(json.dumps(account))
+    script = [sys.executable, "-I", str(SHARED / "claude-usage"), str(tmp_path / ".claude.json")]
+    out = subprocess.run(script, env={"NO_COLOR": "1"}, capture_output=True, text=True, check=True).stdout
+    email, bars = out.rstrip("\n").split("\t")
+    assert email == "ada@example.com"
+    assert " 90% resets " in bars and bars.startswith("5h █████████░") and "offline" in bars
