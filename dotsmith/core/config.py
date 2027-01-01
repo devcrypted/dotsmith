@@ -411,6 +411,21 @@ class Remove:
     mark: str = ""  # a file Omarchy's own "remove preinstalls" leaves, so its keys follow
 
 
+@dataclass(frozen=True)
+class Overlay:
+    """How dotsmith's settings for one program sit beside Omarchy's own file (spec 0035). Paths are
+    relative to $HOME."""
+
+    files: dict[str, str] = field(default_factory=dict)  # module file -> where it goes; "": Omarchy's is kept
+    into: str = ""  # Omarchy's file that gets the block
+    block: str = ""  # what loads our file; must be harmless when that is missing or broken
+    comment: str = "#"  # starts a comment in that file
+    needs: str = ""  # the block is only added when a module provides this file (default: one of `files`)
+    create: bool = False  # the file may be absent (e.g. ~/.gitconfig)
+    first: bool = False  # the block goes on top, so the rest of the file wins
+    env: dict[str, tuple[str, ...]] = field(default_factory=dict)  # variable -> files it lists, if they exist
+
+
 DefaultKind = Literal["agent", "browser", "terminal", "editor"]
 
 
@@ -422,6 +437,12 @@ class Omarchy:
     keep: tuple[str, ...] = ()  # packages that must stay, also when Omarchy stops shipping them
     defaults: dict[DefaultKind, str] = field(default_factory=dict)
     sources: dict[str, Literal["aur", "flatpak"]] = field(default_factory=dict)  # app -> source allowed
+    modules: tuple[str, ...] = ()  # folders in config/omarchy/modules/ that only Omarchy gets
+    overlays: dict[str, Overlay] = field(default_factory=dict)
+    shipped: dict[str, str] = field(
+        default_factory=dict
+    )  # folder of Omarchy's defaults -> its place in $HOME
+    relies_on: tuple[str, ...] = ()  # paths in Omarchy's source that must exist (tools/omarchy_check.py)
 
 
 @dataclass(frozen=True)
@@ -1000,6 +1021,14 @@ def _check(config: Config, repo: Path | None) -> None:
     for name, source in config.omarchy.sources.items():
         if name in config.apps and not getattr(config.apps[name], source):
             raise ConfigError(f"omarchy.sources.{name}: apps.{name} has no {source} source")
+    _check_modules("omarchy.modules", config.omarchy.modules, repo, family="omarchy")
+    for name, overlay in config.omarchy.overlays.items():
+        where = f"omarchy.overlays.{name}"
+        if overlay.into and not (overlay.block and (overlay.needs or overlay.files)):
+            raise ConfigError(f"{where}: `into` needs a `block`, and `files` or `needs`")
+        for variable in overlay.env:
+            if not _ENV_NAME.match(variable):
+                raise ConfigError(f"{where}.env: invalid variable name {variable!r}")
 
     _check_personas(config, repo)
 
@@ -1018,11 +1047,14 @@ def _check_seeds(where: str, seeds: tuple[str, ...], seed_dir: Path | None) -> N
             )
 
 
-def _check_modules(where: str, modules: tuple[str, ...], repo: Path | None) -> None:
+def _check_modules(where: str, modules: tuple[str, ...], repo: Path | None, family: str = "") -> None:
     for module in modules:
         if module in SHELL_MODULES:
             raise ConfigError(f"{where}: {module!r} is enabled automatically by shells.install; remove it")
-        roots = [layout.modules_dir(repo), layout.user_modules(repo)] if repo is not None else []
+        roots: tuple[Path, ...] = ()
+        if repo is not None:
+            shared = (layout.modules_dir(repo), layout.user_modules(repo))
+            roots = layout.module_roots(repo, family) if family else shared
         if roots and not any((root / module).is_dir() for root in roots):
             available = sorted(
                 {p.name for root in roots if root.is_dir() for p in root.iterdir() if p.is_dir()}

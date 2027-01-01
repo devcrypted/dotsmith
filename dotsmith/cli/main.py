@@ -17,7 +17,7 @@ from pathlib import Path
 
 import yaml
 
-from dotsmith.commands import files, look, onboard, reinstall, repo, software, split
+from dotsmith.commands import after_update, files, look, onboard, reinstall, repo, software, split
 from dotsmith.commands.adopt import AdoptError, adopt
 from dotsmith.core import catalog, completion, link, paths, presets, release, rules
 from dotsmith.core.config import Config, ConfigError, Profile, apply_rules, gaps, load, resolve
@@ -50,6 +50,7 @@ COMMANDS = (
         "ssh",
         "look",
         "save-profile",
+        "after-update",
     ),
 )
 FILE_COMMANDS = ("adopt", "which", "edit", "release", "scan", "search", "add", "remove")
@@ -79,6 +80,8 @@ def main(argv: list[str] | None = None) -> int:
             _error(f"{exc}: dotsmith completion bash|zsh|fish")
             return 2
         return 0
+    if args.command == "after-update":
+        return _after_update(args)
     if args.command == "look":
         return _look_command(args)
     if args.command == "hardware":
@@ -300,6 +303,23 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
         argcomplete.autocomplete(p)
     # Options may come between the command and its arguments (`dots adopt --json PATH`), on every Python.
     return p.parse_intermixed_args(argv)
+
+
+def _after_update(args: argparse.Namespace) -> int:
+    """Omarchy's update hook (spec 0035): whatever happens here, the update goes on."""
+    os.environ[system.NO_SUDO] = "1"
+    try:
+        lines = after_update.run(_context(args))
+    except Exception as exc:  # never fail somebody's system update
+        lines = [f"could not check your settings: {exc}. Run `dots apply` to see why."]
+    finally:
+        del os.environ[system.NO_SUDO]
+    if args.json:
+        print(json.dumps({"messages": lines}))
+    else:
+        for line in lines:
+            print(f"dotsmith: {line}")
+    return 0
 
 
 def _adopt(args: argparse.Namespace) -> int:

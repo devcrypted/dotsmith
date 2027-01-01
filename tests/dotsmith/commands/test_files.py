@@ -138,3 +138,29 @@ def test_adopt_refuses_when_it_cannot_check_for_secrets(ctx, monkeypatch):
     with pytest.raises(files.FilesError, match="can't check for secrets"):
         files.adopt(ctx, [str(vimrc)])
     assert not vimrc.is_symlink() and vimrc.read_text() == "set number\n"
+
+
+def test_a_file_omarchy_ships_is_edited_in_our_own_copy_and_never_adopted(make_ctx, tmp_path):
+    """Spec 0035."""
+    from tests.dotsmith.tasks import test_overlays as o
+
+    skel = tmp_path / "skel"
+    shells = o.Shells(default="bash", install=("bash",))
+    omarchy = o.Omarchy(overlays={"term": o.TERM}, shipped={str(skel): ""})
+    ctx = make_ctx(o.Config(shells=shells, modules=("term",), omarchy=omarchy))
+    ctx.facts = o.OMARCHY
+    theirs = write(ctx.home / ".config/term/config", "omarchy\n")
+    for name in ("term/config", "btop/btop.conf"):
+        write(skel / ".config" / name, "omarchy\n")
+    write(ctx.home / ".config/btop/btop.conf", "omarchy\n")
+    write(layout.modules_dir(ctx.repo) / "term/.config/term/config", "ours\n")
+    o._run(ctx)
+
+    result = files.edit(ctx, str(theirs))
+    assert result["copied"] and result["path"] == "~/.config/dotsmith/overlay/term"
+    assert not theirs.is_symlink()
+    assert (layout.user_modules(ctx.repo) / "term/.config/term/config").read_text() == "ours\n"
+    with pytest.raises(files.FilesError, match="ships"):
+        files.adopt(ctx, [str(ctx.home / ".config/btop/btop.conf")])
+    with pytest.raises(files.FilesError, match="dots edit"):
+        files.adopt(ctx, [str(theirs)])

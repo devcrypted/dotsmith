@@ -29,11 +29,15 @@ class Shells(Task):
         return shells + list(ZSH_PLUGINS) if "zsh" in shells else shells
 
     def plan(self, ctx: Context) -> list[Change]:
-        changes = [c for shell in ctx.config.shells.install if (c := _rc_change(ctx, shell))]
+        changes = rc_changes(ctx)
         want = ctx.config.shells.default
         if Path(pwd.getpwnam(ctx.facts.user).pw_shell).name != want:
             changes.append(Change(f"set login shell to {want}", partial(_set_login_shell, ctx, want)))
         return changes
+
+
+def rc_changes(ctx: Context) -> list[Change]:
+    return [c for shell in ctx.config.shells.install if (c := _rc_change(ctx, shell))]
 
 
 def _rc_change(ctx: Context, shell: str) -> Change | None:

@@ -93,6 +93,11 @@ def modules_dir(repo: Path) -> Path:
     return config_dir(repo) / "modules"
 
 
+def family_modules(repo: Path, family: str) -> Path:
+    """Modules only one family gets, and its variants of shared module files (spec 0035)."""
+    return config_dir(repo) / family / "modules"
+
+
 def seeds_dir(repo: Path) -> Path:
     """Files copied into $HOME only where absent."""
     return config_dir(repo) / "seed"
@@ -174,6 +179,20 @@ def user_family_config(repo: Path, family: str) -> Path:
 
 def user_modules(repo: Path) -> Path:
     return user_dir(repo) / "modules"
+
+
+def user_family_modules(repo: Path, family: str) -> Path:
+    return user_dir(repo) / family / "modules"
+
+
+def user_module_roots(repo: Path, family: str) -> tuple[Path, ...]:
+    return user_modules(repo), user_family_modules(repo, family)
+
+
+def module_roots(repo: Path, family: str) -> tuple[Path, ...]:
+    """Every folder that holds modules on a system of ``family``. A file in a later one replaces the
+    file at the same path in an earlier one."""
+    return modules_dir(repo), family_modules(repo, family), *user_module_roots(repo, family)
 
 
 def user_presets(repo: Path) -> Path:

@@ -21,6 +21,7 @@ from dotsmith.tasks.keep import Keep
 from dotsmith.tasks.links import Links
 from dotsmith.tasks.mise import Mise
 from dotsmith.tasks.nvidia import Nvidia
+from dotsmith.tasks.overlays import Overlays
 from dotsmith.tasks.packages import Packages
 from dotsmith.tasks.repos import Repos
 from dotsmith.tasks.seeds import Seeds
@@ -43,6 +44,7 @@ TASKS: tuple[Task, ...] = (
     Packages(),
     Repos(),
     Links(),  # before shells: prunes stale rc symlinks so shells can write real files
+    Overlays(),  # after links: each block loads a file they put in place
     ShellEnv(),
     Shells(),
     Git(),

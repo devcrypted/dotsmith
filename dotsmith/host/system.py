@@ -34,6 +34,8 @@ PACKAGE_MANAGERS = {"debian": "apt", "fedora": "dnf", "omarchy": "pacman"}
 
 OMARCHY = Path("/usr/share/omarchy")  # Omarchy's own files, which nothing here ever changes
 
+NO_SUDO = "DOTSMITH_NO_SUDO"  # set: never ask for a password, fail instead (spec 0035)
+
 verbose = False
 
 
@@ -187,6 +189,8 @@ class _Sudo:
     def ensure(self) -> None:
         if self._ready:
             return
+        if os.environ.get(NO_SUDO):
+            raise CommandError(["sudo"], 1, "this needs a password, and nobody is there to ask")
         # `sudo -v` can ask for a password even where every command is allowed without one.
         free = subprocess.run(["sudo", "-n", "true"], check=False, capture_output=True).returncode == 0
         if not free and subprocess.run(["sudo", "-v"], check=False).returncode != 0:
