@@ -6,6 +6,7 @@ from dotsmith.core.config import Config
 from dotsmith.tasks.apps import Apps
 from dotsmith.tasks.base import Change, Context, Task, active
 from dotsmith.tasks.btrfs import Btrfs
+from dotsmith.tasks.captured import Captured
 from dotsmith.tasks.cinnamon import Cinnamon
 from dotsmith.tasks.cuda import Cuda
 from dotsmith.tasks.debloat import Debloat
@@ -44,6 +45,7 @@ TASKS: tuple[Task, ...] = (
     Packages(),
     Repos(),
     Links(),  # before shells: prunes stale rc symlinks so shells can write real files
+    Captured(),  # before overlays: what it restores gets its block back
     Overlays(),  # after links: each block loads a file they put in place
     ShellEnv(),
     Shells(),

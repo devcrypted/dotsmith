@@ -27,6 +27,7 @@ class Context:
     run_id: str
     pm: PackageManager
     notes: list[str] = field(default_factory=list)
+    ask: Callable[[str], bool] | None = None  # a yes/no question, when somebody is there to answer
 
     @property
     def backup_dir(self) -> Path:

@@ -13,11 +13,12 @@ import sys
 import traceback
 from dataclasses import fields, replace
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 import yaml
 
-from dotsmith.commands import after_update, files, look, onboard, reinstall, repo, software, split
+from dotsmith.commands import after_update, files, look, machine, onboard, reinstall, repo, software, split
 from dotsmith.commands.adopt import AdoptError, adopt
 from dotsmith.core import catalog, completion, link, paths, presets, release, rules
 from dotsmith.core.config import Config, ConfigError, Profile, apply_rules, gaps, load, resolve
@@ -28,9 +29,10 @@ from dotsmith.host.fsops import display
 from dotsmith.host.hardware import link_query
 from dotsmith.host.system import CommandError, Facts, UnsupportedSystem, detect, sudo
 from dotsmith.pkg.pm import package_manager
-from dotsmith.tasks import TASKS, Change, Context, Task, active, skill_links, ssh_key, unknown_skips
+from dotsmith.tasks import TASKS, Change, Context, Task, active, captured, skill_links, ssh_key, unknown_skips
 from dotsmith.tasks.gnome import Gnome
 
+from . import document
 from .output import Output
 
 REPO = layout.REPO
@@ -61,6 +63,10 @@ _ONBOARDING = ("apply", "plan", "upgrade")
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse(argv)
+    return document.run(lambda: _main(args, argv)) if args.json else _main(args, argv)
+
+
+def _main(args: argparse.Namespace, argv: list[str] | None) -> int:
     system.verbose = args.verbose
     if os.geteuid() == 0 and os.environ.get("SUDO_USER"):
         _error("run as your normal user, not with sudo; it asks for a password when needed")
@@ -90,7 +96,11 @@ def main(argv: list[str] | None = None) -> int:
         return _repo_command(args)
     if args.command == "catalog":
         try:
-            print(catalog.dump(REPO, args.names[0] if args.names else "web"), end="")
+            text = catalog.dump(REPO, args.names[0] if args.names else "web")
+            if args.json:
+                document.emit(json.loads(text))
+            else:
+                print(text, end="")
         except ConfigError as exc:
             _error(str(exc))
             return 2
@@ -315,7 +325,7 @@ def _after_update(args: argparse.Namespace) -> int:
     finally:
         del os.environ[system.NO_SUDO]
     if args.json:
-        print(json.dumps({"messages": lines}))
+        document.emit({"messages": lines})
     else:
         for line in lines:
             print(f"dotsmith: {line}")
@@ -496,7 +506,7 @@ def _file_command(args: argparse.Namespace) -> int:
         _error(str(exc))
         return 1
     if args.json:
-        print(json.dumps(result, indent=2))
+        document.emit(result)
         return 0
     _print_file_result(args.command, result)
     editor = os.environ.get("VISUAL") or os.environ.get("EDITOR")
@@ -551,7 +561,7 @@ def _look_command(args: argparse.Namespace) -> int:
         name = args.names[0] if args.names else ""
         if not name and args.json:
             looks = {key: value.about for key, value in ctx.config.gnome.looks.items()}
-            print(json.dumps({"now": look.current(ctx) or look.ORIGINAL, "looks": looks}, indent=2))
+            document.emit({"now": look.current(ctx) or look.ORIGINAL, "looks": looks})
             return 0
         if not name:
             print(look.listing(ctx))
@@ -566,8 +576,18 @@ def _look_command(args: argparse.Namespace) -> int:
     except (CommandError, OSError) as exc:
         _error(f"{exc}\n{getattr(exc, 'output', '')}".strip())
         return 1
-    print(json.dumps({"message": message}) if args.json else message)
+    if args.json:
+        document.emit({"message": message})
+    else:
+        print(message)
     return 0
+
+
+class _SshConsole(ssh_key.TerminalConsole):
+    def say(self, message: str) -> None:
+        super().say(message)
+        if message.startswith("error:"):
+            document.error(message.removeprefix("error:").strip())
 
 
 def _ssh_command(args: argparse.Namespace) -> int:
@@ -587,7 +607,7 @@ def _ssh_command(args: argparse.Namespace) -> int:
     except ConfigError as exc:
         _error(str(exc))
         return 1
-    con = ssh_key.TerminalConsole()
+    con = _SshConsole()
     if action == "status":
         code = ssh_key.status(ctx, con)
     else:
@@ -624,7 +644,7 @@ def _skill_command(args: argparse.Namespace) -> int:
         action
     ](ctx)
     if args.json:
-        print(json.dumps(result, indent=2))
+        document.emit(result)
     elif action == "remove":
         print(f"removed {len(result['removed'])} skill link(s)")
     else:
@@ -680,9 +700,9 @@ def _repo_command(args: argparse.Namespace) -> int:
         elif args.command == "check":
             result = repo.check(REPO)
         elif args.command == "save":
-            result = repo.save(REPO, message=args.message, push=args.push)
+            result = _save(args)
         else:
-            result = repo.doctor(REPO)
+            result = _doctor(args)
     except (repo.RepoError, ConfigError) as exc:
         _error(str(exc))
         return 1
@@ -691,7 +711,7 @@ def _repo_command(args: argparse.Namespace) -> int:
         return 130
     ok = result.get("ok", True) and all(c["ok"] for c in result.get("checks", []))
     if args.json:
-        print(json.dumps(result, indent=2))
+        document.emit(result)
     else:
         _print_repo_result(args.command, result)
     if args.command == "update" and result["merged"] and not args.json:
@@ -702,6 +722,60 @@ def _repo_command(args: argparse.Namespace) -> int:
             config = ["--config", str(args.config)] if args.config else []
             python.start_again(["plan", *config], {UPDATED: "1"})
     return 0 if ok else 1
+
+
+def _save(args: argparse.Namespace) -> dict:
+    """On Omarchy, first what its menus changed (spec 0036): shown, asked about, then copied."""
+    try:
+        ctx = _context(args) if detect().family == "omarchy" else None
+    except UnsupportedSystem:
+        ctx = None
+    if ctx is None:
+        return repo.save(REPO, message=args.message, push=args.push)
+    new = captured.unsaved(ctx)
+    tty = None if args.yes or args.json else onboard.terminal()
+    picked = new if args.yes else []
+    if new and tty:
+        print("Omarchy's menus changed:")
+        for item in new:
+            print(f"\n{captured.difference(item)}")
+            if onboard.confirm(tty, f"Keep {item.name} in your repo?", default=True):
+                picked.append(item)
+        captured.decline(ctx, [i for i in new if i not in picked])
+    undo = captured.take(ctx, picked)
+    try:
+        result = repo.save(REPO, message=args.message, push=args.push)
+    except repo.RepoError:
+        undo()
+        raise
+    ctx.state.save()
+    left = [i.name for i in new if i not in picked]
+    return {**result, "captured": [i.name for i in picked], "not_captured": left}
+
+
+def _doctor(args: argparse.Namespace) -> dict:
+    """The user's repo, then the machine; on a terminal it offers to keep large folders out of snapshots."""
+    result = repo.doctor(REPO)
+    tty = None if args.json else onboard.terminal()
+    try:
+        ctx = _context(args)
+        found = machine.doctor(ctx, ask_password=tty is not None)
+    except (ConfigError, UnsupportedSystem, ValueError) as exc:
+        result["checks"].append({"name": "your config", "ok": False, "fix": str(exc)})
+        return result
+    result["checks"] += found["checks"]
+    result |= {"notes": found["notes"], "large": found["large"]}
+    if tty and found["large"] and not args.yes:
+        try:
+            for change in machine.offer(ctx, found["large"], partial(onboard.confirm, tty)):
+                print(f"  {change.summary}", flush=True)
+                change.apply()
+        except (CommandError, OSError) as exc:
+            raise repo.RepoError(f"{exc}\n{getattr(exc, 'output', '')}".strip()) from None
+        for note in ctx.notes:
+            if note.startswith("btrfs:"):
+                print(f"note: {note}")
+    return result
 
 
 def _yours() -> str:
@@ -742,7 +816,7 @@ def _split(args: argparse.Namespace, upstream: str) -> int:
 
     result = split.split(REPO, upstream, paths.engine_dir(), *([relink] if linked else []))
     if args.json:
-        print(json.dumps(result, indent=2))
+        document.emit(result)
     else:
         print(f"Done. Yours: {old}. The folder as it was: {result['backup']}")
         if result["push_failed"]:
@@ -778,10 +852,14 @@ def _print_repo_result(command: str, result: dict) -> None:
             print(f"Pushed to your repo with {result['login']}.")
         if result["outside_user"]:
             print("Not saved (outside user/): " + ", ".join(result["outside_user"]) + ". Use `dots edit`.")
+        if result.get("not_captured"):
+            print(f"Omarchy menu changes left out: {', '.join(result['not_captured'])}. `-y` keeps them all.")
     else:
         for c in result["checks"]:
             mark = "ok" if c["ok"] else "!!"
             print(f"  {mark} {c['name']}" + (f": {c['fix']}" if c["fix"] else ""))
+        for note in result.get("notes", ()):
+            print(f"  -- {note}")
 
 
 def _hardware(args: argparse.Namespace) -> int:
@@ -851,7 +929,13 @@ def _profile(
         return replace(config, profile=profile)
     if not (fresh or given or switched or args.command == "setup"):
         return config
-    if fresh and args.command in ("status", "ssh"):  # read-only for the profile: the questions stay unasked
+    if fresh and args.command in (
+        "status",
+        "ssh",
+        "doctor",
+        "save",
+        "after-update",
+    ):  # read-only for the profile: the questions stay unasked
         if args.command == "status":
             print(f"note: no {path.name} yet; showing detected defaults (./install.sh setup to choose)")
         return replace(
@@ -920,12 +1004,16 @@ def run(ctx: Context, args: argparse.Namespace, tasks: list[Task]) -> int:
     """Run the command. One that changes the machine shows its plan and asks first (spec 0021);
     --yes shows the plan and goes on. Exit 2: not confirmed, nothing changed."""
     if args.command not in ("apply", "upgrade"):
-        return Runner(ctx, args).run(tasks)
+        code = Runner(ctx, args).run(tasks)
+        _remind(ctx, args, code)
+        return code
     first = not ctx.state.path.exists()
     resumed = os.environ.pop(RESUMED, "")  # the second half of a run that was already agreed to
     if resumed and args.yes:
         first = resumed == "first"
     elif not (args.json and args.yes):
+        if not args.yes and (answers := onboard.terminal()):
+            ctx.ask = partial(onboard.confirm, answers)
         kept = list(ctx.notes)
         preview = Runner(ctx, args, preview=True)
         code = preview.run(tasks)
@@ -952,7 +1040,16 @@ def run(ctx: Context, args: argparse.Namespace, tasks: list[Task]) -> int:
         print(f"Fix the error above, then run `dotsmith {args.command}` again: it carries on from there.")
     elif first:
         print(NEXT_STEPS)
+    else:
+        _remind(ctx, args, code)
     return code
+
+
+def _remind(ctx: Context, args: argparse.Namespace, code: int) -> None:
+    """The weekly line (spec 0036), only for a person who is looking."""
+    if code == 0 and not args.json and sys.stdout.isatty():
+        for line in machine.reminder(ctx):
+            print(f"reminder: {line} (`reminders: false` turns this off)")
 
 
 class Runner:
@@ -970,7 +1067,8 @@ class Runner:
         self._current: Change | None = None
         if self.command == "upgrade":
             self.rerun.add("upgrade")  # the one-time system full-upgrade task
-        self.out = Output(json_mode=getattr(args, "json", False))
+        self.out = Output(json_mode=getattr(args, "json", False), emit=document.emit)
+        self.lines: list[dict[str, str]] = []  # `status --json`
         self.color = self.out.color
 
     def run(self, tasks: list[Task]) -> int:
@@ -1023,6 +1121,8 @@ class Runner:
         if self.applying:
             ctx.state.save()
         if self.command == "status":
+            if self.out.json:
+                document.emit({"tasks": self.lines, "pending": changed, "up_to_date": unchanged})
             print(f"Status: {changed} with pending changes, {unchanged} up to date.")
             return 0
         if self.quiet and not any(self.out.counts.values()):
@@ -1102,7 +1202,9 @@ class Runner:
         return bool(changes)
 
     def _line(self, mark: str, name: str, detail: str) -> None:
-        color = {"=": "2", "+": "32", "!": "31", "-": "2"}[mark]
+        status = {"=": "ok", "+": "pending", "-": "disabled"}[mark]
+        self.lines.append({"task": name, "status": status, "detail": detail})
+        color = {"=": "2", "+": "32", "-": "2"}[mark]
         print(f"  {self._paint(color, mark)} {name:<9} {self._paint('2', detail)}".rstrip(), flush=True)
 
     def _paint(self, code: str, text: str) -> str:
@@ -1110,4 +1212,5 @@ class Runner:
 
 
 def _error(message: str) -> None:
+    document.error(message)
     print(f"error: {message}", file=sys.stderr)

@@ -69,7 +69,7 @@ def test_a_sudo_that_needs_no_password_is_not_asked_for_one(monkeypatch):
 
 
 def test_omarchys_commands_get_the_path_they_need_outside_its_shell(monkeypatch):
-    """Over ssh, from a service or an AI assistant, nothing has set OMARCHY_PATH and `omarchy update` fails."""
+    """Over ssh or from a service nothing has set OMARCHY_PATH and `omarchy update` fails."""
     monkeypatch.delenv("OMARCHY_PATH", raising=False)
     system.prepare("fedora")
     assert "OMARCHY_PATH" not in system.os.environ

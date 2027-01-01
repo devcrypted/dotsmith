@@ -432,8 +432,13 @@ def confirm_changes(tty: TextIO) -> bool:
     )
 
 
+asking = True  # off with --json: nobody sees a question there
+
+
 def terminal() -> TextIO | None:
     """stdin when it's a terminal, /dev/tty when piped (`curl … | bash`), else None."""
+    if not asking:
+        return None
     if sys.stdin.isatty():
         return sys.stdin
     try:

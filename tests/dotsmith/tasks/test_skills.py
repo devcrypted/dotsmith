@@ -151,3 +151,56 @@ def test_cli_skill_status_json(make_ctx, monkeypatch, capsys, ctx):
     assert cli.main(["skill", "status", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["tools"] == ["claude-code", "codex"]
     assert subprocess  # (imported for parity with other CLI tests)
+
+
+def _with_line(make_ctx, text="Use the dotsmith skill."):
+    from dotsmith.core.config import AiInstructions
+
+    tool = AiTool(dirs=("~/.claude",), skills="~/.claude/skills")
+    ctx = make_ctx(
+        Config(ai_tools={"claude-code": tool}, ai_instructions=AiInstructions(text, "~/.claude/CLAUDE.md"))
+    )
+    (ctx.home / ".claude").mkdir(exist_ok=True)
+    return ctx
+
+
+def _apply_skill(ctx):
+    changes = Skill().plan(ctx)
+    for change in changes:
+        change.apply()
+    return [c.summary for c in changes]
+
+
+def test_the_line_about_dotsmith_is_added_once_and_an_empty_text_removes_it(make_ctx):
+    """Spec 0036."""
+    ctx = _with_line(make_ctx)
+    file = write(ctx.home / ".claude/CLAUDE.md", "# Mine\n")
+    assert any("line about dotsmith" in s for s in _apply_skill(ctx))
+    text = file.read_text()
+    assert text.startswith("# Mine\n") and "Use the dotsmith skill." in text
+    assert all(line.endswith("-->") for line in text.splitlines() if "dotfiles" in line)  # valid Markdown
+    assert _apply_skill(ctx) == []
+    from dataclasses import replace
+
+    ctx.config = replace(ctx.config, ai_instructions=replace(ctx.config.ai_instructions, text=""))
+    _apply_skill(ctx)
+    assert file.read_text() == "# Mine\n"
+
+
+def test_the_line_is_not_written_through_a_link_or_without_the_assistants_folder(make_ctx, tmp_path):
+    ctx = _with_line(make_ctx)
+    real = write(tmp_path / "real.md", "theirs\n")
+    (ctx.home / ".claude/CLAUDE.md").symlink_to(real)
+    _apply_skill(ctx)
+    assert real.read_text() == "theirs\n"
+    from dataclasses import replace
+
+    ctx.config = replace(
+        ctx.config, ai_instructions=replace(ctx.config.ai_instructions, file="~/.nobody/NOTES.md")
+    )
+    assert _apply_skill(ctx) == [] and not (ctx.home / ".nobody").exists()
+
+
+def test_the_skill_covers_omarchy():
+    text = SKILL.read_text()
+    assert "/usr/share/omarchy" in text and "pacman -Syu" in text and "dotsmith doctor --json" in text

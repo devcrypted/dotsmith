@@ -6,7 +6,7 @@ import pytest
 import yaml
 
 from dotsmith.cli import main as cli
-from dotsmith.commands import onboard
+from dotsmith.commands import machine, onboard
 from dotsmith.commands.onboard import Hardware
 from dotsmith.core.config import Config, Shells, User
 from dotsmith.core.state import State
@@ -67,6 +67,12 @@ def apply(changes) -> None:
 def _own_machine_dir(tmp_path_factory, monkeypatch):
     """Every test gets its own machine dir (spec 0011), so none can touch ~/.config/dotfiles."""
     monkeypatch.setenv("DOTFILES_MACHINE_DIR", str(tmp_path_factory.mktemp("machine")))
+
+
+@pytest.fixture(autouse=True)
+def _no_search_of_this_disk(monkeypatch):
+    """`doctor` looks for large folders with sudo: never on the machine that runs the tests."""
+    monkeypatch.setattr(machine, "_folders", lambda ctx, ask_password: {})
 
 
 # --- a throwaway repo and HOME for tests that drive the command line (no tty) ---------------------

@@ -412,6 +412,41 @@ class Remove:
 
 
 @dataclass(frozen=True)
+class CapturedName:
+    get: tuple[str, ...]  # prints the current value
+    set: tuple[str, ...]  # sets it: the value is added at the end
+
+
+@dataclass(frozen=True)
+class Capture:
+    """What Omarchy's menus write, which `dotsmith save` keeps (spec 0036)."""
+
+    files: tuple[str, ...] = ()  # below $HOME; `*` matches names
+    skip: tuple[str, ...] = ()  # of those, what apps install themselves
+    ask: tuple[str, ...] = ()  # of those, never restored on another machine without asking
+    names: dict[str, CapturedName] = field(default_factory=dict)  # kept by name, e.g. the theme
+
+
+@dataclass(frozen=True)
+class Doctor:
+    large_gb: int = 5  # folders in the system snapshots from this size on are reported
+    never: tuple[str, ...] = ("/", "/var", "/var/lib", "/var/cache", "/home", "/root")
+    # Nor anything inside these: a restored snapshot would no longer match the installed packages.
+    system: tuple[str, ...] = (
+        *("/boot", "/dev", "/efi", "/etc", "/opt", "/proc", "/run", "/sys", "/usr"),
+        *("/var/lib/dpkg", "/var/lib/pacman", "/var/lib/rpm", "/var/lib/systemd"),
+    )
+
+
+@dataclass(frozen=True)
+class AiInstructions:
+    """One line for the AI assistants' global instructions (spec 0036); an empty text removes it."""
+
+    text: str = ""
+    file: str = ""
+
+
+@dataclass(frozen=True)
 class Overlay:
     """How dotsmith's settings for one program sit beside Omarchy's own file (spec 0035). Paths are
     relative to $HOME."""
@@ -442,6 +477,8 @@ class Omarchy:
     shipped: dict[str, str] = field(
         default_factory=dict
     )  # folder of Omarchy's defaults -> its place in $HOME
+    capture: Capture = field(default_factory=Capture)
+    aliases: str = ""  # Omarchy's own shell aliases, for `doctor`
     relies_on: tuple[str, ...] = ()  # paths in Omarchy's source that must exist (tools/omarchy_check.py)
 
 
@@ -486,6 +523,9 @@ class Config:
     categories: dict[str, str] = field(default_factory=dict)  # id -> label (spec 0013)
     bundles: dict[str, Bundle] = field(default_factory=dict)
     skill: SkillSettings = field(default_factory=SkillSettings)
+    ai_instructions: AiInstructions = field(default_factory=AiInstructions)
+    doctor: Doctor = field(default_factory=Doctor)
+    reminders: bool = True  # at most one a week (spec 0036)
     updates: Literal["ask", "auto", "never"] = "ask"  # a newer dotsmith (spec 0027)
     site: str = ""  # the configurator website, for links such as `./install.sh hardware`
     profile: Profile | None = None

@@ -185,6 +185,11 @@ def user_family_modules(repo: Path, family: str) -> Path:
     return user_dir(repo) / family / "modules"
 
 
+def user_captured(repo: Path) -> Path:
+    """Copies of what Omarchy's menus changed (spec 0036)."""
+    return user_dir(repo) / "omarchy" / "captured"
+
+
 def user_module_roots(repo: Path, family: str) -> tuple[Path, ...]:
     return user_modules(repo), user_family_modules(repo, family)
 

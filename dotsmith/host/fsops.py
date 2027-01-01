@@ -53,15 +53,21 @@ def write_if_changed(path: Path, content: str) -> bool:
     return True
 
 
+def _marks(comment: str) -> tuple[str, str]:
+    close = " -->" if comment == "<!--" else ""  # Markdown
+    return f"{comment} {_START}{close}", f"{comment} {_END}{close}"
+
+
 def _find_block(text: str, comment: str) -> re.Match[str] | None:
-    start, end = (re.escape(f"{comment} {mark}") for mark in (_START, _END))
+    start, end = map(re.escape, _marks(comment))
     return re.search(rf"^{start}\n.*?^{end}\n?", text, re.M | re.S)
 
 
 def upsert_block(text: str, body: str, *, comment: str = "#", first: bool = False) -> str:
     """Insert or replace the dotfiles-managed block in ``text``; everything else is kept.
     ``comment`` starts a comment in that file's language; ``first`` puts a new block at the top."""
-    block = f"{comment} {_START}\n{body.rstrip()}\n{comment} {_END}\n"
+    start, end = _marks(comment)
+    block = f"{start}\n{body.rstrip()}\n{end}\n"
     if found := _find_block(text, comment):
         return text[: found.start()] + block + text[found.end() :]
     if first:

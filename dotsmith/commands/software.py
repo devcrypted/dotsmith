@@ -40,8 +40,12 @@ def _read(path: Path) -> dict[str, Any]:
 
 def _write_user(ctx: Context, data: dict[str, Any]) -> None:
     """user/config.yaml, keeping its leading comment block."""
-    path = layout.user_config(ctx.repo)
-    lines = path.read_text().splitlines(keepends=True) if path.exists() else USER_CONFIG.splitlines(True)
+    write_yaml(layout.user_config(ctx.repo), data, new=USER_CONFIG)
+
+
+def write_yaml(path: Path, data: dict[str, Any], *, new: str = "") -> None:
+    """Write ``data``, keeping the file's leading comment block (``new``: that of a new file)."""
+    lines = (path.read_text() if path.exists() else new).splitlines(keepends=True)
     header = "".join(line for line in _leading_comments(lines))
     path.parent.mkdir(parents=True, exist_ok=True)
     body = yaml.safe_dump(data, sort_keys=False) if data else ""
