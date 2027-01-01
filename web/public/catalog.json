@@ -212,7 +212,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ],
         "requires": {
           "arch": [
