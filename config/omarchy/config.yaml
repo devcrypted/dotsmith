@@ -60,7 +60,10 @@ omarchy:
     kept: ~/.local/state/omarchy/google-service-apps # web apps you installed with Omarchy's Google service stay
     mark: ~/.local/state/omarchy/preinstalls-removed
   # Omarchy's default apps. Each is set once, so what you pick later in its menu stays.
+  # `dotsmith save` asks whether to keep a later choice, and writes it to this key in your omarchy/config.yaml.
   defaults: {agent: claude, browser: brave, terminal: ghostty, editor: code}
+  # The program of a default that is not called the same, to see whether it is installed.
+  programs: {chrome: google-chrome-stable, edge: microsoft-edge-stable, zen: zen-browser, sublime_text: subl, zed: zeditor}
   # Apps that only the AUR or Flathub has, which you allow by name, e.g. zoom: flatpak
   sources: {todoist: aur}
 
