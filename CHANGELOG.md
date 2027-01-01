@@ -3,6 +3,21 @@
 What changed for users, newest first. A new version here and in `pyproject.toml` releases the package,
 the website and the GitHub release together ([how](docs/managing.md#releasing)).
 
+## 0.7.0
+
+- **Omarchy is supported.** The same command sets it up: your apps from its own packages, bash, your defaults, and the
+  preinstalled apps you don't want removed. Omarchy keeps its theme, drivers and updates.
+- **Omarchy updates don't break your setup.** Your settings are in files of their own that load after Omarchy's, and what an
+  update removes comes back by itself.
+- **`dots save` keeps what you change in Omarchy's menus**, and `dots apply` puts it back on a new install.
+- **`dots doctor` checks the machine too**, and offers to keep large folders out of snapshots. Once a week a line says what
+  needs attention; `reminders: false` stops it.
+- **AI assistants know dotsmith manages the machine**, from one line in their global instructions. Every command gives one JSON
+  document with `--json`.
+- **`cprof`**, which switches between Claude Code logins, works in bash and zsh too, not only fish.
+- **`skip_tasks`** in your config turns any task off, on every system.
+- **Each command has its own help:** `dots plan --help` shows only what `plan` takes. Every command and option works as before.
+
 ## 0.6.4
 
 - **Sway: Super+/ lists every shortcut**, with a search box. Keys you add in `~/.config/sway/config.d/` are in it too.

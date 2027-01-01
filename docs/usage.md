@@ -5,7 +5,7 @@ New here? Start with [get-started.md](get-started.md). To make it yours: [custom
 ## The dots command
 
 `dots` is short for `dotsmith`; both have tab completion in bash, zsh and fish. From a clone,
-`./install.sh` takes the same commands.
+`./install.sh` takes the same commands. `dots --help` lists them, and `dots plan --help` explains one and its options.
 
 | For | Commands |
 | --- | --- |
@@ -16,8 +16,11 @@ New here? Start with [get-started.md](get-started.md). To make it yours: [custom
 
 - `apply` and `upgrade` show the plan and ask before they change anything. `--yes` or `-y` skips the question.
 - Plans read like Terraform's: `+` add, `~` change, `-` remove, `-/+` replace.
-- Every command takes `--json`, for scripts and AI assistants.
-- Exit codes: 0 done, 1 an error, 2 not confirmed or wrong usage (nothing was changed).
+- Every command takes `--json`, for scripts and AI assistants: one JSON document on standard output, and it never asks.
+  A failed command's document has an `error`.
+- Without a terminal no command waits for an answer.
+- Exit codes: 0 done, 1 an error (for `doctor`: something to fix), 2 not confirmed or wrong usage (nothing was changed),
+  130 stopped with Ctrl+C, 141 the program reading the output closed it.
 
 | Command | Effect |
 | --- | --- |
@@ -25,6 +28,8 @@ New here? Start with [get-started.md](get-started.md). To make it yours: [custom
 | `dots plan` | Show every change it would make |
 | `dots status` | One line per task: ok, pending, or done (one-time) |
 | `dots save --push` | Check for secrets, commit, and push to your repo with the first login that works: the GitHub CLI, your SSH key, then git's own |
+| `dots save` | On Omarchy, first shows what its menus changed and asks what to keep (`-y`: all of it) |
+| `dots doctor` | Check your repo and this machine: settings loaded, packages there, changes saved, large folders in snapshots. On a terminal it offers the fix |
 | `dots update` | Get the newest dotsmith; your repo is not touched |
 | `dots --version` | The version you have |
 | `dots split` | A repo from before 0.3.2: leave only your own files in it |
@@ -62,6 +67,9 @@ it up; `dotsmith skill status|install|remove` manage it, `--no-ai-skill` turns i
 `skill: {skip: [cursor]}` in config.local.yaml leaves one tool out. Your own skills go in
 `skills/<name>/SKILL.md` in your repo and are linked the same way. Which tools are known, and where their
 skills live: `ai_tools` in config.yaml.
+
+One marked line in the assistants' global instructions (`~/.claude/CLAUDE.md`, on Omarchy `~/.agents/AGENTS.md`) points them
+to the skill in every session. `ai_instructions: {text: ""}` in your `config.yaml` removes it.
 
 ## SSH keys
 

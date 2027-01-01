@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 
 from dotsmith.commands import repo
-from dotsmith.core import paths
+from dotsmith.core import completion, paths
 from dotsmith.host import layout, sparse
 
 REPO = layout.REPO
@@ -44,9 +44,9 @@ def packaged() -> bool:
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not packaged():
-        from . import main as cli
+        from . import ready
 
-        return cli.main(args)
+        return ready.start(args)
     return _from_wheel(args)
 
 
@@ -120,7 +120,7 @@ def _from_wheel(args: list[str]) -> int:
         return _rerun(own, args)  # an older copy: the whole project and the user's files in one repo
     if layout.config_file(engine).is_file() and layout.user_config(engine).is_file():
         return _rerun(engine, args)
-    if "_ARGCOMPLETE" in os.environ:  # tab completion must never start a clone
+    if {"_ARGCOMPLETE", completion.ASKING} & set(os.environ):  # tab completion must never start a clone
         return 0
     if {"-V", "--version"} & set(args):
         print(f"dotsmith {_own_version()}")
@@ -129,7 +129,9 @@ def _from_wheel(args: list[str]) -> int:
         print(HELP.format(url=project_url() or "the dotsmith project"), end="")
         return 0
     if not shutil.which("git"):
-        return _error("git is not installed: install it (apt install git / dnf install git) and rerun")
+        return _error(
+            "git is not installed: install it (apt, dnf or `omarchy pkg add` install git) and rerun"
+        )
     args, ref = _take_flag(args, "--ref")
     args, repo_url = _take_flag(args, "--repo")
     yes = bool({"-y", "--yes"} & set(args))

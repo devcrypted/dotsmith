@@ -132,8 +132,11 @@ def onboard(
         print(f"Detected: {hw.describe(facts)}")
         print("Answers are saved to profile.yaml. Enter keeps the [default].\n")
 
+    # What this system does itself (spec 0034) is no question.
+    off = {key for key, task in (("gpu", "nvidia"), ("wm", "sway")) if task in config.skip_tasks}
+
     def asking(key: str) -> _Asker | None:
-        return asker if (only is None or key in only) and key not in skip else None
+        return asker if (only is None or key in only) and key not in skip | off else None
 
     def default(key: str, detected: object) -> object:
         if saved and not (only and key in only) and (answered is None or key in answered):
@@ -258,7 +261,7 @@ def onboard(
                 "Settings you changed yourself stay.",
                 gnome,
             )
-    if role != "desktop" or facts.wsl:
+    if role != "desktop" or facts.wsl or "wm" in off:
         wm = "none"  # a window manager needs a desktop session
     elif "wm" in given:
         wm = str(given["wm"])
@@ -429,8 +432,13 @@ def confirm_changes(tty: TextIO) -> bool:
     )
 
 
+asking = True  # off with --json: nobody sees a question there
+
+
 def terminal() -> TextIO | None:
     """stdin when it's a terminal, /dev/tty when piped (`curl … | bash`), else None."""
+    if not asking:
+        return None
     if sys.stdin.isatty():
         return sys.stdin
     try:

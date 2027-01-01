@@ -7,9 +7,9 @@ import re
 import shutil
 from pathlib import Path
 
-BLOCK_START = "# >>> dotfiles >>>"
-BLOCK_END = "# <<< dotfiles <<<"
-_BLOCK = re.compile(rf"^{re.escape(BLOCK_START)}\n.*?^{re.escape(BLOCK_END)}\n?", re.M | re.S)
+_START, _END = ">>> dotfiles >>>", "<<< dotfiles <<<"
+BLOCK_START = f"# {_START}"
+BLOCK_END = f"# {_END}"
 
 
 def backup(path: Path, home: Path, backup_dir: Path) -> Path:
@@ -53,14 +53,41 @@ def write_if_changed(path: Path, content: str) -> bool:
     return True
 
 
-def upsert_block(text: str, body: str) -> str:
-    """Insert or replace the dotfiles-managed block in ``text``; everything else is kept."""
-    block = f"{BLOCK_START}\n{body.rstrip()}\n{BLOCK_END}\n"
-    if _BLOCK.search(text):
-        return _BLOCK.sub(lambda _: block, text, count=1)
+def _marks(comment: str) -> tuple[str, str]:
+    close = " -->" if comment == "<!--" else ""  # Markdown
+    return f"{comment} {_START}{close}", f"{comment} {_END}{close}"
+
+
+def _find_block(text: str, comment: str) -> re.Match[str] | None:
+    start, end = map(re.escape, _marks(comment))
+    return re.search(rf"^{start}\n.*?^{end}\n?", text, re.M | re.S)
+
+
+def upsert_block(text: str, body: str, *, comment: str = "#", first: bool = False) -> str:
+    """Insert or replace the dotfiles-managed block in ``text``; everything else is kept.
+    ``comment`` starts a comment in that file's language; ``first`` puts a new block at the top."""
+    start, end = _marks(comment)
+    block = f"{start}\n{body.rstrip()}\n{end}\n"
+    if found := _find_block(text, comment):
+        return text[: found.start()] + block + text[found.end() :]
+    if first:
+        return f"{block}\n{text}" if text else block
     if text and not text.endswith("\n"):
         text += "\n"
     return f"{text}\n{block}" if text else block
+
+
+def remove_block(text: str, *, comment: str = "#") -> str:
+    """Take the managed block out again, with the empty line `upsert_block` put beside it."""
+    found = _find_block(text, comment)
+    if found is None:
+        return text
+    before, after = text[: found.start()], text[found.end() :]
+    if before.endswith("\n\n"):
+        before = before[:-1]
+    elif not before:
+        after = after.removeprefix("\n")
+    return before + after
 
 
 def display(path: Path, home: Path) -> str:

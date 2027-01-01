@@ -151,7 +151,7 @@ repos:
       - id: pytest
         name: unit tests
         language: python
-        additional_dependencies: [pytest, pyyaml, argcomplete]
+        additional_dependencies: [pytest, pyyaml, click]
         entry: python -m pytest -q
         pass_filenames: false
         files: ^(dotsmith/|tests/|config/|docs/features\.md)

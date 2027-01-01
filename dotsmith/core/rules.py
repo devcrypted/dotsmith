@@ -33,8 +33,14 @@ LABELS: dict[str, dict[str, str]] = {
     "hybrid": {"1": "two GPUs (hybrid laptop)", "0": "one GPU"},
     "laptop": {"1": "a laptop", "0": "a desktop or server machine"},
     "secure_boot": {"1": "Secure Boot on", "0": "Secure Boot off"},
-    "family": {"debian": "Debian, Ubuntu or Mint", "fedora": "Fedora"},
-    "distro": {"linuxmint": "Linux Mint", "ubuntu": "Ubuntu", "debian": "Debian", "fedora": "Fedora"},
+    "family": {"debian": "Debian, Ubuntu or Mint", "fedora": "Fedora", "omarchy": "Omarchy"},
+    "distro": {
+        "linuxmint": "Linux Mint",
+        "ubuntu": "Ubuntu",
+        "debian": "Debian",
+        "fedora": "Fedora",
+        "omarchy": "Omarchy",
+    },
     "role": {"desktop": "a desktop", "server": "a server"},
 }
 WARNS = {"ram_gb": "{n} GB of RAM"}

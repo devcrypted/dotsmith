@@ -28,6 +28,23 @@ Only look, change nothing: `curl -fsSL https://dot.kamal.sh | bash -s -- plan`
 
 Already have uv and git? `uv tool install dotsmith && dotsmith` does the same.
 
+## Omarchy
+
+Install Omarchy, then in its terminal:
+
+```bash
+omarchy pkg add github-cli && gh auth login     # only if your own settings are in a private repo
+curl -fsSL https://dot.kamal.sh | bash
+dotsmith ssh                                    # a new SSH key for this machine
+```
+
+Run it from the desktop, not over SSH: Omarchy's default apps can only be set there. What changes:
+[features.md](features.md#omarchy).
+
+**Beside Windows:** back up first. In Windows, turn BitLocker off and wait until it has finished. Keep every Windows
+partition (there are usually four) and delete only the old Linux ones. In Omarchy's installer choose the free space, not
+the whole disk.
+
 ## Windows 11
 
 See [windows.md](windows.md).

@@ -1,22 +1,24 @@
 ---
 name: dotsmith
 description: >-
-  This machine is managed by dotsmith from ~/.dotfiles. Use this skill for any request to
-  install, remove or update software; change settings of the shell, editor, terminal, desktop
-  or any app with a config file (e.g. "show line numbers in vim", "change the Ghostty theme");
-  fix an OS or dotfile problem; or back up and move configs. Make every change through
-  dotsmith so it lands in the user's repo instead of being lost on the next install.
+  This machine is managed by dotsmith from ~/.dotfiles. Use this skill for any request about this computer's
+  software, OS or settings, on any system (Omarchy, Arch, Ubuntu, Mint, Debian, Fedora): install, remove or
+  update an app, package or CLI tool; change a shell, alias, editor, terminal, desktop, keybinding, monitor,
+  theme, font, default app or any config file or dotfile (e.g. "show line numbers in vim", "change the
+  Ghostty theme"); fix an OS or dotfile problem; or back up and move configs. Make every change through
+  dotsmith so it lands in the user's repo instead of being lost on the next install or update.
 ---
 
 # dotsmith
 
 This machine's software and dotfiles come from the user's repo, `~/.dotfiles`, and the shared defaults of
 dotsmith (`~/.local/share/dotsmith`), applied by the `dotsmith` command.
-A change made straight in `$HOME` or with `apt`/`dnf` is undone or forgotten by the next install.
+A change made straight in `$HOME` or with `apt`/`dnf`/`pacman` is undone or forgotten by the next install.
 So every change goes into the repo, then gets applied.
 
 Always run `dotsmith`, never the `dots` alias: aliases don't exist in the non-interactive shell
-you run commands in. Add `--json` when you need to read the result; `-y` never asks.
+you run commands in. Every command takes `--json`: one document on standard output, no questions, and an
+`error` when it fails. `-y` says yes. Exit codes: 0 done, 1 an error, 2 nothing was changed.
 
 ## The user's layer
 
@@ -36,12 +38,27 @@ repo, and the copy wins from then on.
    - An unmanaged file: `dotsmith adopt <path>` moves it into their `modules/` and links it back;
      then edit it.
    - Software: `dotsmith search <term>`, then `dotsmith add <name>` or `dotsmith remove <name>`.
-     Never install with `apt`, `dnf`, `flatpak` or `mise` directly for what dotsmith covers.
+     Never install with `apt`, `dnf`, `pacman`, `yay`, `flatpak` or `mise` directly for what dotsmith covers.
 3. **Preview, then apply.** `dotsmith plan`, then `dotsmith apply -y`. Check the result the way
    the user would: run the app or command, or show the changed setting.
 4. **Save.** `dotsmith check` (secrets and personal data), then
    `dotsmith save -m "<what changed and why>"`. Ask before pushing (`dotsmith save --push`);
    never push without a yes.
+
+To find settings nobody manages yet: `dotsmith scan --json` lists them, `dotsmith which <path> --json` tells for
+one file. What is set up and pending: `dotsmith status --json`. What needs attention: `dotsmith doctor --json`.
+
+## On Omarchy
+
+The `omarchy` skill, if there is one, knows *how* Omarchy does something; dotsmith makes it *last*.
+
+- Never edit anything under `/usr/share/omarchy`, and never replace or link over a file that Omarchy ships in
+  `~/.config`: its updates overwrite those. `dotsmith edit <path> --print` gives the user's own file, which loads
+  after Omarchy's and wins. For keys and windows that is `~/.config/hypr/dotsmith.lua`.
+- OS actions go through the `omarchy` command (`omarchy --help`): theme, font, default apps, `omarchy update`.
+  Never run `pacman -Syu` yourself. Software still goes through `dotsmith add`.
+- After a change with Omarchy's menus or commands, run `dotsmith save -m "<what>" -y`, so that it comes back on
+  a new install.
 
 ## Rules
 

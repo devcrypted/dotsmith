@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""For `cprof` in every shell: print "<email><TAB><usage bars>" for a profile's .claude.json."""
+
+import json
+import os
+import sys
+import time
+import urllib.request
+from datetime import datetime
+from pathlib import Path
+
+try:
+    profile = Path(sys.argv[1])
+    d = json.loads(profile.read_text())
+except (OSError, ValueError, IndexError):
+    sys.exit()
+email = (d.get("oauthAccount") or {}).get("emailAddress") or "?"
+cache = d.get("cachedUsageUtilization") or {}
+u = cache.get("utilization") or {}
+now = time.time()
+fetched = cache.get("fetchedAtMs", 0) / 1000
+note = ""
+
+# Ask the usage API with the profile's own token (read only; nothing is written).
+# An expired token or no network keeps the cached numbers.
+try:
+    cred = json.loads(profile.with_name(".credentials.json").read_text())["claudeAiOauth"]
+    if cred["expiresAt"] / 1000 <= now:
+        note = "token expired, use this profile once to refresh"
+    else:
+        req = urllib.request.Request(
+            "https://api.anthropic.com/api/oauth/usage",
+            headers={"Authorization": "Bearer " + cred["accessToken"], "anthropic-beta": "oauth-2025-04-20"},
+        )
+        u = json.load(urllib.request.urlopen(req, timeout=4))
+        fetched = now
+except (OSError, ValueError, KeyError):
+    note = note or "offline, showing cached"
+esc = chr(27) + "["
+use_color = "NO_COLOR" not in os.environ
+
+
+def paint(code, text):
+    return esc + code + "m" + text + esc + "0m" if use_color else text
+
+
+def span(minutes):
+    if minutes >= 1440:
+        return f"{minutes // 1440}d{minutes % 1440 // 60}h"
+    return f"{minutes // 60}h{minutes % 60:02d}m"
+
+
+def window(name, key):
+    w = u.get(key)
+    if not w:
+        return paint("2", name + " " + "?" * 10 + "   ?")
+    reset = datetime.fromisoformat(w["resets_at"]).timestamp()
+    pct = 0 if reset <= now else min(100, max(0, round(w["utilization"])))
+    color = "32" if pct < 60 else "33" if pct < 85 else "31"
+    filled = round(pct / 10)
+    bar = paint(color, chr(0x2588) * filled) + paint("2", chr(0x2591) * (10 - filled))
+    reset_txt = "reset" if reset <= now else "resets " + span(int((reset - now) // 60))
+    return f"{paint('1', name)} {bar} {paint('1;' + color, f'{pct:3d}%')} {paint('2', reset_txt)}"
+
+
+usage = ""
+if u:
+    age = int((now - fetched) // 60)
+    if age < 1:
+        ago = ""
+    elif age >= 1440:
+        ago = f"{age // 1440}d"
+    elif age >= 60:
+        ago = f"{age // 60}h"
+    else:
+        ago = f"{age}m"
+    stamp = note or ("live" if not ago else "cached " + ago + " ago")
+    usage = window("5h", "five_hour") + "   " + window("7d", "seven_day") + "   " + paint("2", stamp)
+print(email + chr(9) + usage)

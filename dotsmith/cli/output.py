@@ -50,6 +50,7 @@ class Output:
         color: bool | None = None,
         json_mode: bool = False,
         clock: Callable[[], float] = time.monotonic,
+        emit: Callable[[dict[str, Any]], None] | None = None,
     ) -> None:
         self.stream = stream or sys.stdout
         if color is None:
@@ -57,6 +58,7 @@ class Output:
         self.color = color and not json_mode
         self.json = json_mode
         self.clock = clock
+        self.emit = emit  # who gets the document; None: it is printed
         self.counts = {"add": 0, "change": 0, "remove": 0}
         self.items: list[dict[str, str]] = []
         self.skips: list[str] = []
@@ -126,7 +128,7 @@ class Output:
 
     def failed(self, task: str, change: Any, error: str) -> None:
         if self.items:
-            self.items[-1]["status"] = "failed"
+            self.items[-1] |= {"status": "failed", "error": error.strip()}
         took = f"(failed after {_elapsed(self.clock() - self._started)})"
         self._print(f"  {self.paint(COLORS['!'], '!')} {task}: {change.summary} {self.paint('31', took)}")
         for line in error.strip().splitlines()[-25:]:
@@ -156,7 +158,10 @@ class Output:
                 "notes": self.notes,
                 "summary": {**c, "tasks": n},
             }
-            print(json.dumps(doc, indent=2), file=self.stream, flush=True)
+            if self.emit:
+                self.emit(doc)
+            else:
+                print(json.dumps(doc, indent=2), file=self.stream, flush=True)
             return
         self._print()
         if not any(c.values()):

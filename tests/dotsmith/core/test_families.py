@@ -44,7 +44,7 @@ def test_a_package_is_a_plain_name_or_a_name_per_family(tmp_path):
 
 
 def test_a_named_package_needs_at_least_one_name(tmp_path):
-    with pytest.raises(ConfigError, match=r"packages\[0\]: give an apt and/or a dnf name"):
+    with pytest.raises(ConfigError, match=r"packages\[0\]: give an apt, dnf or pacman name"):
         _load(tmp_path, "packages: [{}]")
 
 

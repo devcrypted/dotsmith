@@ -318,3 +318,13 @@ def test_ai_skill_has_a_flag():
     from dotsmith.cli import main as cli
 
     assert cli._parse(["plan", "--no-ai-skill"]).ai_skill is False
+
+
+def test_a_system_that_brings_its_own_driver_and_window_manager_is_not_asked_about_them():
+    """Spec 0034: on Omarchy `skip_tasks` names both."""
+    tty = io.StringIO("\n" * 30)
+    config = Config(skip_tasks=("nvidia", "sway"))
+    hw = Hardware(ram_gb=16, cpus=8, desktop=True, gpu="NVIDIA GeForce RTX 3060")
+    profile = onboard.onboard(config, FACTS, given={"wm": "sway"}, tty=tty, hw=hw)
+    assert profile.gpu is True  # apps for the GPU still come
+    assert profile.wm == "none"

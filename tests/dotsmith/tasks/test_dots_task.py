@@ -20,7 +20,7 @@ entrypoints = [{{ name = "dotsmith", install-path = "{bin}/dotsmith", from = "do
 def test_packaging_installs_the_dotsmith_command_with_current_dependencies():
     project = tomllib.loads(layout.pyproject(layout.REPO).read_text())
     assert project["project"]["scripts"] == {"dotsmith": "dotsmith.cli.launcher:main"}
-    assert project["project"]["dependencies"] == ["pyyaml>=6.0.5", "argcomplete>=3.9.1"]
+    assert project["project"]["dependencies"] == ["pyyaml>=6.0.5", "click>=8.1.3"]
     assert project["build-system"]["build-backend"] == "uv_build"
 
 

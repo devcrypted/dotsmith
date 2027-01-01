@@ -1,0 +1,160 @@
+# What differs on Omarchy (spec 0034), merged over config/config.yaml on Omarchy only. Your own changes
+# go in omarchy/config.yaml in your repo: same shape, and a key set to null is dropped.
+# Omarchy updates often, so dotsmith never writes to an Omarchy file beyond its own marked block, and never
+# to /usr/share/omarchy.
+
+shells: {default: bash, install: [bash]} # what Omarchy is built around
+
+# Omarchy does these itself, or they belong to another system.
+skip_tasks: [swap, snapshots, cinnamon, gnome, themes, sway, harden, nvidia, cuda, repos, fonts]
+
+# Omarchy ships most of these as packages and updates them with the system.
+tools: {uv: null, fzf: null, zoxide: null, eza: null, bat: null, starship: null, lazygit: null, yq: null, atuin: null, delta: null}
+personas:
+  python: {tools: {uv: null}}
+  ai:
+    packages: [herdr, opencode]
+    tools: {herdr: null, opencode: null}
+apps:
+  doppler: {mise: {doppler: latest}} # its own repos are for apt and dnf
+  whatsie: null # Omarchy has WhatsApp as a web app
+  jan: null
+
+nvidia: {cuda: false, container_toolkit: false} # the driver comes with Omarchy
+docker: {sudoless: true} # you join the docker group, so anything you run can become root; false: use sudo
+
+snapshots:
+  exclude:
+    /var/cache: null # the big part, pacman's cache, is already outside the snapshots
+    /var/log: null # so are the logs
+    /var/lib/ollama: {stop: [ollama.service]} # AI models
+
+# Omarchy links ~/.claude/CLAUDE.md to this file.
+ai_instructions: {file: ~/.agents/AGENTS.md}
+
+omarchy:
+  # Installed, and never removed by an Omarchy update, even if Omarchy stops shipping one.
+  keep: [mise-bin, uv, fzf, zoxide, eza, bat, starship, lazygit, atuin, git-delta, go-yq]
+  # Removed once; what you add later stays. The lists follow Omarchy's own "remove preinstalls".
+  remove:
+    packages: [aether, cliamp, libreoffice-fresh, pinta, obsidian, omacut, monologue, omacalc, omawrite, hype, signed, fantasi, flowtunes]
+    web_apps:
+      - Amap
+      - Basecamp
+      - Bilibili
+      - ChatGPT
+      - DeepSeek
+      - Discord
+      - Google Contacts
+      - Google Maps
+      - Google Messages
+      - Google Photos
+      - HEY
+      - Netflix
+      - Qwen
+      - Spotify
+      - Weibo
+      - X
+      - YouTube
+      - Zoom
+    kept: ~/.local/state/omarchy/google-service-apps # web apps you installed with Omarchy's Google service stay
+    mark: ~/.local/state/omarchy/preinstalls-removed
+  # Omarchy's default apps. Each is set once, so what you pick later in its menu stays.
+  defaults: {agent: claude, browser: brave, terminal: ghostty, editor: code}
+  # Apps that only the AUR or Flathub has, which you allow by name, e.g. zoom: flatpak
+  sources: {todoist: aur}
+
+  # Modules in config/omarchy/modules/ that only Omarchy gets; that folder also holds its variants of shared files.
+  # omarchy-hook: after an Omarchy update, `dotsmith after-update` puts your settings back. Leave it out to stop that.
+  modules: [hypr, omarchy-hook]
+  # Your settings never go into a file that Omarchy ships (spec 0035). files: a module's file -> its own place.
+  # into + block: the one block added to Omarchy's file to load it, harmless when your file is missing or broken.
+  overlays:
+    hypr:
+      needs: .config/hypr/dotsmith.lua
+      into: .config/hypr/hyprland.lua
+      comment: "--"
+      block: |
+        do
+          local ok, err = pcall(require, "hypr.dotsmith")
+          if not ok then print("dotsmith: " .. tostring(err)) end
+        end
+    ghostty:
+      files: {.config/ghostty/config.ghostty: .config/dotsmith/overlay/ghostty}
+      into: .config/ghostty/config
+      block: config-file = ?"~/.config/dotsmith/overlay/ghostty"
+    tmux:
+      files: {.config/tmux/tmux.conf: .config/dotsmith/overlay/tmux.conf}
+      into: .config/tmux/tmux.conf
+      block: source-file -q ~/.config/dotsmith/overlay/tmux.conf
+    git:
+      files: {.config/git/config: .config/dotsmith/overlay/git}
+      into: .gitconfig # git reads it after Omarchy's ~/.config/git/config
+      create: true
+      first: true # your name, and what tools such as gh write there, still win
+      block: "[include]\n\tpath = ~/.config/dotsmith/overlay/git"
+    nvim:
+      files: {.config/nvim/init.lua: .config/nvim/after/plugin/dotsmith.lua} # Neovim loads it by itself, last
+    lazygit:
+      files: {.config/lazygit/config.yml: .config/dotsmith/overlay/lazygit.yml}
+      env: {LG_CONFIG_FILE: [~/.config/lazygit/config.yml, ~/.config/dotsmith/overlay/lazygit.yml]}
+    starship:
+      files: {.config/starship.toml: .config/dotsmith/overlay/starship.toml}
+      env: {STARSHIP_CONFIG: [~/.config/dotsmith/overlay/starship.toml]}
+    herdr:
+      files: {.config/herdr/config.toml: ""} # Omarchy's own is kept: it follows its themes
+  # Where Omarchy keeps the defaults it copies, and where in your home they go.
+  shipped: {/etc/skel: "", /usr/share/omarchy/config: .config}
+  # What Omarchy's menus write. `dotsmith save` shows each change and keeps it in omarchy/captured/ in your repo;
+  # `dotsmith apply` puts it back. `*` matches names. ask: never put on another machine without asking.
+  capture:
+    files:
+      - .config/hypr/monitors.lua
+      - .config/hypr/input.lua
+      - .config/hypr/bindings.lua
+      - .config/hypr/looknfeel.lua
+      - .config/hypr/autostart.lua
+      - .config/hypr/hyprsunset.conf
+      - .config/omarchy/shell.json
+      - .config/omarchy/extensions/omarchy-menu.jsonc
+      - .config/omarchy/hooks/*.d/*
+    skip: [.config/omarchy/hooks/*/omazed, .config/omarchy/hooks/*/10-owe-sync] # apps install these themselves
+    ask: [.config/hypr/monitors.lua]
+    names:
+      theme: {get: [omarchy, theme, current], set: [omarchy, theme, set]}
+      font: {get: [omarchy, font, current], set: [omarchy, font, set]}
+  aliases: /usr/share/omarchy/default/bash/aliases # for `dotsmith doctor`, which says where yours differ
+  # What dotsmith uses from Omarchy, as paths in its source. A weekly job checks that they still exist.
+  relies_on:
+    - bin/omarchy
+    - bin/omarchy-pkg-add
+    - bin/omarchy-pkg-drop
+    - bin/omarchy-pkg-aur-add
+    - bin/omarchy-update
+    - bin/omarchy-default-agent
+    - bin/omarchy-default-browser
+    - bin/omarchy-default-terminal
+    - bin/omarchy-default-editor
+    - bin/omarchy-webapp-remove
+    - bin/omarchy-hook
+    - bin/omarchy-theme-current
+    - bin/omarchy-theme-set
+    - bin/omarchy-font-current
+    - bin/omarchy-font-set
+    - config/hypr/hyprland.lua
+    - config/ghostty/config
+    - config/tmux/tmux.conf
+    - config/git/config
+    - config/lazygit/config.yml
+    - config/starship.toml
+    - config/herdr/config.toml
+    - default/hypr/bootstrap.lua
+    - default/bash/rc
+    - default/bash/aliases
+    - config/omarchy/shell.json
+    - config/hypr/monitors.lua
+    - config/hypr/input.lua
+    - config/hypr/bindings.lua
+    - config/hypr/looknfeel.lua
+    - config/hypr/autostart.lua
+    - config/hypr/hyprsunset.conf

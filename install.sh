@@ -14,6 +14,7 @@ CLONE_DIR="${DOTFILES_DIR:-$HOME/.dotfiles}"
 ENGINE_DIR="${DOTSMITH_ENGINE:-${XDG_DATA_HOME:-$HOME/.local/share}/dotsmith}"
 PACKAGE="${DOTSMITH_PACKAGE:-dotsmith}"              # tests install a local wheel
 OS_RELEASE="${DOTSMITH_OS_RELEASE:-/etc/os-release}" # tests describe another system
+OMARCHY="${DOTSMITH_OMARCHY:-/usr/share/omarchy}"    # its folder; tests name another
 UV_INSTALLER=https://astral.sh/uv/install.sh
 
 die() {
@@ -49,13 +50,15 @@ os_value() { (
 # True when version $1 is at least $2.
 at_least() { [[ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -1)" == "$2" ]]; }
 
-# Debian family (apt) or Fedora family (dnf). Anything else is refused before a change is made.
+# Debian family (apt), Fedora family (dnf) or Omarchy. Anything else is refused before a change is made.
 package_manager() {
   local id like version need="" found=""
   id="$(os_value ID)" like="$(os_value ID_LIKE)" version="$(os_value VERSION_ID)"
   case " $id $like " in
     *" debian "* | *" ubuntu "*) found=apt ;;
     *" fedora "*) found=dnf ;;
+    *" omarchy "*) found=omarchy ;;
+    *" arch "*) [[ ! -d "$OMARCHY" ]] || found=omarchy ;;
   esac
   case "$id" in
     debian) need=12 ;;
@@ -64,7 +67,7 @@ package_manager() {
     fedora) need=42 ;;
   esac
   if [[ -z "$found" ]] || { [[ -n "$need" && -n "$version" ]] && ! at_least "$version" "$need"; }; then
-    die "$(os_value PRETTY_NAME) is not supported. dotsmith needs Debian 12, Ubuntu 24.04, Linux Mint 22 or Fedora 42, or newer. Nothing was changed."
+    die "$(os_value PRETTY_NAME) is not supported. dotsmith needs Debian 12, Ubuntu 24.04, Linux Mint 22, Fedora 42 or Omarchy, or newer. Nothing was changed."
   fi
   echo "$found"
 }
@@ -77,6 +80,8 @@ install_packages() {
     as_root apt-get update -qq || die "apt could not update its lists: check the network, then run this again"
     as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" >/dev/null ||
       die "apt could not install: $*"
+  elif [[ $pm == omarchy ]]; then
+    omarchy pkg add "$@" || die "Omarchy could not install: $*"
   else
     as_root dnf install -y -q "$@" >/dev/null || die "dnf could not install: $*"
   fi
@@ -104,6 +109,7 @@ from_web() {
   local missing=()
   command -v git >/dev/null || missing+=(git)
   command -v curl >/dev/null || missing+=(curl ca-certificates)
+  if [[ $pm == omarchy ]] && ! command -v uv >/dev/null; then missing+=(uv); fi # a package there
   ((${#missing[@]} == 0)) || install_packages "$pm" "${missing[@]}"
   install_uv
 
@@ -123,19 +129,23 @@ from_web() {
 from_clone() {
   local pm="$1" repo="$2"
   shift 2
-  # The distro's Python, which is where apt installs python3-yaml. A `python3` earlier on
-  # PATH (mise, pyenv, conda) usually lacks PyYAML, so only fall back to it if needed.
+  # The distro's Python, which is where apt installs its libraries. A `python3` earlier on
+  # PATH (mise, pyenv, conda) usually lacks them, so only fall back to it if needed.
   PY3=/usr/bin/python3
   [[ -x "$PY3" ]] || PY3="$(command -v python3 || echo /usr/bin/python3)"
-  local missing=() yaml_package=python3-yaml
-  [[ $pm == apt ]] || yaml_package=python3-pyyaml
+  local missing=() yaml_package=python3-yaml click_package=python3-click
+  case $pm in
+    dnf) yaml_package=python3-pyyaml ;;
+    omarchy) yaml_package=python-yaml click_package=python-click ;;
+  esac
   command -v git >/dev/null || missing+=(git)
   "$PY3" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null || missing+=(python3)
   "$PY3" -c 'import yaml' 2>/dev/null || missing+=("$yaml_package")
+  "$PY3" -c 'import click' 2>/dev/null || missing+=("$click_package")
   if ((${#missing[@]})); then
     install_packages "$pm" "${missing[@]}"
     PY3=/usr/bin/python3
-    "$PY3" -c 'import yaml' 2>/dev/null || die "$yaml_package is installed but $PY3 can't import it"
+    "$PY3" -c 'import yaml, click' 2>/dev/null || die "$yaml_package and $click_package are installed but $PY3 can't import them"
   fi
 
   # A sparse clone made before the layout of spec 0020 lacks dotsmith/ after a `git pull`:

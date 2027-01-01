@@ -27,6 +27,7 @@ class Context:
     run_id: str
     pm: PackageManager
     notes: list[str] = field(default_factory=list)
+    ask: Callable[[str], bool] | None = None  # a yes/no question, when somebody is there to answer
 
     @property
     def backup_dir(self) -> Path:
@@ -48,6 +49,11 @@ class Change:
     summary: str
     apply: Callable[[], object]
     action: str = ""  # add | change | remove | replace; empty: read from the summary's verb (output.py)
+
+
+def active(task: Task, ctx: Context) -> bool:
+    """Whether ``task`` runs on this machine: wanted there, and not in `skip_tasks`."""
+    return task.name not in ctx.config.skip_tasks and task.enabled(ctx)
 
 
 class Task(ABC):

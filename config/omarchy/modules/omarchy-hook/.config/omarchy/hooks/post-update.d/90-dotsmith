@@ -1,0 +1,8 @@
+#!/bin/bash
+# Runs after each `omarchy update`: puts back what the update took from your settings (files in $HOME
+# only, no password) and names missing packages. Whatever happens, the update goes on.
+PATH="$HOME/.local/bin:$PATH"
+if command -v dotsmith >/dev/null 2>&1; then
+  timeout 60 dotsmith after-update </dev/null || true
+fi
+exit 0

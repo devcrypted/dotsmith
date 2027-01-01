@@ -23,6 +23,7 @@ finds nothing to apply.
   checkout (git refuses to track a file outside it; found while testing).
 - **The wheel stays a stdlib launcher** around today's argparse CLI. No Typer: argcomplete already
   gives completion, and a rewrite of the 700-line CLI would add dependencies for no user-visible gain.
+  (Since spec 0037 the CLI is on Click.)
 - **Publishing** (asked): Trusted Publishing from GitHub Actions on a `vX.Y.Z` tag, straight to
   PyPI after a manual approval (the owner dropped a TestPyPI stage). No token anywhere. The owner registers the project once.
 - **Version** (asked): `version` in `pyproject.toml`; the workflow refuses a tag that differs.

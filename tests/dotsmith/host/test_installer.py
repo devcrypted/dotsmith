@@ -14,6 +14,8 @@ from dotsmith.host import layout
 
 SCRIPT = layout.installer(layout.REPO)
 FEDORA = 'ID=fedora\nVERSION_ID=43\nPRETTY_NAME="Fedora Linux 43"\n'
+OMARCHY = 'ID=omarchy\nID_LIKE=arch\nVERSION_ID="4.6.3"\nPRETTY_NAME="Omarchy"\n'
+ARCH = 'ID=arch\nPRETTY_NAME="Arch Linux"\n'
 UBUNTU = 'ID=ubuntu\nID_LIKE=debian\nVERSION_ID="24.04"\nPRETTY_NAME="Ubuntu 24.04"\n'
 
 
@@ -89,7 +91,7 @@ def test_debian_family_uses_apt(box):
 @pytest.mark.parametrize(
     "release",
     [
-        'ID=arch\nPRETTY_NAME="Arch Linux"\n',
+        ARCH,
         'ID=debian\nVERSION_ID="11"\nPRETTY_NAME="Debian 11"\n',
         'ID=ubuntu\nID_LIKE=debian\nVERSION_ID="22.04"\nPRETTY_NAME="Ubuntu 22.04"\n',
         'ID=fedora\nVERSION_ID=41\nPRETTY_NAME="Fedora Linux 41"\n',
@@ -100,6 +102,24 @@ def test_an_unsupported_system_is_refused_before_anything_is_installed(box, rele
     code, out, log = box.run("--yes", os_release=release)
     assert code == 1 and log == ""
     assert "Fedora 42" in out and release.split('PRETTY_NAME="')[1].split('"')[0] in out
+
+
+def test_omarchy_uses_its_own_command(box):
+    (box.bin / "git").unlink()
+    (box.bin / "uv").rename(box.bin / "uv.off")
+    install = f'cp "{box.bin}/uv.off" "{box.bin}/uv"; cp "{box.bin}/uv.off" "{box.bin}/git"'
+    (box.bin / "cp").symlink_to(shutil.which("cp"))
+    box.fake("omarchy", install)
+    code, out, log = box.run("plan", "--yes", os_release=OMARCHY)
+    assert code == 0, out
+    assert "omarchy pkg add git uv" in log
+    assert not any(word in log for word in ("dnf", "apt-get", "curl", "sudo"))
+
+
+def test_arch_with_omarchys_folder_is_omarchy(box, tmp_path):
+    (tmp_path / "omarchy").mkdir()
+    code, out, _ = box.run("plan", "--yes", os_release=ARCH, DOTSMITH_OMARCHY=str(tmp_path / "omarchy"))
+    assert code == 0, out
 
 
 def test_missing_sudo_says_how_to_go_on(box):

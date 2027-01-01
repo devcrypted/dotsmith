@@ -71,7 +71,14 @@ def machine(tmp_path, monkeypatch):
     home.mkdir()
     monkeypatch.setattr(launcher, "REPO", site)
     monkeypatch.setenv("HOME", str(home))
-    for name in ("DOTFILES_DIR", "DOTFILES_REPO", "_ARGCOMPLETE", "DOTSMITH_HOME", "XDG_CONFIG_HOME"):
+    monkeypatch.delenv("_DOTSMITH_COMPLETE", raising=False)
+    for name in (
+        "DOTFILES_DIR",
+        "DOTFILES_REPO",
+        "_ARGCOMPLETE",
+        "DOTSMITH_HOME",
+        "XDG_CONFIG_HOME",
+    ):
         monkeypatch.delenv(name, raising=False)
     calls: list = []
     monkeypatch.setattr(launcher, "_exec", lambda argv, env: calls.append((argv, env)))
@@ -153,7 +160,7 @@ def test_an_existing_folder_that_is_not_a_checkout_is_not_cloned_into(machine, c
 
 def test_help_and_completion_never_clone(machine, monkeypatch, capsys):
     assert launcher.main(["--help"]) == 0 and "launcher" in capsys.readouterr().out
-    monkeypatch.setenv("_ARGCOMPLETE", "1")
+    monkeypatch.setenv("_DOTSMITH_COMPLETE", "bash_complete")
     assert launcher.main(["pl"]) == 0
     assert not (machine.home / ".dotfiles").exists() and machine.calls == []
 

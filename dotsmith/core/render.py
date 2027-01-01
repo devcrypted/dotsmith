@@ -19,7 +19,7 @@ def generated_files(config: Config, home: Path) -> dict[str, str]:
     paths = [_expand(p, home) for p in config.path]
     env = {"DOTFILES_PROMPT": config.prompt, **config.env}
     return {
-        "env.sh": HEADER + env_sh(env, paths),
+        "env.sh": HEADER + env_sh(env, paths) + env_files_sh(config, home),
         "aliases.sh": HEADER + aliases_sh(config.aliases),
         "env.fish": HEADER + env_fish(env, paths),
         "abbr.fish": HEADER + abbr_fish(config.aliases),
@@ -36,6 +36,22 @@ def env_sh(env: dict[str, str], paths: list[str]) -> str:
     if paths:
         lines.append("export PATH")
     return _body(lines)
+
+
+def env_files_sh(config: Config, home: Path) -> str:
+    """Variables that name config files (Omarchy, spec 0035): only the ones that exist right now,
+    because lazygit stops when a file in the list is missing."""
+    lines = []
+    for overlay in config.omarchy.overlays.values():
+        for name, files in overlay.env.items():
+            names = " ".join(shlex.quote(_expand(f, home)) for f in files)
+            lines += [
+                f"_files=; for _file in {names}; do",
+                '  [ -r "$_file" ] && _files="${_files:+$_files,}$_file"',
+                "done",
+                f'[ -z "$_files" ] || export {name}="$_files"',
+            ]
+    return _body([*lines, "unset _files _file"]) if lines else ""
 
 
 def aliases_sh(aliases: dict[str, str]) -> str:

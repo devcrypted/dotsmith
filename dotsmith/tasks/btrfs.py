@@ -13,6 +13,7 @@ import contextlib
 import os
 import shutil
 import tempfile
+from collections.abc import Iterable
 from functools import partial
 from pathlib import Path
 
@@ -52,9 +53,15 @@ class Btrfs(Task):
                 changes.append(Change(summary, partial(run, ["systemctl", "start", SERVICE], root=True)))
         elif (UNIT_DIR / TIMER).exists():
             changes.append(Change("remove the monthly btrfs balance timer", _uninstall))
-        for path, entry in ctx.config.snapshots.exclude.items():
+        return changes + self.exclude(ctx, ctx.config.snapshots.exclude)
+
+    def exclude(self, ctx: Context, folders: Iterable[str]) -> list[Change]:
+        """Each of ``folders`` into a subvolume of its own, where it isn't yet."""
+        changes = []
+        for path in folders:
             if _separate(path):
                 continue
+            entry = ctx.config.snapshots.exclude.get(path, Exclude())
             name = subvolume_name(path)
             if Path(path).exists():
                 summary = f"move {path} into its own btrfs subvolume {name}, left out of snapshots"

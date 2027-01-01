@@ -75,6 +75,11 @@ def config_file(repo: Path) -> Path:
     return config_dir(repo) / "config.yaml"
 
 
+def family_config(repo: Path, family: str) -> Path:
+    """What differs on one family of systems, merged over config.yaml only there (spec 0034)."""
+    return config_dir(repo) / family / "config.yaml"
+
+
 def cloud_file(repo: Path) -> Path:
     return config_dir(repo) / "cloud.yaml"
 
@@ -86,6 +91,11 @@ def presets_dir(repo: Path) -> Path:
 def modules_dir(repo: Path) -> Path:
     """Files symlinked into $HOME, one folder per module."""
     return config_dir(repo) / "modules"
+
+
+def family_modules(repo: Path, family: str) -> Path:
+    """Modules only one family gets, and its variants of shared module files (spec 0035)."""
+    return config_dir(repo) / family / "modules"
 
 
 def seeds_dir(repo: Path) -> Path:
@@ -163,8 +173,31 @@ def user_config(repo: Path) -> Path:
     return user_dir(repo) / "config.yaml"
 
 
+def user_family_config(repo: Path, family: str) -> Path:
+    return user_dir(repo) / family / "config.yaml"
+
+
 def user_modules(repo: Path) -> Path:
     return user_dir(repo) / "modules"
+
+
+def user_family_modules(repo: Path, family: str) -> Path:
+    return user_dir(repo) / family / "modules"
+
+
+def user_captured(repo: Path) -> Path:
+    """Copies of what Omarchy's menus changed (spec 0036)."""
+    return user_dir(repo) / "omarchy" / "captured"
+
+
+def user_module_roots(repo: Path, family: str) -> tuple[Path, ...]:
+    return user_modules(repo), user_family_modules(repo, family)
+
+
+def module_roots(repo: Path, family: str) -> tuple[Path, ...]:
+    """Every folder that holds modules on a system of ``family``. A file in a later one replaces the
+    file at the same path in an earlier one."""
+    return modules_dir(repo), family_modules(repo, family), *user_module_roots(repo, family)
 
 
 def user_presets(repo: Path) -> Path:

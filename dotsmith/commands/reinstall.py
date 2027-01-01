@@ -19,11 +19,15 @@ def plan(ctx: Context, names: Iterable[str]) -> list[Change]:
     for name in names:
         app = config.apps.get(name)
         if app:
-            fedora = ctx.facts.family == "fedora"
-            repo = app.dnf_repo if fedora else app.apt_repo
-            packages = [*(app.dnf if fedora else app.apt), *(repo.packages if repo else ())]
+            manager = ctx.facts.pm_name
+            repo = getattr(app, f"{manager}_repo", None)
+            packages = [*getattr(app, manager), *(repo.packages if repo else ())]
             changes += [_native(ctx, package) for package in packages]
             changes += [_mise(tool) for tool in app.mise]
+            if app.aur:
+                argv = ["yay", "-S", "--noconfirm", "--rebuild", *app.aur]
+                summary = f"reinstall {name} (AUR {' '.join(app.aur)})"
+                changes.append(Change(summary, partial(run, argv, calls_sudo=True)))
             if app.flatpak:
                 summary = f"reinstall {name} (flatpak {app.flatpak})"
                 changes.append(Change(summary, partial(install_flatpak, app.flatpak, reinstall=True)))

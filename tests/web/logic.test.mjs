@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import {
-  OSES, appStatus, change, command, customized, defaults, fromPreset, fromQuery, hasChoices, board, extras, hang, info, optionStatus, pickUse, presetsFor, questions, restore, shareUrl, systemOf, toQuery, toggleApp, useOf, uses, windowsApps,
+  OSES, alwaysThere, appStatus, change, command, customized, defaults, facts, fromPreset, fromQuery, hasChoices, board, extras, hang, info, optionStatus, pickUse, presetsFor, questions, restore, shareUrl, systemOf, toQuery, toggleApp, useOf, uses, windowsApps,
 } from "../../web/public/logic.js";
 
 const catalog = JSON.parse(readFileSync(new URL("../../web/public/catalog.json", import.meta.url)));
@@ -88,6 +88,31 @@ test("Fedora disables Debian-only apps; an ARM CPU disables x86-only apps; RAM o
   const small = app({ ...defaults(catalog), ram: 8, add: ["ollama"] }, "ollama");
   assert.equal(small.disabled, false);
   assert.equal(small.warning, "Works best with 16 GB of RAM or more (this setup: 8 GB)");
+});
+
+test("Omarchy is a system of its own: bash, its packages, and what it does itself is off", () => {
+  const s = { ...defaults(catalog), os: "omarchy" };
+  assert.equal(facts(s).family, "omarchy");
+  assert.equal(app(s, "brave").disabled, false);
+  assert.equal(app(s, "claude-desktop").disabled, false);
+  assert.equal(app(s, "timeshift").reason, "Not available for Omarchy");
+  for (const option of ["wm", "nvidia", "set.nvidia.cuda", "set.swap.enabled", "set.snapshots.keep.weekly"]) {
+    assert.equal(optionStatus(catalog, s, option).reason, "Omarchy does this itself", option);
+  }
+  assert.equal(optionStatus(catalog, s, "docker").disabled, false);
+  assert.equal(optionStatus(catalog, { ...s, os: "fedora" }, "nvidia").disabled, false);
+  assert.equal(change(catalog, { ...defaults(catalog), wm: "sway" }, { os: "omarchy" }).state.wm, "none");
+  assert.equal(fromQuery(catalog, "os=omarchy&docker=0").os, "omarchy");
+  const ask = questions(catalog, s).join(" | ");
+  assert.match(ask, /email/);
+  assert.doesNotMatch(ask, /GNOME|Sway|NVIDIA|Mint/);
+  assert.match(alwaysThere(catalog, s), /bash/);
+  assert.doesNotMatch(alwaysThere(catalog, s), /fish/);
+  assert.match(alwaysThere(catalog, defaults(catalog)), /fish, zsh and bash/);
+});
+
+test("the owner's own presets are listed for nobody", () => {
+  assert.deepEqual(uses(catalog, defaults(catalog)).filter(([n]) => n.startsWith("kamal")), []);
 });
 
 test("a toolset's app says which toolset brings it", () => {

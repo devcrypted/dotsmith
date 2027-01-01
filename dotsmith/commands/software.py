@@ -40,8 +40,12 @@ def _read(path: Path) -> dict[str, Any]:
 
 def _write_user(ctx: Context, data: dict[str, Any]) -> None:
     """user/config.yaml, keeping its leading comment block."""
-    path = layout.user_config(ctx.repo)
-    lines = path.read_text().splitlines(keepends=True) if path.exists() else USER_CONFIG.splitlines(True)
+    write_yaml(layout.user_config(ctx.repo), data, new=USER_CONFIG)
+
+
+def write_yaml(path: Path, data: dict[str, Any], *, new: str = "") -> None:
+    """Write ``data``, keeping the file's leading comment block (``new``: that of a new file)."""
+    lines = (path.read_text() if path.exists() else new).splitlines(keepends=True)
     header = "".join(line for line in _leading_comments(lines))
     path.parent.mkdir(parents=True, exist_ok=True)
     body = yaml.safe_dump(data, sort_keys=False) if data else ""
@@ -88,6 +92,8 @@ def _mise_has(name: str) -> bool:
 def _external(ctx: Context, term: str) -> dict[str, list[str]]:
     if ctx.facts.family == "fedora":
         packages = [line.split(".")[0] for line in _lines(["dnf", "-q", "search", term]) if " : " in line]
+    elif ctx.facts.family == "omarchy":
+        packages = _lines(["pacman", "-Ssq", "--", term])
     else:
         packages = [line.split(" - ")[0] for line in _lines(["apt-cache", "search", "--names-only", term])]
     flatpak = [line.split("\t")[2] for line in _lines(["flatpak", "search", term]) if line.count("\t") >= 2]
@@ -146,10 +152,11 @@ def add(ctx: Context, name: str) -> dict[str, Any]:
         }
     where = layout.name(ctx.repo, layout.user_config(ctx.repo))
     data = _read(layout.user_config(ctx.repo))
-    if _mise_has(name):
+    native = ctx.facts.family == "omarchy" and ctx.pm.available(name)  # pacman comes first there
+    if not native and _mise_has(name):
         data.setdefault("tools", {})[name] = "latest"
         how = f"tool: added to {where} (mise)"
-    elif ctx.pm.available(name):
+    elif native or ctx.pm.available(name):
         family, manager = ctx.facts.family, ctx.facts.pm_name
         entry = {"about": f"{name} (added with dots add)", "only": [family], manager: [name]}
         if ctx.config.categories:  # every app needs one

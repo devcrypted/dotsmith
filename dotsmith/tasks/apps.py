@@ -1,4 +1,5 @@
-"""Apps from `apps` that apt, dnf and mise can't install: flatpaks, .deb/.rpm downloads, scripts.
+"""Apps from `apps` that apt, dnf, pacman and mise can't install: flatpaks, .deb/.rpm downloads, scripts,
+the AUR.
 
 Their `apt`/`dnf`, repo and `mise` sources were already folded into `packages`, the repo
 sections and `tools` by `config.resolve`, so those tasks install them.
@@ -18,6 +19,7 @@ from dotsmith.host.system import CommandError, fetch, output, run
 
 from .base import Change, Context, Task
 
+SET_UP = "omarchy_set_up"  # apps whose Omarchy setup command has run
 FLATHUB = "https://dl.flathub.org/repo/flathub.flatpakrepo"
 
 
@@ -26,7 +28,9 @@ class Apps(Task):
     summary = "Install `apps` that come as a flatpak, a .deb/.rpm download or an install script"
 
     def enabled(self, ctx: Context) -> bool:
-        return any(a.flatpak or a.deb or a.rpm or a.script for a in ctx.config.apps.values())
+        return any(
+            a.flatpak or a.deb or a.rpm or a.script or a.aur or a.omarchy for a in ctx.config.apps.values()
+        )
 
     def packages(self, ctx: Context) -> list[str]:
         return ["flatpak"] if _flatpaks(ctx) else []
@@ -56,7 +60,7 @@ class Apps(Task):
                     install = partial(download.install, ctx, download.source, url)
                     changes.append(_guarded(ctx, name, f"install {name} (.{download.ext})", install))
             if app.script and app.script.suits(ctx.facts.family) and not _on_path(ctx, app.script.command):
-                package = app.script.dnf if ctx.facts.family == "fedora" else app.script.apt
+                package = getattr(app.script, ctx.facts.pm_name, "")
                 if package and ctx.pm.available(package):  # native beats the script
                     install = partial(ctx.pm.install, [package])
                     changes.append(
@@ -65,6 +69,13 @@ class Apps(Task):
                 else:
                     install = partial(run_script, app.script)
                     changes.append(_guarded(ctx, name, f"install {name} (script {app.script.url})", install))
+            if app.aur and (missing := ctx.pm.missing(app.aur)):
+                argv = ["omarchy", "pkg", "aur", "add", *missing]
+                summary = f"install {name} (AUR {' '.join(missing)})"
+                changes.append(_guarded(ctx, name, summary, partial(run, argv, calls_sudo=True)))
+            if ctx.facts.family == "omarchy" and app.omarchy and name not in ctx.state.get(SET_UP, []):
+                summary = f"set up {name} for Omarchy ({' '.join(app.omarchy)})"
+                changes.append(_guarded(ctx, name, summary, partial(_set_up, ctx, name, app.omarchy)))
         return changes
 
     def upgrade(self, ctx: Context) -> list[Change]:
@@ -107,10 +118,15 @@ class _Download:
         return self.source.url
 
 
+def _set_up(ctx: Context, name: str, argv: tuple[str, ...]) -> None:
+    run(argv)
+    ctx.state.put(SET_UP, sorted({*ctx.state.get(SET_UP, []), name}))
+
+
 def download_for(ctx: Context, app: App) -> _Download | None:
     if ctx.facts.family == "fedora":
         return _Download(app.rpm, "rpm", install_rpm) if app.rpm else None
-    return _Download(app.deb, "deb", install_deb) if app.deb else None
+    return _Download(app.deb, "deb", install_deb) if app.deb and ctx.facts.family == "debian" else None
 
 
 def _flatpaks(ctx: Context) -> dict[str, str]:

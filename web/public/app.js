@@ -2,7 +2,7 @@
 // logic.js; this file draws it and keeps the state in the address bar and localStorage (the same link the
 // command uses, spec 0014).
 import {
-  OSES, board, change, command, defaults, extras, hang, hasChoices, isWindows, pickUse, questions, restore, shareUrl, systemOf, toQuery, useOf, uses,
+  OSES, alwaysThere, board, change, command, defaults, extras, hang, hasChoices, isWindows, pickUse, questions, restore, shareUrl, systemOf, toQuery, useOf, uses,
 } from "./logic.js";
 
 const $ = (id) => document.getElementById(id);
@@ -159,7 +159,7 @@ function render() {
   $("hint").textContent = use === "" && !hasChoices(catalog, state) ? "This is the usual setup. The installer asks a few questions before it decides." : "";
   $("always").textContent = win
     ? "Windows installs these with winget. Single apps can't be left out here yet."
-    : `Always there too: ${catalog.linux.base.tools.join(", ")}, git, and fish, zsh and bash set up alike.`;
+    : alwaysThere(catalog, state);
   renderBoard();
   const more = extras(catalog, state);
   $("extras").hidden = !more.length;

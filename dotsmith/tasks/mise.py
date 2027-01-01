@@ -28,7 +28,7 @@ class Mise(Task):
 
     def plan(self, ctx: Context) -> list[Change]:
         changes = []
-        if shutil.which("mise") is None:
+        if shutil.which("mise") is None and ctx.facts.family in REPOS:
             summary = f"install mise from its {ctx.facts.pm_name} repo"
             changes.append(Change(summary, partial(_install_mise, ctx)))
 

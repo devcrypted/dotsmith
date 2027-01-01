@@ -85,7 +85,7 @@ One top-level folder per purpose; the full table with owners, gates and commit p
 ## Checks (all must pass before a commit)
 
 ```bash
-uv run --with pytest --with pyyaml --with argcomplete python -m pytest -q   # or python3 -m pytest -q
+uv run --with pytest --with pyyaml --with click python -m pytest -q   # or python3 -m pytest -q
 ruff check . && ruff format --check .
 node --test tests/web/*.test.mjs
 pre-commit run --all-files   # everything CI runs, incl. secrets/PII scans and, with pwsh, PSScriptAnalyzer and Pester

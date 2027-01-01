@@ -14,7 +14,8 @@ from typing import Any
 
 from dotsmith.host import layout
 from dotsmith.tasks.base import Context
-from dotsmith.tasks.links import desired_links
+from dotsmith.tasks.links import desired_links, overlays, shipped
+from dotsmith.tasks.overlays import own_file
 
 from .adopt import AdoptError, _check, _files, _guess_module
 from .repo import RepoError, check
@@ -99,18 +100,33 @@ def _user(ctx: Context) -> Path:
 
 def _module_of(ctx: Context, source: Path) -> tuple[str, str]:
     """(module, layer) for a source file in the repo."""
-    mine = layout.user_modules(ctx.repo)
-    if source.is_relative_to(mine):
-        return source.relative_to(mine).parts[0], "user"
-    return source.relative_to(layout.modules_dir(ctx.repo)).parts[0], "upstream"
+    root = _root_of(ctx, source)
+    mine = root in layout.user_module_roots(ctx.repo, ctx.facts.family)
+    return source.relative_to(root).parts[0], "user" if mine else "upstream"
+
+
+def _root_of(ctx: Context, source: Path) -> Path:
+    """The folder of modules that ``source`` is in."""
+    return next(r for r in layout.module_roots(ctx.repo, ctx.facts.family) if source.is_relative_to(r))
 
 
 def _target(path: str) -> Path:
     return Path(path).expanduser().absolute()
 
 
+def _own(ctx: Context, target: Path) -> Path:
+    """Where the user's settings for ``target`` are: on Omarchy, beside Omarchy's file (spec 0035)."""
+    for overlay in overlays(ctx).values():
+        for file, place in overlay.files.items():
+            if place and target == ctx.home / file:
+                return ctx.home / place
+        if overlay.into and target == ctx.home / overlay.into:
+            return own_file(ctx, overlay) or target
+    return target
+
+
 def which(ctx: Context, path: str) -> dict[str, Any]:
-    target = _target(path)
+    target = _own(ctx, _target(path))
     source = desired_links(ctx).get(target)
     if source is None:
         return {"path": ctx.show(target), "module": None, "layer": None, "source": None}
@@ -126,17 +142,20 @@ def which(ctx: Context, path: str) -> dict[str, Any]:
 def edit(ctx: Context, path: str) -> dict[str, Any]:
     """Make the file the user's own: an upstream file is copied into user/modules first."""
     found = which(ctx, path)
+    target = _own(ctx, _target(path))
     if found["module"] is None:
+        if shipped(ctx, target):
+            raise FilesError(_shipped_message(ctx, target))
         raise FilesError(
             f"{found['path']} isn't managed by the dotfiles; bring it in with `dots adopt {path}`"
         )
-    target = _target(path)
     copied = found["layer"] == "upstream"
     if copied:
         source = ctx.repo / found["source"]
-        mine = (
-            _user(ctx) / found["module"] / source.relative_to(layout.modules_dir(ctx.repo) / found["module"])
-        )
+        root, family = _root_of(ctx, source), ctx.facts.family
+        variant = root == layout.family_modules(ctx.repo, family)  # the copy is for this system only too
+        folder = layout.user_family_modules(ctx.repo, family) if variant else _user(ctx)
+        mine = folder / source.relative_to(root)
         mine.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, mine)
         target.unlink()
@@ -155,6 +174,9 @@ def adopt(ctx: Context, paths: list[str], *, module: str | None = None) -> dict[
     if not MODULE_NAME.match(name):
         raise FilesError(f"invalid module name {name!r} (use a-z, 0-9, ., _ and -)")
     files = sorted({f for s in sources for f in _files(s)})
+    for file in files:
+        if shipped(ctx, file) or _own(ctx, file) != file:
+            raise FilesError(_shipped_message(ctx, file))
     moves = [(f, _user(ctx) / name / f.relative_to(ctx.home)) for f in files]
     taken = [layout.name(ctx.repo, dest) for _, dest in moves if dest.exists()]
     if not files or taken:
@@ -178,6 +200,17 @@ def adopt(ctx: Context, paths: list[str], *, module: str | None = None) -> dict[
     return {"module": name, "adopted": [ctx.show(s) for s, _ in moves]}
 
 
+def _shipped_message(ctx: Context, target: Path) -> str:
+    """Why a file of Omarchy's can't be the user's (spec 0035), and what to do instead."""
+    own = _own(ctx, target)
+    instead = (
+        f"change {ctx.show(own)} with `dots edit {ctx.show(target)}`"
+        if own != target
+        else ("its own settings screen or file is the place to change it")
+    )
+    return f"{ctx.show(target)} is a file that Omarchy ships, and its updates may overwrite it: {instead}"
+
+
 def _guess(sources: list[Path], home: Path) -> str:
     """~/.vimrc -> vim, ~/.tmux.conf -> tmux; ~/.config/<tool>/... as before."""
     if len(sources) == 1 and sources[0].parent == home:
@@ -199,10 +232,11 @@ def release(ctx: Context, path: str) -> dict[str, Any]:
             f"{found['path']} is a shared file from {layout.modules_dir(Path())}/{found['module']}/; "
             "turn that module off instead, or `dots edit` it to keep your own copy"
         )
-    target, source = _target(path), ctx.repo / found["source"]
+    target, source = _own(ctx, _target(path)), ctx.repo / found["source"]
+    root = _root_of(ctx, source)
     target.unlink()
     shutil.move(source, target)
-    _prune(source.parent, _user(ctx))
+    _prune(source.parent, root)
     return {"released": found["path"], "module": found["module"]}
 
 
@@ -223,13 +257,12 @@ def _small(path: Path) -> bool:
     return True
 
 
-def _unmanaged(path: Path) -> bool:
-    """Has at least one real (not linked) file."""
+def _unmanaged(ctx: Context, path: Path) -> bool:
+    """Has at least one real (not linked) file, other than those Omarchy ships."""
     if path.is_symlink():
         return False
-    if path.is_file():
-        return True
-    return any(f.is_file() and not f.is_symlink() for f in path.rglob("*"))
+    files = [path] if path.is_file() else path.rglob("*")
+    return any(f.is_file() and not f.is_symlink() and not shipped(ctx, f) for f in files)
 
 
 def scan(ctx: Context) -> dict[str, Any]:
@@ -246,7 +279,7 @@ def scan(ctx: Context) -> dict[str, Any]:
             p for p in config.iterdir() if p.name not in SCAN_SKIP_CONFIG and not SCAN_NOISE.search(p.name)
         ]
     for path in sorted(entries):
-        if path == config or not _unmanaged(path) or not _small(path):
+        if path == config or not _unmanaged(ctx, path) or not _small(path):
             continue
         candidates.append({"path": ctx.show(path), "risky": bool(RISKY.search(path.name))})
     return {"candidates": candidates}

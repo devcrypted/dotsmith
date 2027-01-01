@@ -84,7 +84,7 @@ ANSWERS: dict[str, Callable[[str, str], Any]] = {
     "bundles": _names,
 }
 DECLARED: dict[str, Callable[[str, str], str]] = {
-    "os": _choice("mint", "ubuntu", "debian", "fedora", "windows"),
+    "os": _choice("mint", "ubuntu", "debian", "fedora", "omarchy", "windows"),
     "hybrid": _choice("0", "1"),
     "arch": _choice("amd64", "arm64"),
     "machine": _choice("desktop", "laptop", "vm"),
