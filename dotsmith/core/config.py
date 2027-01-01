@@ -780,6 +780,7 @@ def resolve(config: Config, *, nvidia_gpu: bool, family: str = "debian") -> Conf
     repos, dnf_repos, tools = dict(config.apt_repos), dict(config.dnf_repos), dict(config.tools)
     modules, aliases, seeds = list(config.modules), {}, list(config.seeds)
     sway = config.sway.enabled and holds["desktop"] and profile.wm == "sway"
+    sway = sway and "sway" not in config.skip_tasks  # a skipped task links no files either
     if sway:
         modules.append("sway")  # config/modules/sway/: the window manager's config files
     for persona in personas:

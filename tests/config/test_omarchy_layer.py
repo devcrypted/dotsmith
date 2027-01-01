@@ -57,3 +57,9 @@ def test_every_skipped_task_exists():
 def test_pacmans_cache_and_the_logs_stay_where_omarchy_has_them():
     assert not {"/var/cache", "/var/log"} & set(LAYER.snapshots.exclude)
     assert {"/var/lib/docker", "/var/lib/ollama"} <= set(LAYER.snapshots.exclude)
+
+
+def test_a_saved_window_manager_is_not_linked():
+    """A profile from another machine can still say `wm: sway`; Omarchy has its own window manager."""
+    config = _resolved(replace(EVERYTHING, wm="sway"))
+    assert "sway" not in config.modules and not config.sway.enabled
