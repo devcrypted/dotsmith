@@ -48,6 +48,7 @@ def test_catalog_lists_base_packages_by_family_and_where_each_app_can_be_install
     assert data["apps"]["whatsie"]["families"] == ["debian", "fedora"]  # a flatpak works on both
     assert data["apps"]["claude-desktop"]["families"] == ["debian", "omarchy"]  # no rpm
     assert "omarchy" in data["apps"]["doppler"]["families"]  # its source there is in Omarchy's own layer
+    assert "omarchy" in data["apps"]["todoist"]["families"]  # from the AUR, which `omarchy.sources` allows
     assert "base-devel" in data["base"]["packages"]["omarchy"]
     assert set(data["off"]) == {"omarchy"} and {"nvidia", "sway"} <= set(data["off"]["omarchy"])
 

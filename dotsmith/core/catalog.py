@@ -22,7 +22,10 @@ def _families(name: str, layers: dict[str, Config]) -> list[str]:
     """The package-manager families this app can be installed on, each with its own layer's sources."""
 
     def runs(family: str, app: App | None) -> bool:
-        return app is not None and (not app.only or family in app.only) and app.installable_on(family)
+        if app is None or (app.only and family not in app.only):
+            return False
+        allowed = family == "omarchy" and name in layers[family].omarchy.sources
+        return allowed or app.installable_on(family)
 
     return [f for f, config in layers.items() if runs(f, config.apps.get(name))]
 
