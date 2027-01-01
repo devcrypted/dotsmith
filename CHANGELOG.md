@@ -3,6 +3,12 @@
 What changed for users, newest first. A new version here and in `pyproject.toml` releases the package,
 the website and the GitHub release together ([how](docs/managing.md#releasing)).
 
+## 0.7.1
+
+- **Omarchy: the full upgrade no longer fails after five minutes.** `omarchy update` asks for your password a second time,
+  and that prompt was hidden behind the progress line until it timed out.
+- **Omarchy: a saved `wm: sway` no longer links the Sway files.**
+
 ## 0.7.0
 
 - **Omarchy is supported.** The same command sets it up: your apps from its own packages, bash, your defaults, and the
