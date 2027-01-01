@@ -140,7 +140,7 @@ repos:
 
   # --- Docs ------------------------------------------------------------------------
   - repo: https://github.com/rvben/rumdl-pre-commit
-    rev: v0.4.2
+    rev: v0.4.5
     hooks:
       - id: rumdl-fmt # fixes what it can; config in .markdownlint.yaml
       - id: rumdl # reports what is left
