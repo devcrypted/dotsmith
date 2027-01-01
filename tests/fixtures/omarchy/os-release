@@ -1,0 +1,7 @@
+NAME="Omarchy"
+PRETTY_NAME="Omarchy"
+ID=omarchy
+ID_LIKE=arch
+BUILD_ID="4.6.3"
+VERSION_ID="4.6.3"
+HOME_URL="https://omarchy.org/"
