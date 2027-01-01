@@ -77,7 +77,7 @@ def test_real_fish_completes(command, tmp_path):
 
 
 def test_real_zsh_loads_and_registers_it(command, tmp_path):
-    probe = "autoload -Uz compinit && compinit -D; source FILE; print -r -- $_comps[dotsmith]"
+    probe = "autoload -Uz compinit && compinit -u -D; source FILE; print -r -- $_comps[dotsmith]"
     assert _ask("zsh", probe, tmp_path, command) == [FUNCTION]
 
 
