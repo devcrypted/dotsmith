@@ -30,7 +30,9 @@ DEBIAN_RELEASES = {"bullseye": "11", "bookworm": "12", "trixie": "13", "forky": 
 DEBIAN_STABLE = "trixie"
 _ARCHES = {"x86_64": "amd64", "aarch64": "arm64"}
 _RPM_ARCHES = {"amd64": "x86_64", "arm64": "aarch64"}
-PACKAGE_MANAGERS = {"debian": "apt", "fedora": "dnf"}
+PACKAGE_MANAGERS = {"debian": "apt", "fedora": "dnf", "omarchy": "pacman"}
+
+OMARCHY = Path("/usr/share/omarchy")  # Omarchy's own files, which nothing here ever changes
 
 verbose = False
 
@@ -185,7 +187,9 @@ class _Sudo:
     def ensure(self) -> None:
         if self._ready:
             return
-        if subprocess.run(["sudo", "-v"], check=False).returncode != 0:
+        # `sudo -v` can ask for a password even where every command is allowed without one.
+        free = subprocess.run(["sudo", "-n", "true"], check=False, capture_output=True).returncode == 0
+        if not free and subprocess.run(["sudo", "-v"], check=False).returncode != 0:
             raise CommandError(["sudo", "-v"], 1, "could not obtain sudo privileges")
         self._ready = True
         threading.Thread(target=self._keepalive, daemon=True).start()
@@ -205,15 +209,15 @@ sudo = _Sudo()
 class Facts:
     """What we know about the host, detected once per run."""
 
-    distro: str  # vendor family used for upstream repos: "ubuntu", "debian" or "fedora"
+    distro: str  # vendor family used for upstream repos: "ubuntu", "debian", "fedora" or "omarchy"
     distro_id: str  # raw os-release ID, e.g. "linuxmint"
     codename: str  # upstream codename, e.g. "noble" on Linux Mint 22
-    version: str  # upstream major version for Debian ("12") and Fedora ("43"), else ""
+    version: str  # upstream major version, except for Ubuntu (""): "12", "43", "4"
     arch: str  # Debian-style architecture, e.g. "amd64" (also on Fedora: config keys use it)
     user: str
     wsl: bool
     nvidia_gpu: bool
-    family: str = "debian"  # package-manager family: "debian" (apt) or "fedora" (dnf)
+    family: str = "debian"  # package-manager family: "debian" (apt), "fedora" (dnf) or "omarchy" (pacman)
     hardware: Hardware = field(default_factory=Hardware)  # spec 0010
 
     def rule_facts(self) -> dict[str, str]:
@@ -251,17 +255,20 @@ class Facts:
         )
 
 
-def detect(os_release: Path = Path("/etc/os-release")) -> Facts:
+def detect(os_release: Path = Path("/etc/os-release"), omarchy: Path = OMARCHY) -> Facts:
     info = parse_os_release(os_release.read_text() if os_release.exists() else "")
     candidates = [info.get("ID", ""), *info.get("ID_LIKE", "").split()]
-    family = next((c for c in candidates if c in ("ubuntu", "debian", "fedora")), None)
+    if "arch" in candidates and omarchy.is_dir():
+        candidates.insert(0, "omarchy")
+    family = next((c for c in candidates if c in ("ubuntu", "debian", "fedora", "omarchy")), None)
     if family is None:
+        arch = " (Omarchy is the only Arch system that is)" if "arch" in candidates else ""
         raise UnsupportedSystem(
-            f"unsupported distro {info.get('ID', 'unknown')!r}: only Debian, Ubuntu and Fedora "
-            "(including derivatives such as Mint and WSL Ubuntu) are supported"
+            f"unsupported distro {info.get('ID', 'unknown')!r}{arch}: only Debian, Ubuntu, Fedora "
+            "(including derivatives such as Mint and WSL Ubuntu) and Omarchy are supported"
         )
     version = ""
-    if family == "fedora":
+    if family in ("fedora", "omarchy"):
         codename, version = "", info.get("VERSION_ID", "").split(".")[0]
     elif family == "ubuntu":
         codename = info.get("UBUNTU_CODENAME") or info.get("VERSION_CODENAME", "")
@@ -276,15 +283,15 @@ def detect(os_release: Path = Path("/etc/os-release")) -> Facts:
             codename, version = DEBIAN_STABLE, DEBIAN_RELEASES[DEBIAN_STABLE]
     return Facts(
         distro=family,
-        distro_id=info.get("ID", family),
+        distro_id="omarchy" if family == "omarchy" else info.get("ID", family),
         codename=codename,
         version=version,
-        arch=(output(["dpkg", "--print-architecture"]).strip() if family != "fedora" else "")
+        arch=(output(["dpkg", "--print-architecture"]).strip() if family in ("ubuntu", "debian") else "")
         or _ARCHES.get(platform.machine(), platform.machine()),
         user=pwd.getpwuid(os.getuid()).pw_name,
         wsl="microsoft" in _read("/proc/sys/kernel/osrelease").lower(),
         nvidia_gpu=has_nvidia_gpu(),
-        family="fedora" if family == "fedora" else "debian",
+        family="debian" if family == "ubuntu" else family,
         hardware=detect_hardware(
             virt=lambda: output(["systemd-detect-virt"], any_exit=True), root_fs=root_fs
         ),

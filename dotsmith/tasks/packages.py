@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dotsmith.core.config import names_for
 
-from .base import Change, Context, Task
+from .base import Change, Context, Task, active
 
 
 class Packages(Task):
@@ -16,7 +16,7 @@ class Packages(Task):
 
         wanted = list(ctx.config.packages)  # already resolved to this family's names
         for task in TASKS:
-            if task.enabled(ctx):
+            if active(task, ctx):
                 wanted += names_for(task.packages(ctx), ctx.facts.family)
         missing = ctx.pm.missing(wanted)
         if not missing:

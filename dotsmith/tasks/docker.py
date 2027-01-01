@@ -41,6 +41,10 @@ class Docker(Task):
 
     def plan(self, ctx: Context) -> list[Change]:
         changes = []
+        if ctx.facts.family == "omarchy":  # ships Docker, and keeps users out of the group on purpose
+            if ctx.config.docker.sudoless and not _in_docker_group(ctx.facts.user):
+                changes.append(_join(ctx))
+            return changes
         # An existing docker (distro docker.io, or Docker Desktop on WSL) is respected:
         # swapping engines would remove packages and disrupt running containers.
         # podman-docker's `docker` is a wrapper around Podman, not an engine, and Docker's
@@ -63,8 +67,12 @@ class Docker(Task):
                     "(see docs.docker.com/build)"
                 )
         if not _in_docker_group(ctx.facts.user):
-            changes.append(Change(f"add {ctx.facts.user} to the docker group", partial(_join_group, ctx)))
+            changes.append(_join(ctx))
         return changes
+
+
+def _join(ctx: Context) -> Change:
+    return Change(f"add {ctx.facts.user} to the docker group", partial(_join_group, ctx))
 
 
 def _has_buildx() -> bool:

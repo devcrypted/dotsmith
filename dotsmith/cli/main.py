@@ -28,7 +28,7 @@ from dotsmith.host.fsops import display
 from dotsmith.host.hardware import link_query
 from dotsmith.host.system import CommandError, Facts, UnsupportedSystem, detect, sudo
 from dotsmith.pkg.pm import package_manager
-from dotsmith.tasks import TASKS, Change, Context, Task, skill_links, ssh_key
+from dotsmith.tasks import TASKS, Change, Context, Task, active, skill_links, ssh_key, unknown_skips
 from dotsmith.tasks.gnome import Gnome
 
 from .output import Output
@@ -419,8 +419,11 @@ def _context(args: argparse.Namespace) -> Context:
     preset = presets.find(ref, _preset_folders()) if ref else None
     if parsed and preset:
         link.fit_preset(parsed, args, preset.profile)
-    config = load(config_path, overlay, repo=REPO, profile=profile_path, preset=preset)
     facts = detect()
+    config = load(config_path, overlay, repo=REPO, profile=profile_path, preset=preset, family=facts.family)
+    if unknown := unknown_skips(config):
+        known = ", ".join(t.name for t in TASKS)
+        raise ConfigError(f"skip_tasks: no such task {unknown[0]!r} (tasks: {known})")
     config = _profile(args, config, facts, profile_path, preset, ref, settled=link.settled(parsed))
     config, rule_notes = apply_rules(config, facts.rule_facts())
     home = Path.home()
@@ -972,7 +975,7 @@ class Runner:
 
         changed = unchanged = 0
         for at, task in enumerate(tasks):
-            if not task.enabled(ctx):
+            if not active(task, ctx):
                 if self.command == "status":
                     self._line("-", task.name, "disabled")
                 continue

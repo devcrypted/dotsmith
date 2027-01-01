@@ -32,7 +32,7 @@ _REPO_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 # Conditions an app's `when` may list; each one is a profile answer (see Profile).
 # `persona` holds for an app that one of the machine's selected personas lists.
 Condition = Literal["desktop", "server", "heavy", "docker", "gpu", "persona"]
-Family = Literal["debian", "fedora"]  # package-manager families: apt and dnf
+Family = Literal["debian", "fedora", "omarchy"]  # package-manager families: apt, dnf and pacman
 WindowManager = Literal["none", "sway"]  # spec 0016
 KeySource = Literal["ask", "existing", "generate"]  # spec 0017
 HardenLevel = Literal["none", "standard", "aggressive"]  # not "off": YAML reads that as false
@@ -89,6 +89,7 @@ class Named:
 
     apt: str | None = None
     dnf: str | None = None
+    pacman: str | None = None
 
 
 Package = str | Named  # a plain name is the same on every family
@@ -103,6 +104,7 @@ class MaskRule:
 @dataclass(frozen=True)
 class Docker:
     enabled: bool = False
+    sudoless: bool = False  # Omarchy only: join the `docker` group (root-equivalent); others always do
 
 
 @dataclass(frozen=True)
@@ -199,7 +201,8 @@ class Persona:
 class App:
     """One installable application. Every source given is used, so an app can pair
     an apt package with a flatpak (e.g. podman + Podman Desktop). The apt, dnf and
-    download sources belong to one family each; flatpak, script and mise work on both."""
+    download sources belong to one family each; flatpak, script and mise work on both.
+    Omarchy gets a single source (`for_omarchy`)."""
 
     about: str = ""  # one line, shown by the web configurator
     category: str = ""  # an id from `categories` (spec 0013)
@@ -209,6 +212,9 @@ class App:
     apt_repo: AptRepo | None = None
     dnf: tuple[str, ...] = ()
     dnf_repo: DnfRepo | None = None
+    pacman: tuple[str, ...] = ()
+    aur: tuple[str, ...] = ()  # used only when `omarchy.sources` allows it
+    omarchy: tuple[str, ...] = ()  # one Omarchy setup command, run once after the packages
     flatpak: str = ""
     deb: Deb | None = None
     rpm: Rpm | None = None
@@ -228,6 +234,8 @@ class App:
 
     def installable_on(self, family: str) -> bool:
         """True when some source of this app works on ``family``."""
+        if family == "omarchy":
+            return bool(self.pacman or self.mise or (self.script and self.script.suits(family)))
         shared = bool(self.flatpak or self.mise or (self.script and self.script.suits(family)))
         native = (
             self.dnf or self.dnf_repo or self.rpm
@@ -235,6 +243,23 @@ class App:
             else self.apt or self.apt_repo or self.deb
         )
         return shared or bool(native)
+
+    def for_omarchy(self, allowed: str | None) -> App:
+        """This app with the one source it gets on Omarchy: pacman, else what the user allowed
+        (``aur`` or ``flatpak``), else mise, else the vendor's script."""
+        only: dict[str, Any] = {}
+        if self.pacman:
+            only = {"pacman": self.pacman}
+        elif allowed:
+            only = {allowed: getattr(self, allowed)}
+        elif self.mise:
+            only = {"mise": self.mise}
+        elif self.script and self.script.suits("omarchy"):
+            only = {"script": self.script}
+        blank = App()
+        native = ("apt", "apt_repo", "deb", "dnf", "dnf_repo", "rpm", "pacman", "aur")
+        sources = (*native, "flatpak", "mise", "script")
+        return replace(self, **({s: getattr(blank, s) for s in sources} | only))
 
 
 @dataclass(frozen=True)
@@ -378,6 +403,28 @@ class SkillSettings:
 
 
 @dataclass(frozen=True)
+class Remove:
+    """What Omarchy preinstalls and this machine doesn't want (spec 0034). Each item goes once."""
+
+    packages: tuple[str, ...] = ()
+    run: dict[str, tuple[str, ...]] = field(default_factory=dict)  # what it removes -> the command
+    mark: str = ""  # a file Omarchy's own "remove preinstalls" leaves, so its keys follow
+
+
+DefaultKind = Literal["agent", "browser", "terminal", "editor"]
+
+
+@dataclass(frozen=True)
+class Omarchy:
+    """Only read on Omarchy; the values are in config/omarchy/config.yaml."""
+
+    remove: Remove = field(default_factory=Remove)
+    keep: tuple[str, ...] = ()  # packages that must stay, also when Omarchy stops shipping them
+    defaults: dict[DefaultKind, str] = field(default_factory=dict)
+    sources: dict[str, Literal["aur", "flatpak"]] = field(default_factory=dict)  # app -> source allowed
+
+
+@dataclass(frozen=True)
 class Config:
     user: User = field(default_factory=User)
     shells: Shells = field(default_factory=Shells)
@@ -403,6 +450,8 @@ class Config:
     cinnamon: Cinnamon = field(default_factory=Cinnamon)
     gnome: Gnome = field(default_factory=Gnome)
     sway: Sway = field(default_factory=Sway)
+    omarchy: Omarchy = field(default_factory=Omarchy)
+    skip_tasks: tuple[str, ...] = ()  # tasks that never run here
     harden: Harden = field(default_factory=Harden)
     sudo_nopasswd: bool = False
     pre_commit: bool = True
@@ -434,10 +483,12 @@ def load(
     repo: Path | None = None,
     profile: Path | None = None,
     preset: Any = None,
+    family: str = "",
 ) -> Config:
     """Read ``base``, deep-merge ``preset``, ``profile`` and then ``overlay``, and validate
     the result. Later layers win: the base < preset < the user's layer (``config.yaml`` in the
-    repo's ``user/``) < profile.yaml < the overlay.
+    repo's ``user/``) < profile.yaml < the overlay. With ``family``, what differs on that family
+    (spec 0034) comes right after the base, and the user's own right after their layer.
 
     ``preset`` is a ``presets.Preset`` (its ``overlay`` and ``profile`` are merged in).
     ``repo`` is the repo root; when given, the user's layer is read from it and module and seed
@@ -445,16 +496,25 @@ def load(
     """
     data = _read(base)
     sources = [base.name]
+
+    def add_layer(path: Path) -> None:
+        nonlocal data
+        if path.exists():
+            data = merge(data, _read(path))
+            sources.append(layout.name(repo, path) if repo is not None else path.name)
+
+    if repo is not None and family:
+        add_layer(layout.family_config(repo, family))
     if preset is not None:
         layer = dict(preset.overlay)
         if preset.profile:
             layer["profile"] = dict(preset.profile)
         data = merge(data, layer)
         sources.append(f"preset {preset.name}")
-    user = layout.user_config(repo) if repo is not None else None
-    if user is not None and user.exists():  # the user's own layer (spec 0011)
-        data = merge(data, _read(user))
-        sources.append(layout.name(repo, user))
+    if repo is not None:  # the user's own layer (spec 0011)
+        add_layer(layout.user_config(repo))
+        if family:
+            add_layer(layout.user_family_config(repo, family))
     for extra in (profile, overlay):
         if extra is not None and extra.exists():
             layer = _read(extra)
@@ -611,14 +671,30 @@ def gaps(config: Config, family: str, *, nvidia_gpu: bool) -> list[str]:
     for package in (*config.packages, *(p for persona in personas for p in persona.packages)):
         if isinstance(package, Named) and getattr(package, attr) is None:
             found.append(
-                f"package {package.apt or package.dnf}: no {attr} name "
+                f"package {package.apt or package.dnf or package.pacman}: no {attr} name "
                 "(use an empty string to leave it out on purpose)"
             )
     options = "dnf, dnf_repo, rpm" if family == "fedora" else "apt, apt_repo, deb"
     for name, app in apps.items():
-        if (not app.only or family in app.only) and not app.installable_on(family):
+        if (app.only and family not in app.only) or _source_on(config, name, app, family):
+            continue
+        if family == "omarchy":
+            others = [s for s in ("aur", "flatpak") if getattr(app, s)]
+            where = {"aur": f"the AUR ({', '.join(app.aur)})", "flatpak": "Flathub"}
+            found.append(
+                f"app {name}: only in {' or '.join(where[s] for s in others)}; to allow that, put "
+                f"`omarchy: {{sources: {{{name}: {others[0]}}}}}` in your config.yaml"
+                if others
+                else f"app {name}: no source for omarchy (add pacman, aur, mise or script)"
+            )
+        else:
             found.append(f"app {name}: no source for {family} (add {options}, script, flatpak or mise)")
     return found
+
+
+def _source_on(config: Config, name: str, app: App, family: str) -> bool:
+    allowed = family == "omarchy" and name in config.omarchy.sources
+    return allowed or app.installable_on(family)
 
 
 def resolve(config: Config, *, nvidia_gpu: bool, family: str = "debian") -> Config:
@@ -631,12 +707,14 @@ def resolve(config: Config, *, nvidia_gpu: bool, family: str = "debian") -> Conf
     """
     profile, gpu, personas, docker, holds, selected = _selected(config, nvidia_gpu)
     apps = {
-        name: app
+        name: app.for_omarchy(config.omarchy.sources.get(name)) if family == "omarchy" else app
         for name, app in selected.items()
-        if (not app.only or family in app.only) and app.installable_on(family)
+        if (not app.only or family in app.only) and _source_on(config, name, app, family)
     }
     fedora = family == "fedora"
     packages = list(names_for(config.packages, family))
+    if family == "omarchy":
+        packages += config.omarchy.keep
     repos, dnf_repos, tools = dict(config.apt_repos), dict(config.dnf_repos), dict(config.tools)
     modules, aliases, seeds = list(config.modules), {}, list(config.seeds)
     sway = config.sway.enabled and holds["desktop"] and profile.wm == "sway"
@@ -648,10 +726,10 @@ def resolve(config: Config, *, nvidia_gpu: bool, family: str = "debian") -> Conf
         modules += persona.modules
         aliases.update(persona.aliases)
     for name, app in apps.items():
-        packages += app.dnf if fedora else app.apt
+        packages += getattr(app, PACKAGE_MANAGERS[family])
         if fedora and app.dnf_repo:
             dnf_repos[name] = app.dnf_repo
-        elif not fedora and app.apt_repo:
+        elif family == "debian" and app.apt_repo:
             repos[name] = app.apt_repo
         tools.update(app.mise)
         if app.seed:
@@ -897,9 +975,10 @@ def _check(config: Config, repo: Path | None) -> None:
         where = f"apps.{name}"
         if not _REPO_NAME.match(name):
             raise ConfigError(f"apps: invalid name {name!r} (use a-z, 0-9 and -)")
-        if not (app.installable_on("debian") or app.installable_on("fedora")):
+        if not (app.aur or any(app.installable_on(family) for family in PACKAGE_MANAGERS)):
             raise ConfigError(
-                f"{where}: give at least one of apt, apt_repo, dnf, dnf_repo, flatpak, deb, rpm, script, mise"
+                f"{where}: give at least one of apt, apt_repo, dnf, dnf_repo, pacman, aur, flatpak, deb, "
+                "rpm, script, mise"
             )
         for kind, definition, repos in (
             ("apt_repo", app.apt_repo, config.apt_repos),
@@ -918,13 +997,17 @@ def _check(config: Config, repo: Path | None) -> None:
         if clash:
             raise ConfigError(f"{where}.mise: {', '.join(clash)} is also in tools; keep one")
 
+    for name, source in config.omarchy.sources.items():
+        if name in config.apps and not getattr(config.apps[name], source):
+            raise ConfigError(f"omarchy.sources.{name}: apps.{name} has no {source} source")
+
     _check_personas(config, repo)
 
 
 def _check_packages(where: str, packages: tuple[Package, ...]) -> None:
     for i, package in enumerate(packages):
-        if isinstance(package, Named) and not (package.apt or package.dnf):
-            raise ConfigError(f"{where}[{i}]: give an apt and/or a dnf name")
+        if isinstance(package, Named) and not (package.apt or package.dnf or package.pacman):
+            raise ConfigError(f"{where}[{i}]: give an apt, dnf or pacman name")
 
 
 def _check_seeds(where: str, seeds: tuple[str, ...], seed_dir: Path | None) -> None:

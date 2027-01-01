@@ -75,6 +75,11 @@ def config_file(repo: Path) -> Path:
     return config_dir(repo) / "config.yaml"
 
 
+def family_config(repo: Path, family: str) -> Path:
+    """What differs on one family of systems, merged over config.yaml only there (spec 0034)."""
+    return config_dir(repo) / family / "config.yaml"
+
+
 def cloud_file(repo: Path) -> Path:
     return config_dir(repo) / "cloud.yaml"
 
@@ -161,6 +166,10 @@ def name(repo: Path, path: Path) -> str:
 
 def user_config(repo: Path) -> Path:
     return user_dir(repo) / "config.yaml"
+
+
+def user_family_config(repo: Path, family: str) -> Path:
+    return user_dir(repo) / family / "config.yaml"
 
 
 def user_modules(repo: Path) -> Path:

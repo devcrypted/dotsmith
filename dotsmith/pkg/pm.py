@@ -11,10 +11,11 @@ from dotsmith.host.system import Facts
 
 from .apt import Apt
 from .dnf import Dnf
+from .pacman import Pacman
 
 
 class PackageManager(Protocol):
-    """What tasks need from apt or dnf. Names are the distro's own package names.
+    """What tasks need from apt, dnf or pacman. Names are the distro's own package names.
 
     Repository specs are `AptRepo` for apt and `DnfRepo` for dnf; ``declared`` returns
     the ones the config lists for this backend.
@@ -41,4 +42,4 @@ class PackageManager(Protocol):
 
 
 def package_manager(facts: Facts) -> PackageManager:
-    return Dnf(facts) if facts.family == "fedora" else Apt(facts)
+    return {"fedora": Dnf, "omarchy": Pacman}.get(facts.family, Apt)(facts)

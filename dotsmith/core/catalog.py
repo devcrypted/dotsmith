@@ -13,18 +13,23 @@ from typing import get_args
 from dotsmith.host import layout
 
 from . import link, presets, rules
-from .config import App, ConfigError, HardenLevel, Profile, WindowManager, load, names_for
+from .config import App, Config, ConfigError, HardenLevel, Profile, WindowManager, load, names_for
 
-FAMILIES = ("debian", "fedora")
+FAMILIES = ("debian", "fedora", "omarchy")
 
 
-def _families(app: App) -> list[str]:
-    """The package-manager families this app can be installed on."""
-    return [f for f in FAMILIES if (not app.only or f in app.only) and app.installable_on(f)]
+def _families(name: str, layers: dict[str, Config]) -> list[str]:
+    """The package-manager families this app can be installed on, each with its own layer's sources."""
+
+    def runs(family: str, app: App | None) -> bool:
+        return app is not None and (not app.only or family in app.only) and app.installable_on(family)
+
+    return [f for f, config in layers.items() if runs(f, config.apps.get(name))]
 
 
 def build(repo: Path) -> dict[str, object]:
     config = load(layout.config_file(repo), repo=repo)
+    layers = {f: load(layout.config_file(repo), repo=repo, family=f) for f in FAMILIES}  # spec 0034
     windows = json.loads(layout.windows_data(repo, "personas.json").read_text())
     base = json.loads(layout.windows_data(repo, "packages.json").read_text())
     return {
@@ -40,15 +45,17 @@ def build(repo: Path) -> dict[str, object]:
                     "about": a.about,
                     "category": a.category,
                     "when": list(a.when),
-                    "families": _families(a),
+                    "families": _families(name, layers),
                     **_rule(a),
                 }
                 for name, a in config.apps.items()
             },
             "base": {
-                "packages": {f: names_for(config.packages, f) for f in FAMILIES},
+                "packages": {f: names_for(c.packages, f) for f, c in layers.items()},
                 "tools": list(config.tools),
             },
+            # Options a family leaves to the system itself, e.g. the NVIDIA driver on Omarchy.
+            "off": {f: list(c.skip_tasks) for f, c in layers.items() if c.skip_tasks},
         },
         "rules": {**rules.labels(), "options": {name: _rule(r) for name, r in config.rules.items()}},
         "categories": dict(config.categories),

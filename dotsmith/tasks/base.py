@@ -50,6 +50,11 @@ class Change:
     action: str = ""  # add | change | remove | replace; empty: read from the summary's verb (output.py)
 
 
+def active(task: Task, ctx: Context) -> bool:
+    """Whether ``task`` runs on this machine: wanted there, and not in `skip_tasks`."""
+    return task.name not in ctx.config.skip_tasks and task.enabled(ctx)
+
+
 class Task(ABC):
     """A unit of desired state.
 

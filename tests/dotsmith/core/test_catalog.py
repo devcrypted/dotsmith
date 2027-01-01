@@ -44,9 +44,12 @@ def test_catalog_lists_base_packages_by_family_and_where_each_app_can_be_install
     data = build(layout.REPO)["linux"]
     assert "fd-find" in data["base"]["packages"]["debian"] and "fd" in data["base"]["packages"]["fedora"]
     assert "fd-find" not in data["base"]["packages"]["fedora"]
-    assert data["apps"]["brave"]["families"] == ["debian", "fedora"]
+    assert data["apps"]["brave"]["families"] == ["debian", "fedora", "omarchy"]
     assert data["apps"]["whatsie"]["families"] == ["debian", "fedora"]  # a flatpak works on both
-    assert data["apps"]["claude-desktop"]["families"] == ["debian"]  # Anthropic publishes an apt repo only
+    assert data["apps"]["claude-desktop"]["families"] == ["debian", "omarchy"]  # no rpm
+    assert "omarchy" in data["apps"]["doppler"]["families"]  # its source there is in Omarchy's own layer
+    assert "base-devel" in data["base"]["packages"]["omarchy"]
+    assert set(data["off"]) == {"omarchy"} and {"nvidia", "sway"} <= set(data["off"]["omarchy"])
 
 
 def test_committed_catalog_is_current():

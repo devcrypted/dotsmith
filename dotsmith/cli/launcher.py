@@ -129,7 +129,7 @@ def _from_wheel(args: list[str]) -> int:
         print(HELP.format(url=project_url() or "the dotsmith project"), end="")
         return 0
     if not shutil.which("git"):
-        return _error("git is not installed: install it (apt install git / dnf install git) and rerun")
+        return _error("git is not installed: install it (apt install git, dnf install git or omarchy pkg add git) and rerun")
     args, ref = _take_flag(args, "--ref")
     args, repo_url = _take_flag(args, "--repo")
     yes = bool({"-y", "--yes"} & set(args))

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from dotsmith.core.config import Config
 from dotsmith.tasks.apps import Apps
-from dotsmith.tasks.base import Change, Context, Task
+from dotsmith.tasks.base import Change, Context, Task, active
 from dotsmith.tasks.btrfs import Btrfs
 from dotsmith.tasks.cinnamon import Cinnamon
 from dotsmith.tasks.cuda import Cuda
+from dotsmith.tasks.debloat import Debloat
+from dotsmith.tasks.defaults import Defaults
 from dotsmith.tasks.docker import Docker
 from dotsmith.tasks.dots import Dots
 from dotsmith.tasks.fonts import Fonts
@@ -14,6 +17,7 @@ from dotsmith.tasks.git import Git
 from dotsmith.tasks.gnome import Gnome
 from dotsmith.tasks.harden import Harden
 from dotsmith.tasks.hooks import Hooks
+from dotsmith.tasks.keep import Keep
 from dotsmith.tasks.links import Links
 from dotsmith.tasks.mise import Mise
 from dotsmith.tasks.nvidia import Nvidia
@@ -35,6 +39,7 @@ TASKS: tuple[Task, ...] = (
     Swap(),  # first: small machines need it for the installs below
     Btrfs(),  # before installs: Docker, Flatpak and caches land outside snapshots
     Upgrade(),
+    Debloat(),  # before packages: nothing it removes can be something they install
     Packages(),
     Repos(),
     Links(),  # before shells: prunes stale rc symlinks so shells can write real files
@@ -47,6 +52,8 @@ TASKS: tuple[Task, ...] = (
     Skill(),  # after dots: the skill tells AI assistants to use dotsmith
     Fonts(),
     Apps(),
+    Keep(),  # after packages and apps: marks what they installed
+    Defaults(),  # after apps: a default must be installed
     Snapshots(),  # after apps: configures the snapshot tool they installed
     Seeds(),  # after apps: a seed describes an installed app's first run
     Cinnamon(),  # after apps: the panel's favorites and shortcuts point at them
@@ -61,4 +68,10 @@ TASKS: tuple[Task, ...] = (
     Harden(),  # last: removes preinstalled apps, then locks down the firewall and kernel
 )
 
-__all__ = ["TASKS", "Change", "Context", "Task"]
+
+def unknown_skips(config: Config) -> list[str]:
+    """Names in `skip_tasks` that no task has: a typo would silently leave the task on."""
+    return [name for name in config.skip_tasks if name not in {t.name for t in TASKS}]
+
+
+__all__ = ["TASKS", "Change", "Context", "Task", "active", "unknown_skips"]
