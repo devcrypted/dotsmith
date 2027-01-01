@@ -28,7 +28,7 @@ New here? Start with [get-started.md](get-started.md). To make it yours: [custom
 | `dots plan` | Show every change it would make |
 | `dots status` | One line per task: ok, pending, or done (one-time) |
 | `dots save --push` | Check for secrets, commit, and push to your repo with the first login that works: the GitHub CLI, your SSH key, then git's own |
-| `dots save` | On Omarchy, first shows what its menus changed and asks what to keep (`-y`: all of it) |
+| `dots save` | On Omarchy, first shows what its menus changed and asks what to keep (`-y`: all of it, except a changed default app, which it only names) |
 | `dots doctor` | Check your repo and this machine: settings loaded, packages there, changes saved, large folders in snapshots. On a terminal it offers the fix |
 | `dots update` | Get the newest dotsmith; your repo is not touched |
 | `dots --version` | The version you have |
