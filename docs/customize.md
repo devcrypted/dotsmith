@@ -151,6 +151,8 @@ files. They are in files of their own, loaded last, so they win:
 
 `dots edit` opens your own copy, not Omarchy's file. Leave colours and themes out of it, so Omarchy's themes keep working.
 
+- **What you change in Omarchy's menus** is kept with `dots save`: it shows each change, asks, and copies it to
+  `omarchy/captured/` in your repo. `dots apply` puts it back on a new install. Add files to `omarchy.capture.files`.
 - **After an update** dotsmith puts a missing block back by itself and names packages that are gone. If Omarchy renames or
   drops a file, you are told, and the rest keeps working.
 - **A file Omarchy ships is never linked or replaced**, also when a later update starts to ship it.
@@ -158,6 +160,12 @@ files. They are in files of their own, loaded last, so they win:
   `modules/`, and win over them there.
 - **Less of it:** `omarchy: {overlays: {tmux: null}}` leaves one file alone. `omarchy.modules` lists what only Omarchy gets;
   without `omarchy-hook` nothing runs after an update.
+
+## Large folders and reminders
+
+`dots doctor` lists folders over 5 GB that are in every system snapshot, and offers to keep one out: for this machine or for
+all of them. Nothing is deleted. `doctor: {large_gb: 20}` changes the size. Once a week `plan`, `status` or `apply` may end
+with a line about what is not saved yet or too large; `reminders: false` stops that.
 
 ## Setup links
 

@@ -9,6 +9,11 @@ the website and the GitHub release together ([how](docs/managing.md#releasing)).
   preinstalled apps you don't want removed. Omarchy keeps its theme, drivers and updates.
 - **Omarchy updates don't break your setup.** Your settings are in files of their own that load after Omarchy's, and what an
   update removes comes back by itself.
+- **`dots save` keeps what you change in Omarchy's menus**, and `dots apply` puts it back on a new install.
+- **`dots doctor` checks the machine too**, and offers to keep large folders out of snapshots. Once a week a line says what
+  needs attention; `reminders: false` stops it.
+- **AI assistants know dotsmith manages the machine**, from one line in their global instructions. Every command gives one JSON
+  document with `--json`.
 - **`cprof`**, which switches between Claude Code logins, works in bash and zsh too, not only fish.
 - **`skip_tasks`** in your config turns any task off, on every system.
 
