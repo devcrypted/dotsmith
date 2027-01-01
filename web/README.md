@@ -37,7 +37,8 @@ A static page, no build step and no outside requests (fonts, icons and screensho
   (`dot.v2`); *Start over* clears both.
 - One light look on purpose. Keyboard-only works, reduced motion is respected.
 - **Screenshots** in `public/shots/` are of the real setups in an empty account: no names, networks or drives.
-- The system filters the tools by each app's `families`; the installer detects the real one itself.
+- The system filters the tools by each app's `families` (`debian`, `fedora`, `omarchy`); the installer detects the real one
+  itself. What an option can't do on a system comes from `rules` in `config.yaml`.
 - A setup link's query (spec 0014) is checked here (2 KB, `A-Za-z0-9.,=&+-_`), then added to the
   served `install.sh` as one `DOT_LINK='…'` line; PowerShell gets a one-line wrapper calling
   `install.ps1 -Link`. Without a query the script is served unchanged.

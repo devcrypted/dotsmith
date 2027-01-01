@@ -76,7 +76,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "doppler": {
@@ -87,7 +88,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "claude-code": {
@@ -98,7 +100,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "clipboard": {
@@ -109,7 +112,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "nvtop": {
@@ -120,7 +124,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "brave": {
@@ -131,7 +136,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "vscode": {
@@ -142,7 +148,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "ghostty": {
@@ -153,7 +160,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "bitwarden": {
@@ -164,7 +172,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ],
         "requires": {
           "arch": [
@@ -180,7 +189,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "whatsie": {
@@ -239,7 +249,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "openrgb": {
@@ -249,7 +260,8 @@
           "desktop"
         ],
         "families": [
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "claude-desktop": {
@@ -259,7 +271,8 @@
           "desktop"
         ],
         "families": [
-          "debian"
+          "debian",
+          "omarchy"
         ]
       },
       "tailscale": {
@@ -270,7 +283,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "openvpn": {
@@ -281,7 +295,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "ansible": {
@@ -292,7 +307,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "hugo": {
@@ -303,7 +319,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "deno": {
@@ -314,7 +331,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "bun": {
@@ -325,7 +343,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "google-cloud-cli": {
@@ -336,7 +355,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "vlc": {
@@ -347,7 +367,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "obs-studio": {
@@ -358,7 +379,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "gimp": {
@@ -369,7 +391,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "inkscape": {
@@ -380,7 +403,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "kdenlive": {
@@ -392,7 +416,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "audacity": {
@@ -403,7 +428,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "krita": {
@@ -414,7 +440,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "spotify": {
@@ -425,7 +452,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ],
         "requires": {
           "arch": [
@@ -442,7 +470,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "obsidian": {
@@ -453,7 +482,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "flameshot": {
@@ -464,7 +494,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "syncthing": {
@@ -473,7 +504,8 @@
         "when": [],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "localsend": {
@@ -484,7 +516,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "slack": {
@@ -495,7 +528,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ],
         "requires": {
           "arch": [
@@ -511,7 +545,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ],
         "requires": {
           "arch": [
@@ -527,7 +562,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "telegram": {
@@ -538,7 +574,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "element": {
@@ -549,7 +586,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "zoom": {
@@ -576,7 +614,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "bruno": {
@@ -603,7 +642,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "httpie": {
@@ -612,7 +652,8 @@
         "when": [],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "keepassxc": {
@@ -623,7 +664,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "gparted": {
@@ -634,7 +676,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "wireguard-tools": {
@@ -643,7 +686,8 @@
         "when": [],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "virt-manager": {
@@ -655,7 +699,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "steam": {
@@ -667,7 +712,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ],
         "requires": {
           "arch": [
@@ -684,7 +730,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ],
         "requires": {
           "arch": [
@@ -701,7 +748,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "protonup-qt": {
@@ -723,7 +771,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "gamemode": {
@@ -734,7 +783,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ]
       },
       "ollama": {
@@ -745,7 +795,8 @@
         ],
         "families": [
           "debian",
-          "fedora"
+          "fedora",
+          "omarchy"
         ],
         "warns": {
           "ram_gb": 16
@@ -796,6 +847,26 @@
           "python3-pip",
           "openssl-devel",
           "libffi-devel"
+        ],
+        "omarchy": [
+          "base-devel",
+          "ca-certificates",
+          "curl",
+          "wget",
+          "unzip",
+          "git",
+          "github-cli",
+          "htop",
+          "btop",
+          "jq",
+          "ripgrep",
+          "fd",
+          "tmux",
+          "neovim",
+          "python",
+          "python-pip",
+          "openssl",
+          "libffi"
         ]
       },
       "tools": [
@@ -809,6 +880,21 @@
         "yq",
         "atuin",
         "delta"
+      ]
+    },
+    "off": {
+      "omarchy": [
+        "swap",
+        "snapshots",
+        "cinnamon",
+        "gnome",
+        "themes",
+        "sway",
+        "harden",
+        "nvidia",
+        "cuda",
+        "repos",
+        "fonts"
       ]
     }
   },
@@ -846,13 +932,15 @@
       },
       "family": {
         "debian": "Debian, Ubuntu or Mint",
-        "fedora": "Fedora"
+        "fedora": "Fedora",
+        "omarchy": "Omarchy"
       },
       "distro": {
         "linuxmint": "Linux Mint",
         "ubuntu": "Ubuntu",
         "debian": "Debian",
-        "fedora": "Fedora"
+        "fedora": "Fedora",
+        "omarchy": "Omarchy"
       },
       "role": {
         "desktop": "a desktop",
@@ -1240,6 +1328,27 @@
         "node",
         "python"
       ]
+    },
+    "kamal-omarchy": {
+      "about": "The owner's desktop on Omarchy - every persona, Docker, GPU tools and heavy apps",
+      "os": [
+        "linux"
+      ],
+      "profile": {
+        "role": "desktop",
+        "personas": [
+          "node",
+          "python",
+          "k8s",
+          "ai"
+        ],
+        "docker": true,
+        "gpu": true,
+        "heavy": true,
+        "harden": "none",
+        "cinnamon": false
+      },
+      "windows": []
     },
     "kamal": {
       "about": "The owner's own desktop - every persona, GPU, heavy apps, Mint hardening and the saved Cinnamon look",

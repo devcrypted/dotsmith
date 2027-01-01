@@ -7,20 +7,20 @@ export const BASE_URL = "https://dot.kamal.sh";
 const NAME = /^[a-z0-9][a-z0-9_-]*$/;
 const LINK_MAX = 2048;
 
-export const OSES = [["mint", "Linux Mint"], ["ubuntu", "Ubuntu"], ["debian", "Debian"], ["fedora", "Fedora"], ["windows", "Windows 11"]];
+export const OSES = [["mint", "Linux Mint"], ["ubuntu", "Ubuntu"], ["debian", "Debian"], ["fedora", "Fedora"], ["omarchy", "Omarchy"], ["windows", "Windows 11"]];
 export const GPUS = [
   ["none", "No dedicated GPU"], ["nvidia", "NVIDIA RTX/GTX 16 or newer"],
   ["nvidia-legacy", "NVIDIA GTX 10 or older"], ["amd", "AMD"], ["intel", "Intel Arc"],
 ];
 export const MACHINES = [["desktop", "Desktop"], ["laptop", "Laptop"], ["vm", "Virtual machine"]];
 export const ARCHES = [["amd64", "x86-64 (Intel, AMD)"], ["arm64", "ARM64"]];
-const DISTRO = { mint: "linuxmint", ubuntu: "ubuntu", debian: "debian", fedora: "fedora" };
+const DISTRO = { mint: "linuxmint", ubuntu: "ubuntu", debian: "debian", fedora: "fedora", omarchy: "omarchy" };
 const SETTING_RULE = { "nvidia.flavor": "nvidia", "nvidia.cuda": "cuda", "nvidia.container_toolkit": "container_toolkit" };
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const USE_TITLE = { "fullstack-developer": "Web development", "ai-engineer": "AI", "devops-engineer": "DevOps", "minimal-server": "A server" };
 const USE_ORDER = Object.keys(USE_TITLE);
 // Presets that only a link opens: one person's own setup says nothing to a visitor.
-const UNLISTED = ["kamal"];
+const UNLISTED = ["kamal", "kamal-omarchy"];
 export const presetTitle = (name) => capital(name).replaceAll("-", " ").replace(/^Ai\b/, "AI").replace(/^Devops/, "DevOps").replace(/^Fullstack/, "Full-stack");
 const TOOLSETS = { node: "Node.js", python: "Python", k8s: "Kubernetes", ai: "AI agents", azure: "Azure", devops: "DevOps extras" };
 export const toolsetTitle = (name) => TOOLSETS[name] ?? capital(name);
@@ -66,7 +66,7 @@ export const defaults = (catalog) => ({
 
 const known = (names, table) => (names ?? []).filter((n) => NAME.test(n) && n in (table ?? {}));
 const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
-export const family = (os) => (os === "fedora" ? "fedora" : "debian");
+export const family = (os) => (os === "fedora" || os === "omarchy" ? os : "debian");
 export const isWindows = (s) => s.os === "windows";
 
 /** Preset names that suit an installer ("linux" or "windows"), in the catalogue's order. */
@@ -291,8 +291,20 @@ export function toggleApp(catalog, s, name, on) {
   return { ...s, add: on ? [...without(s.add), name] : without(s.add) };
 }
 
+/** The task behind an option or a `set.` key: what a family leaves to the system itself (spec 0034). */
+const taskOf = (option) => (option === "wm" ? "sway" : option === "set.nvidia.cuda" ? "cuda" : option.replace(/^set\./, "").split(".")[0]);
+
+/** What comes with every setup, in one line. */
+export function alwaysThere(catalog, s) {
+  if (s.os === "omarchy") return "Always there too: git, the GitHub CLI and bash set up your way. Omarchy keeps its theme, drivers and updates.";
+  return `Always there too: ${catalog.linux.base.tools.join(", ")}, git, and fish, zsh and bash set up alike.`;
+}
+
 /** An option ("harden", "docker", or "set.<key>") and whether the earlier steps allow it. */
 export function optionStatus(catalog, s, option) {
+  if (!isWindows(s) && catalog.linux.off?.[family(s.os)]?.includes(taskOf(option))) {
+    return { disabled: true, reason: `${label(OSES, s.os)} does this itself` };
+  }
   if (option === "wm") {
     const reason = isWindows(s) ? `Sway is for Linux (this setup: ${label(OSES, s.os)})` : s.role === "server" ? "Needs a desktop (this setup: a server)" : "";
     return { disabled: Boolean(reason), reason };
@@ -449,7 +461,7 @@ export function questions(catalog, s) {
     "Where to keep your own settings: a private repo, or only this computer",
     s.os === "mint" && s.harden === "none" && "Whether to clean up and harden Linux Mint",
     desktop && s.os === "mint" && !("cinnamon" in given) && "Whether to use the ready-made Cinnamon look",
-    desktop && s.os !== "mint" && "On GNOME: whether to add the dock, shortcuts and themes",
+    desktop && s.os !== "mint" && s.os !== "omarchy" && "On GNOME: whether to add the dock, shortcuts and themes",
     "Whether your AI assistants may use dotsmith, if you have any",
   ].filter(Boolean);
 }
