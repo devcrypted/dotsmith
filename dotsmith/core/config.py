@@ -407,7 +407,8 @@ class Remove:
     """What Omarchy preinstalls and this machine doesn't want (spec 0034). Each item goes once."""
 
     packages: tuple[str, ...] = ()
-    run: dict[str, tuple[str, ...]] = field(default_factory=dict)  # what it removes -> the command
+    web_apps: tuple[str, ...] = ()  # by name: "all" would take the user's own too
+    kept: str = ""  # a file naming web apps the user asked Omarchy for; those stay
     mark: str = ""  # a file Omarchy's own "remove preinstalls" leaves, so its keys follow
 
 

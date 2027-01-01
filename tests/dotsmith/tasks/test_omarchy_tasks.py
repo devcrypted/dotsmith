@@ -10,10 +10,10 @@ from dotsmith.core.config import App, Config, Docker, Omarchy, Remove, Shells
 from dotsmith.pkg.pacman import Pacman
 from dotsmith.tasks import TASKS, active, apps, debloat, defaults, docker, keep
 from dotsmith.tasks.packages import Packages
-from tests.conftest import FACTS, apply
+from tests.conftest import FACTS, apply, write
 
 OMARCHY = replace(FACTS, distro="omarchy", distro_id="omarchy", family="omarchy", codename="", version="4")
-REMOVE = Remove(packages=("aether", "obsidian"), run={"web apps": ("omarchy", "webapp", "remove", "all")})
+REMOVE = Remove(packages=("aether", "obsidian"), web_apps=("HEY", "Google Photos"), kept="~/google-apps")
 
 
 class Fake(Pacman):
@@ -75,16 +75,34 @@ def test_skip_tasks_turns_a_task_off_and_its_packages_too(omarchy):
 # -- debloat ------------------------------------------------------------------------------
 
 
+def _launcher(ctx, *names):
+    for name in names:
+        write(ctx.home / f".local/share/applications/{name}.desktop", "[Desktop Entry]\n")
+
+
 def test_debloat_removes_each_thing_once(omarchy, ran):
     ctx = omarchy(Fake(have=["aether"]), omarchy=Omarchy(remove=REMOVE))
+    _launcher(ctx, "HEY", "Mine")
     task = debloat.Debloat()
     changes = task.plan(ctx)
-    assert [c.summary for c in changes] == ["remove 1 preinstalled package(s): aether", "remove web apps"]
+    assert [c.summary for c in changes] == [
+        "remove 1 preinstalled package(s): aether",
+        "remove 1 preinstalled web app(s): HEY",
+    ]
     apply(changes)
     task.commit(ctx)
     assert ctx.pm.log == [("remove", "aether")]
-    assert ran == [["omarchy", "webapp", "remove", "all"]]
+    assert [argv[-4:] for argv in ran] == [["omarchy", "webapp", "remove", "HEY"]]  # never the user's own
+    _launcher(ctx, "HEY", "Google Photos")  # added by the user, later
     assert task.plan(ctx) == []
+
+
+def test_web_apps_of_omarchys_google_service_stay(omarchy):
+    ctx = omarchy(omarchy=Omarchy(remove=REMOVE))
+    _launcher(ctx, "HEY", "Google Photos")
+    write(ctx.home / "google-apps", "Gmail\nGoogle Photos\n")
+    (change,) = debloat.Debloat().plan(ctx)
+    assert change.summary.endswith(": HEY")
 
 
 def test_what_the_user_installs_later_stays(omarchy, ran):
@@ -96,16 +114,18 @@ def test_what_the_user_installs_later_stays(omarchy, ran):
 
 
 def test_a_package_the_config_also_installs_is_not_removed(omarchy):
-    ctx = omarchy(Fake(have=["obsidian"]), packages=("obsidian",), omarchy=Omarchy(remove=REMOVE))
-    assert "obsidian" not in debloat.Debloat().plan(ctx)[0].summary
+    ctx = omarchy(Fake(have=["aether", "obsidian"]), packages=("obsidian",), omarchy=Omarchy(remove=REMOVE))
+    (change,) = debloat.Debloat().plan(ctx)
+    assert change.summary.endswith(": aether")
 
 
 def test_a_failed_removal_is_tried_again(omarchy, monkeypatch):
     """Progress is saved per item, so a run that stops half way repeats only what is left."""
     ctx = omarchy(Fake(have=["aether"]), omarchy=Omarchy(remove=REMOVE))
+    _launcher(ctx, "HEY")
     changes = debloat.Debloat().plan(ctx)
     changes[0].apply()
-    assert [c.summary for c in debloat.Debloat().plan(ctx)] == ["remove web apps"]
+    assert [c.summary for c in debloat.Debloat().plan(ctx)] == ["remove 1 preinstalled web app(s): HEY"]
 
 
 def test_omarchy_is_told_the_preinstalls_are_gone(omarchy, ran):
