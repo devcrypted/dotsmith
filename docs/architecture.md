@@ -39,7 +39,7 @@ A package may import only packages to its left. `tests/repo/` checks every impor
 | --- | --- | --- |
 | `host/` | `layout`, `system`, `hardware`, `progress`, `dconf`, `fsops`, `sparse`, `python` | The lowest layer: the machine, the filesystem, where the repo's files are. Knows nothing of config. |
 | `core/` | `paths`, `checks`, `rules`, `state`, `config`, `presets`, `link`, `render`, `completion`, `catalog`, `release` | The model: schema, rules, rendering. No installs. |
-| `pkg/` | `pm`, `apt`, `dnf` | Package-manager backends; tasks use `ctx.pm`, never apt or dnf directly. |
+| `pkg/` | `pm`, `apt`, `dnf`, `pacman` | Package-manager backends; tasks use `ctx.pm`, never a package manager directly. |
 | `tasks/` | `base`, one file per task, `skill_links`, `ssh_key` | Plan, then apply. `__init__.py` holds the run order. |
 | `commands/` | `repo`, `split`, `files`, `adopt`, `software`, `reinstall`, `onboard`, `look`, `hooks` | What a subcommand does. |
 | `cli/` | `main`, `launcher`, `output` | Argument parsing, output, the PyPI entry point. |
@@ -58,6 +58,7 @@ A package may import only packages to its left. `tests/repo/` checks every impor
 | Path | What | Reached by |
 | --- | --- | --- |
 | `config/config.yaml` | Every package, tool, persona, app, alias, setting; every key commented | `layout.config_file` |
+| `config/omarchy/config.yaml` | What differs on Omarchy, merged over `config.yaml` only there (spec 0034) | `layout.family_config` |
 | `config/cloud.yaml` | Overrides for Claude Code cloud VMs | `layout.cloud_file` |
 | `config/presets/` | Shareable base profiles; the website and Windows presets are generated from them | `layout.presets_dir` |
 | `config/modules/<name>/` | Files symlinked into `$HOME` (was `home/`) | `layout.modules_dir` |
@@ -69,7 +70,7 @@ A package may import only packages to its left. `tests/repo/` checks every impor
 | `config/data/` | Generated reference data (`nvidia-gpus.json`) | `layout.data_dir` |
 | `config/windows/` | Windows data: `packages.json`, `personas.json`, `harden.json`, generated `presets.json`, `home/` | `layout.windows_data_dir` |
 
-`user/` has the same shape (`config.yaml`, `modules/`, `presets/`, `skills/`), merged over `config/`.
+`user/` has the same shape (`config.yaml`, `modules/`, `presets/`, `skills/`, `omarchy/`), merged over `config/`.
 Upstream never ships a file in it (CI checks); personal values live only in `~/.config/dotsmith/`.
 
 ## Tests mirror the source

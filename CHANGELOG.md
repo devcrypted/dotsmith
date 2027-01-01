@@ -3,6 +3,12 @@
 What changed for users, newest first. A new version here and in `pyproject.toml` releases the package,
 the website and the GitHub release together ([how](docs/managing.md#releasing)).
 
+## 0.7.0
+
+- **Omarchy is supported.** The same command sets it up: your apps from its own packages, bash, your defaults, and the
+  preinstalled apps you don't want removed. Omarchy keeps its theme, drivers and updates.
+- **`skip_tasks`** in your config turns any task off, on every system.
+
 ## 0.6.4
 
 - **Sway: Super+/ lists every shortcut**, with a search box. Keys you add in `~/.config/sway/config.d/` are in it too.

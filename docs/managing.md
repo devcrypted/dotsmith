@@ -128,7 +128,7 @@ with its flatpak).
 
 | # | Source | Use when | Updated by | Example |
 | --- | --- | --- | --- | --- |
-| 1 | `apt: [pkg, …]`, `dnf: [pkg, …]` | The archive has it, in a usable version (Ubuntu 24.04 *and* Debian 12 for apt; Fedora for dnf) | apt / dnf | `timeshift` |
+| 1 | `apt: [pkg, …]`, `dnf: [pkg, …]`, `pacman: [pkg, …]` | The archive has it, in a usable version (Ubuntu 24.04 *and* Debian 12 for apt; Fedora for dnf) | apt / dnf | `timeshift` |
 | 2 | `apt_repo: {key, url, suite, components, packages}`, `dnf_repo: {key, url, packages, gpgcheck, repo_gpgcheck}` | The vendor runs an apt or dnf repo | apt / dnf | `brave`, `doppler`, `claude-code` |
 | 3 | `deb: {…}`, `rpm: {package, url: {amd64: …, arm64: …}}` | The vendor offers a stable "latest .deb" (or .rpm) URL | apt when the .deb adds its repo (`vscode`), else `./install.sh upgrade` refetches it (`bitwarden`) | `vscode` |
 | 4 | `mise: {tool: version}` | A CLI in the [mise registry](https://mise.jdx.dev/registry.html) | `./install.sh upgrade` | `lazydocker` |
@@ -160,14 +160,17 @@ adding an app, check which CPU architectures its source publishes (Flathub lists
 app); x86-64 only means `requires: {arch: [amd64]}`. A new rule case belongs in
 `tests/fixtures/rules_cases.json`, which both implementations run.
 
-## Debian family and Fedora
+## Debian family, Fedora and Omarchy
 
-One `config.yaml` serves both. A package is a plain name, or `{apt: x, dnf: y}` when the names
+One `config.yaml` serves all. A package is a plain name, or `{apt: x, dnf: y, pacman: z}` when the names
 differ (an empty `""` means that family deliberately doesn't need it; leaving one out is
 reported at the end of a run). An app needs a source for each family it should reach: the
 `apt`/`dnf`, repo and download sources belong to one family each, while `flatpak`, `script`
 and `mise` work on both. An app that can't run on one family says so with `only: [debian]` (or
 `fedora`); a test fails for an app that has neither a source nor an `only` limit.
+On Omarchy an app gets one source: `pacman` (check the name with `pacman -Si`), else `mise`, else `script`. `aur: [pkg]`
+is only used when a user allows it, and `omarchy: [command]` is one setup command to run after the install. What
+differs only there goes in `config/omarchy/config.yaml`.
 `config/seed/<name>/` copies first-run files (Brave's settings) only where none exist, via `seed:` on the app.
 Verify vendor URLs before adding them: a repo's signing-key file name can differ per release.
 
@@ -180,7 +183,7 @@ A preset is data only: `config/presets/<name>.yaml`, name in lowercase letters, 
 `windows.personas`, and any `config.yaml` key with the same shape (`packages`, `aliases`, ...).
 Not allowed, because they are personal or security-sensitive: `user`, `sudo_nopasswd`,
 `blocked_words`, `upgrade`, `swap`, `ssh`, `pre_commit`. Tests check every file in `presets/`:
-valid keys, existing apps and personas, resolves on Debian and Fedora, no personal data.
+valid keys, existing apps and personas, resolves on every system, no personal data.
 After a change run `./install.sh catalog > web/public/catalog.json` and
 `./install.sh catalog windows-presets > config/windows/presets.json`; a test fails when they are stale.
 

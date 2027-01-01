@@ -10,7 +10,8 @@ They run again when their config section changes or with `--rerun <task>`.
 | --- | --- | --- |
 | `swap` | always | Creates a swap file at `/swapfile` (size from RAM, or `swap.size`), turns it on and adds it to `/etc/fstab`, but only on a machine with no swap at all. Skipped in containers and on WSL. `swap: {enabled: false}` turns it off. |
 | `btrfs` | always | Only when `/` is btrfs (not in containers or on WSL). Gives each `snapshots.exclude` folder (Docker, containerd, Podman, VM images, Flatpak, `/var/cache`, `/var/log`, `/var/tmp`) its own top-level subvolume, e.g. `@var-lib-docker`, mounted from `/etc/fstab`. Snapshots never include other subvolumes, so these stay out of every snapshot. Existing data is moved in with a reflink copy (instant, no extra space; files marked no-copy-on-write, such as journald's, are copied) while the listed services are stopped, and a failed move puts the folder back. A folder that doesn't exist yet gets an empty subvolume, so software installed later lands outside snapshots. With `btrfs.balance: true` it installs a monthly balance timer (`config/etc/systemd/system/`) and runs one balance when more than half of the data chunk space (and at least 10 GiB) is empty, which gives allocated but unused space back. See [spec 0008](specs/0008-snapshots-and-disk-space.md). |
-| `upgrade` | one-time | A full system upgrade (`apt full-upgrade` or `dnf upgrade`) on a fresh machine (`upgrade: true`), and again on every `./install.sh upgrade`. |
+| `upgrade` | one-time | A full system upgrade (`apt full-upgrade`, `dnf upgrade` or `omarchy update`) on a fresh machine (`upgrade: true`), and again on every `./install.sh upgrade`. |
+| `debloat` | always, Omarchy | Removes what Omarchy preinstalls and `omarchy.remove` lists: packages, web apps, terminal apps. Each goes once, so one you add later stays. Web apps from Omarchy's Google service are kept. |
 | `packages` | always | Installs `packages` plus what other enabled tasks need (shells, zsh plugins, …) in one apt or dnf run. A package named per family (`{apt: fd-find, dnf: fd}`) is installed under the name its family uses. Never uninstalls. |
 | `repos` | always | Adds each `apt_repos` entry (Debian family: its own signed-by keyring) or `dnf_repos` entry (Fedora: a `.repo` file in `/etc/yum.repos.d/`) and installs its packages. Repos removed from config are removed (packages stay). |
 | `links` | always | Symlinks every file in `config/modules/<module>/` to the same path in `$HOME`. Whatever was there is moved to `~/.config/dotsmith/backups/<run>/` with the same folder structure. Links for removed files or disabled modules are pruned, as are old GNU Stow links into the repo. |
@@ -22,6 +23,8 @@ They run again when their config section changes or with `--rerun <task>`.
 | `dots` | always | Installs the `dots` command from this repo with `uv tool install --editable`, so it always runs the repo's current code (uv comes from `tools`). Reinstalled when it was installed from another clone. `dots_command: false` turns it off. Commands: [docs/usage.md](usage.md#the-dots-command). |
 | `fonts` | always | Installs each Nerd Font in `fonts` to `~/.local/share/fonts`. Skipped on WSL and on servers. |
 | `apps` | always | Installs the `apps` this machine's profile selects that come as a flatpak (Flathub, system-wide), a `.deb` or `.rpm` download or an install script. Their `apt`/`dnf`, `apt_repo`/`dnf_repo` and `mise` parts are installed by `packages`, `repos` and `mise`. An app with no source for this machine's family is skipped and listed in the run summary. One app failing is reported at the end and doesn't stop the run. |
+| `keep` | always, Omarchy | Marks the packages your config installs as wanted, so that Omarchy's update does not remove them as leftovers. |
+| `defaults` | always, Omarchy | Sets Omarchy's default AI agent, browser, terminal and editor from `omarchy.defaults`. Each value is set once, so a later choice in Omarchy's menu stays. Needs the desktop session. |
 | `snapshots` | one-time | Sets up whichever snapshot tool `apps` installed: Timeshift on the Debian family, Snapper (+ Btrfs Assistant on desktops) on Fedora, whose default subvolume names Timeshift's btrfs mode can't use. `snapshots.keep` (default: 2 weekly, 1 monthly) becomes Timeshift's schedule and counts, or Snapper's timeline limits with its timeline and cleanup timers on. `snapshots.exclude` goes into Timeshift's exclude list, which only rsync mode (ext4) uses; on btrfs the `btrfs` task keeps those folders out. With no Timeshift config yet it writes one for the root device. Runs again when `snapshots` changes or a snapshot tool gets installed. |
 | `seeds` | always | Copies each file in `config/seed/<name>/` (named in `seeds`, or by an app's `seed`) to the same path in `$HOME` only where nothing exists yet, for apps that rewrite their own settings such as Brave. An existing file is never touched. |
 | `cinnamon` | one-time | Only on a Linux Mint Cinnamon desktop whose profile said yes to the saved desktop look. Downloads the `cinnamon.applets` and `cinnamon.themes` from [Cinnamon Spices](https://cinnamon-spices.linuxmint.com), installs `cinnamon.packages`, copies the saved applet settings in `config/desktop/cinnamon/spices/` and loads `config/desktop/cinnamon/dconf.ini` (panels, themes, shortcuts, gestures, Nemo). Runs again when either changes; `dotsmith/scripts/mint/cinnamon-capture.sh` saves the current desktop into the repo. |
@@ -35,6 +38,18 @@ They run again when their config section changes or with `--rerun <task>`.
 | `ssh` | one-time | Only generates `~/.ssh/<ssh.key_name>` (default `id_ed25519`) when `ssh.key_source` is `generate` and no key exists; with `ask` (the default) or `existing` it creates nothing and points at `dotsmith ssh`. A key that exists is never touched. Installs the OpenSSH client either way. [docs/usage.md](usage.md#ssh-keys). |
 | `sudo` | always | Off by default. `sudo_nopasswd: true` (set it per machine in `config.local.yaml`) adds a `visudo`-validated `/etc/sudoers.d/90-dotfiles`; switching it back to `false` removes it. |
 | `harden` | one-time | Linux Mint only, when the profile's `harden` answer is `standard` or `aggressive`: runs [`dotsmith/scripts/mint/harden.sh`](../dotsmith/scripts/mint/harden.sh). It purges unused preinstalled apps (never one apt would take Mint or Cinnamon down with) and crash reporters, stops network discovery services, hardens sshd, turns on ufw, applies kernel/network sysctl hardening, turns off core dumps, enables automatic updates and cleans caches and logs. `harden.skip` in `config.yaml` leaves sections alone. Runs again when the answer, the skip list or the script changes. |
+
+## Omarchy
+
+On Omarchy, `config/omarchy/config.yaml` is merged over `config.yaml`; `omarchy/config.yaml` in your own repo works the same way.
+Omarchy keeps its theme, bar, drivers, snapshots, fonts and updates, so these tasks are off: `swap`, `snapshots`,
+`cinnamon`, `gnome`, `themes`, `sway`, `harden`, `nvidia`, `cuda`, `repos`, `fonts` (`skip_tasks`). The shell is bash.
+
+- **Apps** come from Omarchy's and Arch's own packages. One that only the AUR or Flathub has is skipped, and the summary
+  names it. Allow it with `omarchy: {sources: {todoist: aur}}`.
+- **Docker** needs `sudo`, as Omarchy ships it. `docker: {sudoless: true}` adds you to the `docker` group; anything you run
+  can then become root.
+- **Snapshots:** Docker, Podman, VM disks, Ollama's models and `/var/tmp` are kept out of Omarchy's snapshots.
 
 ## Machine profile
 

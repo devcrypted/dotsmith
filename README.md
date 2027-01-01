@@ -5,7 +5,7 @@ Git repo. It shows every change first, asks, and is safe to run again.
 
 ## Install
 
-**Linux or WSL** (Debian 12+, Ubuntu 24.04+, Linux Mint 22+, Fedora 42+), as your normal user:
+**Linux or WSL** (Debian 12+, Ubuntu 24.04+, Linux Mint 22+, Fedora 42+, Omarchy 4+), as your normal user:
 
 ```bash
 curl -fsSL https://dot.kamal.sh | bash
