@@ -1,0 +1,52 @@
+# Ghostty on Omarchy: loaded after Omarchy's own config, so what is here wins. Colours, font and opacity
+# are left out on purpose: Omarchy's theme and font menus set those.
+# Check: ghostty +validate-config
+
+# --- Behaviour ----------------------------------------------------------------------
+# Omarchy draws the cursor itself; the rest: sudo keeps terminfo, title from the running command, and
+# over ssh Ghostty's terminfo is installed on the host (cached) with an xterm fallback.
+shell-integration-features = no-cursor,sudo,title,ssh-env,ssh-terminfo
+# Bytes (~100 MB) per terminal
+scrollback-limit = 100000000
+# Only asks when something is still running
+confirm-close-surface = true
+mouse-hide-while-typing = true
+link-previews = osc8
+
+# --- Clipboard ----------------------------------------------------------------------
+copy-on-select = clipboard
+clipboard-read = allow
+clipboard-write = allow
+clipboard-trim-trailing-spaces = true
+# Confirm pastes containing newlines (could run commands)
+clipboard-paste-protection = true
+clipboard-paste-bracketed-safe = true
+right-click-action = context-menu
+
+# --- Notifications --------------------------------------------------------------------
+# Desktop notification when a command that ran 10s+ finishes in a tab you're not looking at.
+notify-on-command-finish = unfocused
+notify-on-command-finish-after = 10s
+app-notifications = no-clipboard-copy
+bell-features = system,attention,title
+
+# --- Quick terminal -------------------------------------------------------------------
+quick-terminal-position = top
+quick-terminal-screen = mouse
+quick-terminal-autohide = true
+keybind = global:ctrl+grave_accent=toggle_quick_terminal
+
+# --- Keys (defaults: ghostty +list-keybinds --default) --------------------------------
+keybind = ctrl+shift+p=toggle_command_palette
+keybind = ctrl+shift+enter=toggle_split_zoom
+keybind = ctrl+shift+equal=equalize_splits
+keybind = ctrl+shift+backslash=new_split:auto
+keybind = ctrl+shift+h=goto_split:left
+keybind = ctrl+shift+j=goto_split:down
+keybind = ctrl+shift+k=goto_split:up
+keybind = ctrl+shift+l=goto_split:right
+keybind = ctrl+shift+f=start_search
+# Scrollback to a file, opened in $EDITOR
+keybind = ctrl+shift+s=write_screen_file:open
+keybind = ctrl+shift+r=prompt_surface_title
+keybind = ctrl+shift+u=scroll_to_selection

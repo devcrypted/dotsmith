@@ -5,17 +5,19 @@
 _dotfiles="$HOME/.config/dotsmith/shell"
 [ -r "$_dotfiles/env.sh" ] && . "$_dotfiles/env.sh"
 
-# Tool integrations. mise goes first: it puts the tools below on PATH.
+# Tool integrations, each only if nothing started it yet (Omarchy's own shell setup starts most of them).
+# mise goes first: it puts the tools below on PATH. Once started it is a function, not a path.
+_have() { command -v "$1" >/dev/null 2>&1; }
 if [ -n "${ZSH_VERSION:-}" ]; then _sh=zsh; else _sh=bash; fi
-command -v mise >/dev/null 2>&1 && eval "$(mise activate "$_sh")"
-command -v zoxide >/dev/null 2>&1 && eval "$(zoxide init "$_sh")"
-command -v fzf >/dev/null 2>&1 && eval "$(fzf "--$_sh" 2>/dev/null)"
+case "$(command -v mise 2>/dev/null)" in /*) eval "$(mise activate "$_sh")" ;; esac
+_have zoxide && ! _have __zoxide_z && eval "$(zoxide init "$_sh")"
+_have fzf && ! _have __fzf_history__ && ! _have fzf-history-widget && eval "$(fzf "--$_sh" 2>/dev/null)"
 # After fzf so atuin owns Ctrl+R; Up/Down keep the prefix search from the init files.
 command -v atuin >/dev/null 2>&1 && eval "$(atuin init "$_sh" --disable-up-arrow)"
 # Prompt: Starship if installed, unless `prompt: builtin` in config.yaml. Otherwise
 # bash/zsh init files set up a built-in prompt.
-if [ "${DOTFILES_PROMPT:-starship}" = starship ] && command -v starship >/dev/null 2>&1; then
-  eval "$(starship init "$_sh")"
+if [ "${DOTFILES_PROMPT:-starship}" = starship ] && _have starship; then
+  _have starship_precmd || _have prompt_starship_precmd || eval "$(starship init "$_sh")"
 else
   DOTFILES_PROMPT=builtin
 fi
@@ -58,6 +60,10 @@ up() {
 # Run a command and mask sensitive values in its output (rules: `mask` in config.yaml).
 mask() { "$@" | sed -E -f "$HOME/.config/dotsmith/shell/mask.sed"; }
 
+# Several Claude Code logins: cprof.
+[ -r "$HOME/.config/shell/claude-profile.sh" ] && . "$HOME/.config/shell/claude-profile.sh"
+
 # Aliases from config.yaml last, so they override the defaults above.
 [ -r "$_dotfiles/aliases.sh" ] && . "$_dotfiles/aliases.sh"
 unset _dotfiles _sh
+unset -f _have

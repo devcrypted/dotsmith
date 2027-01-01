@@ -41,3 +41,68 @@ omarchy:
   defaults: {agent: claude, browser: brave, terminal: ghostty, editor: code}
   # Apps that only the AUR or Flathub has, which you allow by name: {todoist: aur, zoom: flatpak}
   sources: {}
+
+  # Modules in config/omarchy/modules/ that only Omarchy gets; that folder also holds its variants of shared files.
+  # omarchy-hook: after an Omarchy update, `dotsmith after-update` puts your settings back. Leave it out to stop that.
+  modules: [hypr, omarchy-hook]
+  # Your settings never go into a file that Omarchy ships (spec 0035). files: a module's file -> its own place.
+  # into + block: the one block added to Omarchy's file to load it, harmless when your file is missing or broken.
+  overlays:
+    hypr:
+      needs: .config/hypr/dotsmith.lua
+      into: .config/hypr/hyprland.lua
+      comment: "--"
+      block: |
+        do
+          local ok, err = pcall(require, "hypr.dotsmith")
+          if not ok then print("dotsmith: " .. tostring(err)) end
+        end
+    ghostty:
+      files: {.config/ghostty/config.ghostty: .config/dotsmith/overlay/ghostty}
+      into: .config/ghostty/config
+      block: config-file = ?"~/.config/dotsmith/overlay/ghostty"
+    tmux:
+      files: {.config/tmux/tmux.conf: .config/dotsmith/overlay/tmux.conf}
+      into: .config/tmux/tmux.conf
+      block: source-file -q ~/.config/dotsmith/overlay/tmux.conf
+    git:
+      files: {.config/git/config: .config/dotsmith/overlay/git}
+      into: .gitconfig # git reads it after Omarchy's ~/.config/git/config
+      create: true
+      first: true # your name, and what tools such as gh write there, still win
+      block: "[include]\n\tpath = ~/.config/dotsmith/overlay/git"
+    nvim:
+      files: {.config/nvim/init.lua: .config/nvim/after/plugin/dotsmith.lua} # Neovim loads it by itself, last
+    lazygit:
+      files: {.config/lazygit/config.yml: .config/dotsmith/overlay/lazygit.yml}
+      env: {LG_CONFIG_FILE: [~/.config/lazygit/config.yml, ~/.config/dotsmith/overlay/lazygit.yml]}
+    starship:
+      files: {.config/starship.toml: .config/dotsmith/overlay/starship.toml}
+      env: {STARSHIP_CONFIG: [~/.config/dotsmith/overlay/starship.toml]}
+    herdr:
+      files: {.config/herdr/config.toml: ""} # Omarchy's own is kept: it follows its themes
+  # Where Omarchy keeps the defaults it copies, and where in your home they go.
+  shipped: {/etc/skel: "", /usr/share/omarchy/config: .config}
+  # What dotsmith uses from Omarchy, as paths in its source. A weekly job checks that they still exist.
+  relies_on:
+    - bin/omarchy
+    - bin/omarchy-pkg-add
+    - bin/omarchy-pkg-drop
+    - bin/omarchy-pkg-aur-add
+    - bin/omarchy-update
+    - bin/omarchy-default-agent
+    - bin/omarchy-default-browser
+    - bin/omarchy-default-terminal
+    - bin/omarchy-default-editor
+    - bin/omarchy-webapp-remove-all
+    - bin/omarchy-tui-remove-all
+    - bin/omarchy-hook
+    - config/hypr/hyprland.lua
+    - config/ghostty/config
+    - config/tmux/tmux.conf
+    - config/git/config
+    - config/lazygit/config.yml
+    - config/starship.toml
+    - config/herdr/config.toml
+    - default/hypr/bootstrap.lua
+    - default/bash/rc
