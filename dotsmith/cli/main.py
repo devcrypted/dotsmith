@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import shlex
@@ -34,27 +33,10 @@ from dotsmith.tasks.gnome import Gnome
 
 from . import document
 from .output import Output
+from .parser import COMMANDS as COMMANDS
+from .parser import Args, complete, parse
 
 REPO = layout.REPO
-COMMANDS = (
-    *("apply", "plan", "status", "upgrade", "reinstall", "setup", "cloud", "adopt", "catalog", "hardware"),
-    *("init", "update", "check", "save", "doctor", "split"),
-    *(
-        "which",
-        "edit",
-        "release",
-        "scan",
-        "search",
-        "add",
-        "remove",
-        "completion",
-        "skill",
-        "ssh",
-        "look",
-        "save-profile",
-        "after-update",
-    ),
-)
 FILE_COMMANDS = ("adopt", "which", "edit", "release", "scan", "search", "add", "remove")
 REPO_COMMANDS = ("init", "update", "check", "save", "doctor", "split")
 # Commands that ask the profile questions when this machine hasn't answered them yet.
@@ -62,11 +44,13 @@ _ONBOARDING = ("apply", "plan", "upgrade")
 
 
 def main(argv: list[str] | None = None) -> int:
+    if completion.ASKING in os.environ:
+        return complete()
     args = _parse(argv)
     return document.run(lambda: _main(args, argv)) if args.json else _main(args, argv)
 
 
-def _main(args: argparse.Namespace, argv: list[str] | None) -> int:
+def _main(args: Args, argv: list[str] | None) -> int:
     system.verbose = args.verbose
     if os.geteuid() == 0 and os.environ.get("SUDO_USER"):
         _error("run as your normal user, not with sudo; it asks for a password when needed")
@@ -149,7 +133,7 @@ def _main(args: argparse.Namespace, argv: list[str] | None) -> int:
 UPDATED = "DOTSMITH_UPDATED"  # set for the process that starts on the version just updated to
 
 
-def _newer(ctx: Context, args: argparse.Namespace) -> str:
+def _newer(ctx: Context, args: Args) -> str:
     """The newer release to tell about (spec 0027), or "" when there is none or it isn't the time."""
     if os.environ.pop(UPDATED, "") or os.environ.get(RESUMED) or args.json or ctx.config.updates == "never":
         return ""
@@ -158,7 +142,7 @@ def _newer(ctx: Context, args: argparse.Namespace) -> str:
     return release.newer(REPO, ctx.config.site, paths.state_file().with_name("release.json"))
 
 
-def _update_first(ctx: Context, args: argparse.Namespace, found: str) -> bool:
+def _update_first(ctx: Context, args: Args, found: str) -> bool:
     """Before a command that changes the machine: update, if they want it. True when updated."""
     if args.command not in ("apply", "upgrade"):
         return False
@@ -182,140 +166,11 @@ def _update_first(ctx: Context, args: argparse.Namespace, found: str) -> bool:
     return python.usable()
 
 
-def _parse(argv: list[str] | None) -> argparse.Namespace:
-    names = ", ".join(t.name for t in TASKS)
-    p = argparse.ArgumentParser(
-        prog="install.sh",
-        description="Bring this machine in line with config.yaml. Safe to rerun at any time.",
-        epilog=f"tasks, in run order: {names}",
-    )
-    p.add_argument(
-        "-V", "--version", action="version", version=f"dotsmith {release.installed(REPO) or 'unknown'}"
-    )
-    p.add_argument(
-        "command",
-        nargs="?",
-        default="apply",
-        choices=COMMANDS,
-        help="what to do (default: apply); every command is described in docs/usage.md#the-dots-command",
-    )
-    p.add_argument(
-        "names",
-        nargs="*",
-        help="adopt: files or directories under $HOME; reinstall: apps, tools or packages",
-    )
-    p.add_argument("--module", help="adopt: module name (default: guessed from the path)")
-    p.add_argument("--upstream", action="store_true", help="adopt: into the shared home/ (maintainers)")
-    p.add_argument("--print", action="store_true", help="edit: print the file's path instead of opening it")
-    p.add_argument("--config", type=Path, help="config file (default: config.yaml)")
-    p.add_argument("--json", action="store_true", help="print one JSON document and nothing else")
-    p.add_argument("--link", help="a setup link's query (spec 0014), e.g. preset=x&bundles=gaming")
-    p.add_argument("--private", action="store_true", help="init: create your own private GitHub copy (gh)")
-    p.add_argument(
-        "--name", default="dotfiles", help="init --private: the repository name (default: dotfiles)"
-    )
-    p.add_argument("-m", "--message", default="Update my dotfiles", help="save: the commit message")
-    p.add_argument(
-        "--push", action="store_true", help="save: push to your own repo (origin) after committing"
-    )
-    p.add_argument("--only", type=_csv, default=[], metavar="TASK,..", help="run only these tasks")
-    p.add_argument("--skip", type=_csv, default=[], metavar="TASK,..", help="skip these tasks")
-    once = p.add_mutually_exclusive_group()
-    once.add_argument("--no-once", action="store_true", help="skip one-time tasks")
-    once.add_argument("--once-only", action="store_true", help="run only one-time tasks")
-    p.add_argument("--rerun", type=_csv, default=[], metavar="TASK,..", help="run one-time tasks again")
-    p.add_argument("-v", "--verbose", action="store_true", help="show every command and its output")
-    ssh = p.add_argument_group("ssh: put your SSH key in place (dotsmith ssh [setup|status], spec 0017)")
-    ssh.add_argument("--existing", action="store_true", help="ssh: install the key you already have")
-    ssh.add_argument("--generate", action="store_true", help="ssh: make a new key")
-    ssh.add_argument("--paste", action="store_true", help="ssh: paste your private key (it is not shown)")
-    ssh.add_argument("--from-file", type=Path, metavar="PATH", help="ssh: read your private key from a file")
-    ssh.add_argument("--from-stdin", action="store_true", help="ssh: read your private key from stdin")
-    ssh.add_argument("--from-bitwarden", metavar="ITEM", help="ssh: read an SSH-key item with the bw CLI")
-    ssh.add_argument("--force", action="store_true", help="ssh: replace a key that exists (backed up first)")
-    ssh.add_argument("--dry-run", action="store_true", help="ssh: list what would happen, change nothing")
-    ssh.add_argument("--allow-master", action="store_true", help="ssh: allow your main key on WSL")
-    looks = p.add_argument_group("look: switch GNOME's themes together (dotsmith look [NAME], spec 0031)")
-    sides = looks.add_mutually_exclusive_group()
-    for name in ("dark", "light"):
-        what = f"look: the {name} side"
-        sides.add_argument(f"--{name}", dest="side", action="store_const", const=name, help=what)
-    prof = p.add_argument_group("machine profile (saved to profile.yaml; asked on the first run)")
-    prof.add_argument("--role", choices=("desktop", "server"), help="server: CLI only, no GUI apps or fonts")
-    prof.add_argument(
-        "--persona",
-        "--personas",
-        dest="personas",
-        type=_personas,
-        metavar="NAME,..",
-        help="toolsets from `personas` in config.yaml, e.g. node,k8s (`none` for the base only)",
-    )
-    for name, what in (("gpu", "NVIDIA driver + CUDA"), ("docker", "Docker Engine"), ("heavy", "heavy apps")):
-        prof.add_argument(f"--{name}", action=argparse.BooleanOptionalAction, help=what)
-    prof.add_argument(
-        "--ai-skill",
-        dest="ai_skill",
-        action=argparse.BooleanOptionalAction,
-        help="the dotsmith skill for the AI assistants found (spec 0012)",
-    )
-    prof.add_argument(
-        "--bundles",
-        dest="bundles",
-        type=_personas,
-        metavar="NAME,..",
-        help="app bundles from `bundles` in config.yaml, e.g. essentials,gaming (`none` for none)",
-    )
-    prof.add_argument(
-        "--add-apps",
-        dest="add_apps",
-        type=_personas,
-        metavar="NAME,..",
-        help="apps from `apps` in config.yaml to add on top of the bundles",
-    )
-    prof.add_argument(
-        "--skip-apps",
-        dest="skip_apps",
-        type=_personas,
-        metavar="NAME,..",
-        help="apps from `apps` in config.yaml to leave out of this machine (`none` to skip nothing)",
-    )
-    prof.add_argument(
-        "--harden",
-        choices=("none", "standard", "aggressive"),
-        help="Linux Mint: debloat and harden with dotsmith/scripts/mint/harden.sh",
-    )
-    prof.add_argument(
-        "--cinnamon",
-        action=argparse.BooleanOptionalAction,
-        help="Linux Mint Cinnamon: apply the saved desktop look (config/desktop/cinnamon/)",
-    )
-    prof.add_argument(
-        "--gnome",
-        action=argparse.BooleanOptionalAction,
-        help="GNOME: dock, shortcuts, defaults and themes (config/desktop/gnome/; spec 0028)",
-    )
-    prof.add_argument(
-        "--wm",
-        choices=("none", "sway"),
-        help="set up a tiling window manager beside the desktop (sway; spec 0016)",
-    )
-    prof.add_argument(
-        "--preset",
-        metavar="NAME|FILE",
-        help="start from a preset in presets/ (or ~/.config/dotsmith/presets/, or a file); `none` clears it",
-    )
-    prof.add_argument(
-        "-y", "--yes", action="store_true", help="don't ask: use defaults, apply without confirming"
-    )
-    if "_ARGCOMPLETE" in os.environ:  # a shell asking for completions (argcomplete); exits
-        import argcomplete
-
-        argcomplete.autocomplete(p)
-    # Options may come between the command and its arguments (`dots adopt --json PATH`), on every Python.
-    return p.parse_intermixed_args(argv)
+def _parse(argv: list[str] | None) -> Args:
+    return parse(argv, repo=REPO)
 
 
-def _after_update(args: argparse.Namespace) -> int:
+def _after_update(args: Args) -> int:
     """Omarchy's update hook (spec 0035): whatever happens here, the update goes on."""
     os.environ[system.NO_SUDO] = "1"
     try:
@@ -332,7 +187,7 @@ def _after_update(args: argparse.Namespace) -> int:
     return 0
 
 
-def _adopt(args: argparse.Namespace) -> int:
+def _adopt(args: Args) -> int:
     if not args.names:
         _error("adopt needs at least one path, e.g. ./install.sh adopt ~/.config/htop")
         return 2
@@ -366,15 +221,7 @@ def _reinstall(ctx: Context, names: list[str]) -> int:
     return 0
 
 
-def _csv(value: str) -> list[str]:
-    return [v.strip() for v in value.split(",") if v.strip()]
-
-
-def _personas(value: str) -> list[str]:
-    return [] if value.strip() in ("none", "") else _csv(value)
-
-
-def _config_path(args: argparse.Namespace) -> Path:
+def _config_path(args: Args) -> Path:
     return (args.config or layout.config_file(REPO)).resolve()
 
 
@@ -403,7 +250,7 @@ def _preset_folders() -> list[Path]:
     return [layout.presets_dir(REPO), layout.user_presets(REPO), _machine_dir() / "presets"]
 
 
-def _tty(args: argparse.Namespace):
+def _tty(args: Args):
     """The terminal to ask on, opened once; None with -y or when there is none."""
     if not hasattr(args, "_tty"):
         args._tty = None if args.yes else onboard.terminal()
@@ -418,7 +265,7 @@ def _on_disk(path: Path) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def _preset_ref(args: argparse.Namespace, path: Path) -> str:
+def _preset_ref(args: Args, path: Path) -> str:
     """Which preset applies: --preset, else the picker on a first run or `setup`, else the saved one."""
     saved = presets.saved(path)
     if args.preset is not None:
@@ -434,7 +281,7 @@ def _preset_ref(args: argparse.Namespace, path: Path) -> str:
     return saved
 
 
-def _context(args: argparse.Namespace) -> Context:
+def _context(args: Args) -> Context:
     config_path = _config_path(args)
     parsed = link.parse(args.link) if getattr(args, "link", None) is not None else None
     if parsed:
@@ -479,7 +326,7 @@ def _context(args: argparse.Namespace) -> Context:
 NEEDS = {"which": 1, "edit": 1, "release": 1, "search": 1, "add": 1, "remove": 1, "scan": 0}
 
 
-def _file_command(args: argparse.Namespace) -> int:
+def _file_command(args: Args) -> int:
     """which, edit, adopt, release, scan, search, add, remove (spec 0011)."""
     wanted = NEEDS.get(args.command)
     if (wanted is not None and len(args.names) != wanted) or (args.command == "adopt" and not args.names):
@@ -549,7 +396,7 @@ def _print_file_result(command: str, result: dict) -> None:
         print(f"{result['name']}: {result['how']}")
 
 
-def _look_command(args: argparse.Namespace) -> int:
+def _look_command(args: Args) -> int:
     if len(args.names) > 1:
         _error("usage: dotsmith look [NAME] [--light|--dark]")
         return 2
@@ -590,7 +437,7 @@ class _SshConsole(ssh_key.TerminalConsole):
             document.error(message.removeprefix("error:").strip())
 
 
-def _ssh_command(args: argparse.Namespace) -> int:
+def _ssh_command(args: Args) -> int:
     """dotsmith ssh [setup|status] (spec 0017)."""
     action = args.names[0] if args.names else "setup"
     if action not in ("setup", "status") or len(args.names) > 1:
@@ -629,7 +476,7 @@ def _ssh_command(args: argparse.Namespace) -> int:
     return code
 
 
-def _skill_command(args: argparse.Namespace) -> int:
+def _skill_command(args: Args) -> int:
     """dotsmith skill [status|install|remove] (spec 0012)."""
     action = args.names[0] if args.names else "status"
     if action not in ("status", "install", "remove") or len(args.names) > 1:
@@ -662,7 +509,7 @@ def _skill_command(args: argparse.Namespace) -> int:
     return 0
 
 
-def _save_profile(ctx: Context, args: argparse.Namespace) -> int:
+def _save_profile(ctx: Context, args: Args) -> int:
     """Keep this machine's answers in your repo as a preset, so a rebuilt machine can use them."""
     name = args.names[0] if len(args.names) == 1 else ""
     if not name:
@@ -680,7 +527,7 @@ def _save_profile(ctx: Context, args: argparse.Namespace) -> int:
     return 0
 
 
-def _repo_command(args: argparse.Namespace) -> int:
+def _repo_command(args: Args) -> int:
     """init, update, check, save, doctor (spec 0011): the user's repo, not the machine."""
     if args.command == "init" and args.private and not args.yes:
         tty = onboard.terminal()
@@ -724,7 +571,7 @@ def _repo_command(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
-def _save(args: argparse.Namespace) -> dict:
+def _save(args: Args) -> dict:
     """On Omarchy, first what its menus changed (spec 0036): shown, asked about, then copied."""
     try:
         ctx = _context(args) if detect().family == "omarchy" else None
@@ -753,7 +600,7 @@ def _save(args: argparse.Namespace) -> dict:
     return {**result, "captured": [i.name for i in picked], "not_captured": left}
 
 
-def _doctor(args: argparse.Namespace) -> dict:
+def _doctor(args: Args) -> dict:
     """The user's repo, then the machine; on a terminal it offers to keep large folders out of snapshots."""
     result = repo.doctor(REPO)
     tty = None if args.json else onboard.terminal()
@@ -787,7 +634,7 @@ def _yours() -> str:
     return f"{layout.USER}/"
 
 
-def _split(args: argparse.Namespace, upstream: str) -> int:
+def _split(args: Args, upstream: str) -> int:
     """An older copy of the whole project becomes dotsmith's folder plus a repo of the user's own files."""
     problem = split.problem(REPO, upstream)
     if problem:
@@ -864,7 +711,7 @@ def _print_repo_result(command: str, result: dict) -> None:
             print(f"  -- {note}")
 
 
-def _hardware(args: argparse.Namespace) -> int:
+def _hardware(args: Args) -> int:
     """Print what this machine is (spec 0010) and a website link pre-filled with it."""
     facts = detect()
     hw = facts.hardware
@@ -895,7 +742,7 @@ def _hardware(args: argparse.Namespace) -> int:
 
 
 def _profile(
-    args: argparse.Namespace,
+    args: Args,
     config: Config,
     facts: Facts,
     path: Path,
@@ -977,7 +824,7 @@ def _unanswered(path: Path, keys: list[str]) -> frozenset[str]:
     return frozenset(k for k in keys if k not in saved)
 
 
-def _select(args: argparse.Namespace) -> list[Task]:
+def _select(args: Args) -> list[Task]:
     known = [t.name for t in TASKS]
     for name in (*args.only, *args.skip, *args.rerun):
         if name not in known:
@@ -1002,7 +849,7 @@ Your machine is ready. Open a new terminal, then:
 RESUMED = "DOTSMITH_RESUMED"  # set for the process that carries on after Python was replaced
 
 
-def run(ctx: Context, args: argparse.Namespace, tasks: list[Task]) -> int:
+def run(ctx: Context, args: Args, tasks: list[Task]) -> int:
     """Run the command. One that changes the machine shows its plan and asks first (spec 0021);
     --yes shows the plan and goes on. Exit 2: not confirmed, nothing changed."""
     if args.command not in ("apply", "upgrade"):
@@ -1047,7 +894,7 @@ def run(ctx: Context, args: argparse.Namespace, tasks: list[Task]) -> int:
     return code
 
 
-def _remind(ctx: Context, args: argparse.Namespace, code: int) -> None:
+def _remind(ctx: Context, args: Args, code: int) -> None:
     """The weekly line (spec 0036), only for a person who is looking."""
     if code == 0 and not args.json and sys.stdout.isatty():
         for line in machine.reminder(ctx):
@@ -1055,9 +902,7 @@ def _remind(ctx: Context, args: argparse.Namespace, code: int) -> None:
 
 
 class Runner:
-    def __init__(
-        self, ctx: Context, args: argparse.Namespace, *, preview: bool = False, first: bool = False
-    ) -> None:
+    def __init__(self, ctx: Context, args: Args, *, preview: bool = False, first: bool = False) -> None:
         self.ctx = ctx
         self.args = args
         self.first = first

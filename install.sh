@@ -129,19 +129,23 @@ from_web() {
 from_clone() {
   local pm="$1" repo="$2"
   shift 2
-  # The distro's Python, which is where apt installs python3-yaml. A `python3` earlier on
-  # PATH (mise, pyenv, conda) usually lacks PyYAML, so only fall back to it if needed.
+  # The distro's Python, which is where apt installs its libraries. A `python3` earlier on
+  # PATH (mise, pyenv, conda) usually lacks them, so only fall back to it if needed.
   PY3=/usr/bin/python3
   [[ -x "$PY3" ]] || PY3="$(command -v python3 || echo /usr/bin/python3)"
-  local missing=() yaml_package=python3-yaml
-  case $pm in dnf) yaml_package=python3-pyyaml ;; omarchy) yaml_package=python-yaml ;; esac
+  local missing=() yaml_package=python3-yaml click_package=python3-click
+  case $pm in
+    dnf) yaml_package=python3-pyyaml ;;
+    omarchy) yaml_package=python-yaml click_package=python-click ;;
+  esac
   command -v git >/dev/null || missing+=(git)
   "$PY3" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null || missing+=(python3)
   "$PY3" -c 'import yaml' 2>/dev/null || missing+=("$yaml_package")
+  "$PY3" -c 'import click' 2>/dev/null || missing+=("$click_package")
   if ((${#missing[@]})); then
     install_packages "$pm" "${missing[@]}"
     PY3=/usr/bin/python3
-    "$PY3" -c 'import yaml' 2>/dev/null || die "$yaml_package is installed but $PY3 can't import it"
+    "$PY3" -c 'import yaml, click' 2>/dev/null || die "$yaml_package and $click_package are installed but $PY3 can't import them"
   fi
 
   # A sparse clone made before the layout of spec 0020 lacks dotsmith/ after a `git pull`:

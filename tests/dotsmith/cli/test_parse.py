@@ -149,3 +149,32 @@ def test_help_and_version_exit_0_on_stdout(argv, capsys):
     with pytest.raises(SystemExit) as stop:
         cli._parse(argv)
     assert stop.value.code == 0 and capsys.readouterr().out.strip()
+
+
+def _help(capsys, *argv):
+    with pytest.raises(SystemExit):
+        cli._parse([*argv, "--help"])
+    return capsys.readouterr().out
+
+
+def test_a_commands_help_shows_only_its_own_options(capsys):
+    plan, save = _help(capsys, "plan"), _help(capsys, "save")
+    assert "--only" in plan and "--push" not in plan
+    assert "--push" in save and "--only" not in save and "--json" in save
+
+
+def test_the_main_help_names_every_command(capsys):
+    out = _help(capsys)
+    assert all(f"  {command} " in out for command in cli.COMMANDS)
+
+
+@pytest.mark.parametrize("command", cli.COMMANDS)
+def test_every_command_says_what_it_does(command, capsys):
+    assert f"dotsmith {command} [OPTIONS]" in _help(capsys, command)
+
+
+@pytest.mark.parametrize(("argv", "hint"), [(["aply"], "apply"), (["plan", "--jsno"], "--json")])
+def test_a_typo_gets_a_suggestion(argv, hint, capsys):
+    with pytest.raises(SystemExit):
+        cli._parse(argv)
+    assert f"Did you mean {hint}?" in capsys.readouterr().err

@@ -24,7 +24,9 @@ def stamp() -> tuple[int, int] | None:
 def usable() -> bool:
     """Whether this interpreter's path still starts and has what dotsmith needs (not after 3.14 -> 3.15)."""
     try:
-        return subprocess.run([sys.executable, "-c", "import yaml"], capture_output=True).returncode == 0
+        return (
+            subprocess.run([sys.executable, "-c", "import yaml, click"], capture_output=True).returncode == 0
+        )
     except OSError:
         return False
 
