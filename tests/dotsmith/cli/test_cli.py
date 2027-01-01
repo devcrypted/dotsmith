@@ -181,7 +181,10 @@ def test_init_private_needs_a_yes_without_a_terminal(monkeypatch, tmp_path, caps
 
 
 def test_repo_errors_exit_1_with_the_reason(monkeypatch, tmp_path, capsys):
+    from conftest import FACTS
+
     monkeypatch.setattr(cli, "REPO", _git_repo(tmp_path / "r"))
+    monkeypatch.setattr(cli, "detect", lambda: FACTS)
     assert cli.main(["save", "--push", "-m", "x"]) == 1
     assert "dots init --private" in capsys.readouterr().err
 

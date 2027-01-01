@@ -193,8 +193,9 @@ def test_blocks_survive_being_written_again_and_can_be_taken_out():
 
 
 @pytest.mark.parametrize("shell", ["bash", "sh"])
-def test_a_variable_lists_only_files_that_exist(tmp_path, shell):
+def test_a_variable_lists_only_files_that_exist(tmp_path, shell, monkeypatch):
     """lazygit stops with an error when a file in LG_CONFIG_FILE is missing."""
+    monkeypatch.delenv("LG_CONFIG_FILE", raising=False)  # set on a machine that dotsmith manages
     overlay = Overlay(env={"LG_CONFIG_FILE": ("~/theirs.yml", "~/ours.yml")})
     config = Config(omarchy=Omarchy(overlays={"lazygit": overlay}))
     env = write(tmp_path / "env.sh", generated_files(config, tmp_path)["env.sh"])

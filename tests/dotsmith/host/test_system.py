@@ -11,7 +11,7 @@ from dotsmith.host.system import UnsupportedSystem, detect
 def _detect(tmp_path, text: str):
     path = tmp_path / "os-release"
     path.write_text(text)
-    return detect(path)
+    return detect(path, omarchy=tmp_path / "no-omarchy")  # also when the tests run on Omarchy
 
 
 @pytest.mark.parametrize(
