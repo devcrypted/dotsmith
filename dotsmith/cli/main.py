@@ -763,19 +763,21 @@ def _doctor(args: argparse.Namespace) -> dict:
     except (ConfigError, UnsupportedSystem, ValueError) as exc:
         result["checks"].append({"name": "your config", "ok": False, "fix": str(exc)})
         return result
-    result["checks"] += found["checks"]
-    result |= {"notes": found["notes"], "large": found["large"]}
     if tty and found["large"] and not args.yes:
         try:
-            for change in machine.offer(ctx, found["large"], partial(onboard.confirm, tty)):
+            changes = machine.offer(ctx, found["large"], partial(onboard.confirm, tty))
+            for change in changes:
                 print(f"  {change.summary}", flush=True)
                 change.apply()
+            if changes:
+                found = machine.doctor(ctx)  # report the machine as it is now
         except (CommandError, OSError) as exc:
             raise repo.RepoError(f"{exc}\n{getattr(exc, 'output', '')}".strip()) from None
         for note in ctx.notes:
             if note.startswith("btrfs:"):
                 print(f"note: {note}")
-    return result
+    result["checks"] += found["checks"]
+    return result | {"notes": found["notes"], "large": found["large"]}
 
 
 def _yours() -> str:

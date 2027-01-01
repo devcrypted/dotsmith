@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 
 import pytest
@@ -10,6 +11,7 @@ from dotsmith.cli import main as cli
 from dotsmith.commands import onboard
 from dotsmith.commands import repo as dotrepo
 from dotsmith.host import layout
+from dotsmith.tasks.base import Change
 
 
 def _forbidden(*a, **k):
@@ -91,3 +93,18 @@ def test_a_failed_change_carries_its_error(repo, capsys, monkeypatch):
 def test_the_profile_is_not_written_by_a_look_at_the_machine(repo, capsys):
     _run(repo, capsys, "doctor")
     assert not (repo / "profile.yaml").exists()
+
+
+def test_doctor_looks_again_after_it_moved_a_folder(make_ctx, monkeypatch):
+    """What was just put right is not reported, or remembered, as wrong."""
+    large, moved = {"/srv/big": 6}, []
+    monkeypatch.setattr(cli.repo, "doctor", lambda _repo: {"checks": []})
+    monkeypatch.setattr(cli, "_context", lambda _args: make_ctx())
+    monkeypatch.setattr(cli.onboard, "terminal", lambda: object())
+    monkeypatch.setattr(cli.machine, "_folders", lambda _ctx, _ask: {} if moved else large)
+    change = Change("move it", lambda: moved.append(1))
+    monkeypatch.setattr(cli.machine, "offer", lambda _ctx, _folders, _yes: [change])
+    result = cli._doctor(argparse.Namespace(json=False, yes=False))
+    assert moved and result["large"] == {}
+    assert next(c for c in result["checks"] if c["name"] == "no large folder in snapshots")["ok"]
+    assert len({c["name"] for c in result["checks"]}) == len(result["checks"])
