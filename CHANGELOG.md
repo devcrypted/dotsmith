@@ -3,6 +3,12 @@
 What changed for users, newest first. A new version here and in `pyproject.toml` releases the package,
 the website and the GitHub release together ([how](docs/managing.md#releasing)).
 
+## 0.7.2
+
+- **Omarchy: `dots save` keeps your default browser, terminal, editor and AI agent**, and a new install sets yours instead of
+  dotsmith's. It asks first, and `-y` leaves them out, because an app can make itself the default.
+- **Omarchy: Chrome, Edge and Zen as the default browser** are no longer reported as not installed.
+
 ## 0.7.1
 
 - **Omarchy: the full upgrade no longer fails after five minutes.** `omarchy update` asks for your password a second time,

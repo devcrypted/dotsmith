@@ -58,7 +58,9 @@ The `omarchy` skill, if there is one, knows *how* Omarchy does something; dotsmi
 - OS actions go through the `omarchy` command (`omarchy --help`): theme, font, default apps, `omarchy update`.
   Never run `pacman -Syu` yourself. Software still goes through `dotsmith add`.
 - After a change with Omarchy's menus or commands, run `dotsmith save -m "<what>" -y`, so that it comes back on
-  a new install.
+  a new install. A changed default app (browser, terminal, editor, agent) is not kept by `-y`, as an app may have changed it:
+  when the user asked for it, set it under `omarchy: {defaults: {browser: <name>}}` in `omarchy/config.yaml` in their repo,
+  then `dotsmith apply -y`.
 
 ## Rules
 

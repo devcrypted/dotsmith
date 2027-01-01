@@ -316,6 +316,9 @@ def fake_gh(tmp_path, monkeypatch):
         '  && git -C "$src" push -q origin HEAD\n'
     )
     script.chmod(0o755)
+    for role in ("AUTHOR", "COMMITTER"):  # the test's home has no .gitconfig
+        monkeypatch.setenv(f"GIT_{role}_NAME", "Ada Lovelace")
+        monkeypatch.setenv(f"GIT_{role}_EMAIL", "ada@example.com")
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     return bare
 

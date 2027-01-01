@@ -202,6 +202,16 @@ def test_a_missing_program_is_never_set(omarchy, ran, desktop, monkeypatch):
     assert len(defaults.Defaults().plan(ctx)) == 1
 
 
+def test_a_program_with_another_name_is_recognised(omarchy, ran, desktop, monkeypatch):
+    monkeypatch.setattr(
+        defaults.shutil, "which", lambda name: name if name == "google-chrome-stable" else None
+    )
+    programs = {"chrome": "google-chrome-stable"}
+    ctx = omarchy(omarchy=Omarchy(defaults={"browser": "chrome"}, programs=programs))
+    apply(defaults.Defaults().plan(ctx))
+    assert ran == [["omarchy", "default", "browser", "chrome"]]
+
+
 def test_without_a_desktop_session_defaults_wait(omarchy, monkeypatch):
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
     ctx = omarchy(omarchy=Omarchy(defaults={"browser": "brave"}))

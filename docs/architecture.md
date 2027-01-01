@@ -41,7 +41,7 @@ A package may import only packages to its left. `tests/repo/` checks every impor
 | `core/` | `paths`, `checks`, `rules`, `state`, `config`, `presets`, `link`, `render`, `completion`, `catalog`, `release` | The model: schema, rules, rendering. No installs. |
 | `pkg/` | `pm`, `apt`, `dnf`, `pacman` | Package-manager backends; tasks use `ctx.pm`, never a package manager directly. |
 | `tasks/` | `base`, one file per task, `skill_links`, `ssh_key` | Plan, then apply. `__init__.py` holds the run order. |
-| `commands/` | `repo`, `split`, `files`, `adopt`, `after_update`, `software`, `reinstall`, `onboard`, `look`, `machine`, `hooks` | What a subcommand does. |
+| `commands/` | `repo`, `split`, `files`, `adopt`, `after_update`, `default_apps`, `software`, `reinstall`, `onboard`, `look`, `machine`, `hooks` | What a subcommand does. |
 | `cli/` | `main`, `parser`, `ready`, `launcher`, `output`, `document` | The command line (Click, all of it in `parser`), output, the PyPI entry point; `ready` adds a missing library before the rest loads. |
 | `scripts/` | `mint/harden.sh`, `mint/cinnamon-capture.sh`, `gnome/` | Shell code, and the code of our own GNOME extensions: what runs on machines. |
 

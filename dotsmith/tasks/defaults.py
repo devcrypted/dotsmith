@@ -41,6 +41,18 @@ class Defaults(Task):
                 _remember(ctx, kind, value)
 
 
+def changed(ctx: Context) -> dict[str, tuple[str, str]]:
+    """kind -> (the one dotsmith set, the one now), for those changed since. Omarchy answers with a desktop
+    file for an app it has no name for; its command could not set that again."""
+    done, found = ctx.state.get(DONE, {}), {}
+    for kind, wanted in ctx.config.omarchy.defaults.items():
+        old = done.get(kind)
+        now = _current(kind) if old else ""
+        if now not in ("", old, wanted) and not now.endswith(".desktop"):
+            found[kind] = (old, now)
+    return found
+
+
 def _pending(ctx: Context) -> dict[str, str]:
     done = ctx.state.get(DONE, {})
     return {k: v for k, v in ctx.config.omarchy.defaults.items() if done.get(k) != v}
@@ -51,7 +63,9 @@ def _current(kind: str) -> str:
 
 
 def _set(ctx: Context, kind: str, value: str) -> None:
-    if shutil.which(value) is None:  # Omarchy would open a window to install it
+    if (
+        shutil.which(ctx.config.omarchy.programs.get(value, value)) is None
+    ):  # Omarchy would open a window to install it
         ctx.note(f"The default {kind} was not set: {value} is not installed.")
         return
     run(["omarchy", "default", kind, *EXTRA.get(kind, []), value])

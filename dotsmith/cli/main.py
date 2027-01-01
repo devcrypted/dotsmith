@@ -17,7 +17,18 @@ from pathlib import Path
 
 import yaml
 
-from dotsmith.commands import after_update, files, look, machine, onboard, reinstall, repo, software, split
+from dotsmith.commands import (
+    after_update,
+    default_apps,
+    files,
+    look,
+    machine,
+    onboard,
+    reinstall,
+    repo,
+    software,
+    split,
+)
 from dotsmith.commands.adopt import AdoptError, adopt
 from dotsmith.core import catalog, completion, link, paths, presets, release, rules
 from dotsmith.core.config import Config, ConfigError, Profile, apply_rules, gaps, load, resolve
@@ -579,20 +590,23 @@ def _save(args: Args) -> dict:
         ctx = None
     if ctx is None:
         return repo.save(REPO, message=args.message, push=args.push)
-    new = captured.unsaved(ctx)
+    menus, apps = captured.unsaved(ctx), default_apps.unsaved(ctx)
+    new = [*menus, *apps]
     tty = None if args.yes or args.json else onboard.terminal()
-    picked = new if args.yes else []
+    picked = list(menus) if args.yes else []  # never a default app: an app may have changed it (spec 0038)
     if new and tty:
         print("Omarchy's menus changed:")
         for item in new:
             print(f"\n{captured.difference(item)}")
-            if onboard.confirm(tty, f"Keep {item.name} in your repo?", default=True):
+            if onboard.confirm(tty, f"Keep {item.name} in your repo?", default=item not in apps):
                 picked.append(item)
         captured.decline(ctx, [i for i in new if i not in picked])
-    undo = captured.take(ctx, picked)
+    undo = captured.take(ctx, [i for i in picked if i not in apps])
+    undo_apps = default_apps.take(ctx, [i for i in picked if i in apps])
     try:
         result = repo.save(REPO, message=args.message, push=args.push)
     except repo.RepoError:
+        undo_apps()
         undo()
         raise
     ctx.state.save()
@@ -702,7 +716,8 @@ def _print_repo_result(command: str, result: dict) -> None:
         if result["outside_user"]:
             print("Not saved (outside user/): " + ", ".join(result["outside_user"]) + ". Use `dots edit`.")
         if result.get("not_captured"):
-            print(f"Omarchy menu changes left out: {', '.join(result['not_captured'])}. `-y` keeps them all.")
+            left = ", ".join(result["not_captured"])
+            print(f"Omarchy menu changes left out: {left}. Run `dots save` in a terminal to choose.")
     else:
         for c in result["checks"]:
             mark = "ok" if c["ok"] else "!!"

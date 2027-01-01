@@ -153,6 +153,8 @@ files. They are in files of their own, loaded last, so they win:
 
 - **What you change in Omarchy's menus** is kept with `dots save`: it shows each change, asks, and copies it to
   `omarchy/captured/` in your repo. `dots apply` puts it back on a new install. Add files to `omarchy.capture.files`.
+- **Your default browser, terminal, editor and AI agent** are kept too, in `omarchy.defaults` in your `omarchy/config.yaml`.
+  An app can make itself the default, so `dots save` asks about these, and `-y` leaves them out and says so.
 - **After an update** dotsmith puts a missing block back by itself and names packages that are gone. If Omarchy renames or
   drops a file, you are told, and the rest keeps working.
 - **A file Omarchy ships is never linked or replaced**, also when a later update starts to ship it.

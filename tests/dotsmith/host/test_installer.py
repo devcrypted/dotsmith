@@ -44,7 +44,13 @@ def box(tmp_path):
             text=True,
             check=False,
             start_new_session=True,  # no /dev/tty
-            env={"PATH": str(bin_dir), "HOME": str(home), "DOTSMITH_OS_RELEASE": str(release), **env},
+            env={
+                "PATH": str(bin_dir),
+                "HOME": str(home),
+                "DOTSMITH_OS_RELEASE": str(release),
+                "DOTSMITH_OMARCHY": str(tmp_path / "no-omarchy"),  # also when the tests run on Omarchy
+                **env,
+            },
         )
         return done.returncode, done.stdout + done.stderr, log.read_text()
 
