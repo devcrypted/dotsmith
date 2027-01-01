@@ -1,6 +1,6 @@
 # 0036: Capture, doctor, reminders and AI
 
-Status: approved
+Status: done
 
 ## Why
 
@@ -37,12 +37,12 @@ folders also fill the root snapshots without anyone noticing, and AI assistants 
 
 ## Acceptance
 
-- [ ] A menu change is offered by `save`, and restored by `apply` on a fresh install.
-- [ ] A file changed since the last save is never overwritten silently.
-- [ ] Captured files never hold dotsmith's blocks.
-- [ ] `doctor --json` never asks and keeps its keys.
-- [ ] The reminder shows at most once in seven days.
-- [ ] Every command gives one JSON document with `--json`.
+- [x] A menu change is offered by `save`, and restored by `apply` on a fresh install.
+- [x] A file changed since the last save is never overwritten silently.
+- [x] Captured files never hold dotsmith's blocks.
+- [x] `doctor --json` never asks and keeps its keys.
+- [x] The reminder shows at most once in seven days.
+- [x] Every command gives one JSON document with `--json`.
 
 ## Out of scope
 

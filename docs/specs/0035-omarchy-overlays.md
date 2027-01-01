@@ -1,6 +1,6 @@
 # 0035: Omarchy updates never break the setup
 
-Status: approved
+Status: done
 
 ## Why
 
@@ -34,13 +34,13 @@ be overwritten in the user's repo; a replaced file would miss Omarchy's improvem
 
 ## Acceptance
 
-- [ ] After `apply`, Omarchy's files differ from before only by managed blocks.
-- [ ] After `omarchy reinstall configs`, the next `apply` or update puts every block back.
-- [ ] No link ever points from a path that Omarchy ships into a repo.
-- [ ] A broken overlay file leaves Hyprland, Ghostty, tmux and bash working.
-- [ ] A theme change still reaches Ghostty.
-- [ ] The hook exits 0 whatever happens.
-- [ ] The `cprof` profile switcher works in bash.
+- [x] After `apply`, Omarchy's files differ from before only by managed blocks.
+- [x] After `omarchy reinstall configs`, the next `apply` or update puts every block back.
+- [x] No link ever points from a path that Omarchy ships into a repo.
+- [x] A broken overlay file leaves Hyprland, Ghostty, tmux and bash working.
+- [x] A theme change still reaches Ghostty.
+- [x] The hook exits 0 whatever happens.
+- [x] The `cprof` profile switcher works in bash.
 
 ## Out of scope
 

@@ -1,6 +1,6 @@
 # 0034: Omarchy
 
-Status: approved
+Status: done
 
 ## Why
 
@@ -39,13 +39,13 @@ Ubuntu, Debian, Fedora and Windows must stay exactly as they are.
 
 ## Acceptance
 
-- [ ] Omarchy is detected; plain Arch is refused with a clear message, by the CLI and by `install.sh`.
-- [ ] No "Fedora, else Debian" branch sends Omarchy down the Debian path.
-- [ ] Every app without a source for Omarchy is reported.
-- [ ] Web apps are removed once; one added later survives every later run.
-- [ ] A default chosen later in Omarchy's menu survives `apply`.
-- [ ] The second `apply` on a fresh VM changes nothing.
-- [ ] The website offers Omarchy and hides what does not apply.
+- [x] Omarchy is detected; plain Arch is refused with a clear message, by the CLI and by `install.sh`.
+- [x] No "Fedora, else Debian" branch sends Omarchy down the Debian path.
+- [x] Every app without a source for Omarchy is reported.
+- [x] Web apps are removed once; one added later survives every later run.
+- [x] A default chosen later in Omarchy's menu survives `apply`.
+- [x] The second `apply` on a fresh VM changes nothing.
+- [x] The website offers Omarchy and hides what does not apply.
 
 ## Out of scope
 
