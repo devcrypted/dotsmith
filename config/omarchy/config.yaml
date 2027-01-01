@@ -1,0 +1,43 @@
+# What differs on Omarchy (spec 0034), merged over config/config.yaml on Omarchy only. Your own changes
+# go in omarchy/config.yaml in your repo: same shape, and a key set to null is dropped.
+# Omarchy updates often, so dotsmith never writes to an Omarchy file beyond its own marked block, and never
+# to /usr/share/omarchy.
+
+shells: {default: bash, install: [bash]} # what Omarchy is built around
+
+# Omarchy does these itself, or they belong to another system.
+skip_tasks: [swap, snapshots, cinnamon, gnome, themes, sway, harden, nvidia, cuda, repos, fonts]
+
+# Omarchy ships most of these as packages and updates them with the system.
+tools: {uv: null, fzf: null, zoxide: null, eza: null, bat: null, starship: null, lazygit: null, yq: null, atuin: null, delta: null}
+personas:
+  python: {tools: {uv: null}}
+  ai:
+    packages: [herdr, opencode]
+    tools: {herdr: null, opencode: null}
+apps:
+  doppler: {mise: {doppler: latest}} # its own repos are for apt and dnf
+
+nvidia: {cuda: false, container_toolkit: false} # the driver comes with Omarchy
+docker: {sudoless: false} # true: no sudo for docker, but then anything you run can become root
+
+snapshots:
+  exclude:
+    /var/cache: null # the big part, pacman's cache, is already outside the snapshots
+    /var/log: null # so are the logs
+    /var/lib/ollama: {stop: [ollama.service]} # AI models
+
+omarchy:
+  # Installed, and never removed by an Omarchy update, even if Omarchy stops shipping one.
+  keep: [mise-bin, uv, fzf, zoxide, eza, bat, starship, lazygit, atuin, git-delta, go-yq]
+  # Removed once; what you add later stays. The list follows Omarchy's own "remove preinstalls".
+  remove:
+    packages: [aether, cliamp, libreoffice-fresh, obsidian, omacut, monologue, omacalc, omawrite, hype, signed, fantasi, flowtunes]
+    run:
+      web apps (not Google's): [omarchy, webapp, remove, all, --keep-listed, ~/.local/state/omarchy/google-service-apps]
+      terminal apps in the menu: [omarchy, tui, remove, all]
+    mark: ~/.local/state/omarchy/preinstalls-removed
+  # Omarchy's default apps. Each is set once, so what you pick later in its menu stays.
+  defaults: {agent: claude, browser: brave, terminal: ghostty, editor: code}
+  # Apps that only the AUR or Flathub has, which you allow by name: {todoist: aur, zoom: flatpak}
+  sources: {}

@@ -15,6 +15,7 @@ from dotsmith.host import layout
 
 REPO = layout.REPO
 FEDORA = replace(FACTS, distro="fedora", distro_id="fedora", family="fedora", codename="", version="43")
+OMARCHY = replace(FACTS, distro="omarchy", distro_id="omarchy", family="omarchy", codename="", version="4")
 SHIPPED = presets.available([layout.presets_dir(REPO)])
 STARTERS = {"kamal", "minimal-server", "fullstack-developer", "ai-engineer", "devops-engineer"}
 
@@ -24,7 +25,7 @@ def test_the_starter_presets_are_there():
 
 
 @pytest.mark.parametrize("name", sorted(SHIPPED))
-@pytest.mark.parametrize("facts", [FACTS, FEDORA], ids=["debian", "fedora"])
+@pytest.mark.parametrize("facts", [FACTS, FEDORA, OMARCHY], ids=["debian", "fedora", "omarchy"])
 def test_every_preset_resolves_on_both_families(name, facts):
     config = load(layout.config_file(REPO), repo=REPO, preset=SHIPPED[name])
     assert config.profile is not None  # every preset says at least the role

@@ -1,0 +1,10 @@
+about: The owner's desktop on Omarchy - every persona, Docker, GPU tools and heavy apps
+os: [linux]
+profile:
+  role: desktop
+  personas: [node, python, k8s, ai]
+  docker: true
+  gpu: true
+  heavy: true
+  harden: none
+  cinnamon: false

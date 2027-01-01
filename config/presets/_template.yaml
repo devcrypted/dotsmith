@@ -8,7 +8,7 @@
 # Not allowed here: user, sudo_nopasswd, blocked_words, upgrade, swap, ssh, pre_commit.
 
 about: One line shown in the picker and on dot.kamal.sh
-os: [linux] # installers that can use it: linux (Mint, Ubuntu, Debian, Fedora, WSL), windows
+os: [linux] # installers that can use it: linux (Mint, Ubuntu, Debian, Fedora, Omarchy, WSL), windows
 
 # Answers to the install questions. Anything left out is asked (or detected) on the machine.
 profile:
