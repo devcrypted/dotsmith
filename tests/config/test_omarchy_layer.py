@@ -42,7 +42,7 @@ def test_exactly_these_apps_need_the_users_word():
     """A new app without an Omarchy source has to be a decision, not an accident."""
     found = gaps(replace(LAYER, profile=EVERYTHING), "omarchy", nvidia_gpu=True)
     names = sorted(line.split()[1].rstrip(":") for line in found)
-    assert names == ["jan", "protonup-qt", "todoist", "whatsie"]
+    assert names == ["protonup-qt"]
 
 
 def test_no_gpu_toolkit_or_path_is_added():

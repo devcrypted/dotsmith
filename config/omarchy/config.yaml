@@ -17,9 +17,11 @@ personas:
     tools: {herdr: null, opencode: null}
 apps:
   doppler: {mise: {doppler: latest}} # its own repos are for apt and dnf
+  whatsie: null # Omarchy has WhatsApp as a web app
+  jan: null
 
 nvidia: {cuda: false, container_toolkit: false} # the driver comes with Omarchy
-docker: {sudoless: false} # true: no sudo for docker, but then anything you run can become root
+docker: {sudoless: true} # you join the docker group, so anything you run can become root; false: use sudo
 
 snapshots:
   exclude:
@@ -52,7 +54,6 @@ omarchy:
       - Qwen
       - Spotify
       - Weibo
-      - WhatsApp
       - X
       - YouTube
       - Zoom
@@ -60,8 +61,8 @@ omarchy:
     mark: ~/.local/state/omarchy/preinstalls-removed
   # Omarchy's default apps. Each is set once, so what you pick later in its menu stays.
   defaults: {agent: claude, browser: brave, terminal: ghostty, editor: code}
-  # Apps that only the AUR or Flathub has, which you allow by name: {todoist: aur, zoom: flatpak}
-  sources: {}
+  # Apps that only the AUR or Flathub has, which you allow by name, e.g. zoom: flatpak
+  sources: {todoist: aur}
 
   # Modules in config/omarchy/modules/ that only Omarchy gets; that folder also holds its variants of shared files.
   # omarchy-hook: after an Omarchy update, `dotsmith after-update` puts your settings back. Leave it out to stop that.
