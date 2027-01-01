@@ -696,6 +696,16 @@ ai_tools:
   roo: {about: Roo Code, dirs: [~/.roo], skills: ~/.agents/skills}
   amp: {about: Amp, commands: [amp], dirs: [~/.config/amp], skills: ~/.agents/skills}
 
+# One marked line in the assistants' global instructions, so they use the dotsmith skill in every session.
+# Only where the file's folder exists; a linked file is left alone; `text: ""` removes the line.
+ai_instructions:
+  file: ~/.claude/CLAUDE.md
+  text: "This machine is managed by dotsmith. For any software, OS or config change, use the dotsmith skill."
+
+# `dotsmith doctor` reports folders from this size on that are in every system snapshot.
+doctor: {large_gb: 5}
+reminders: true # at most one line a week about what is not saved yet or too large
+
 site: https://dot.kamal.sh # the configurator website (web/); `./install.sh hardware` links to it
 
 # Compatibility rules for built-in options (spec 0010). Apps and personas take the same keys:

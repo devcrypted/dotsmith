@@ -27,6 +27,9 @@ snapshots:
     /var/log: null # so are the logs
     /var/lib/ollama: {stop: [ollama.service]} # AI models
 
+# Omarchy links ~/.claude/CLAUDE.md to this file.
+ai_instructions: {file: ~/.agents/AGENTS.md}
+
 omarchy:
   # Installed, and never removed by an Omarchy update, even if Omarchy stops shipping one.
   keep: [mise-bin, uv, fzf, zoxide, eza, bat, starship, lazygit, atuin, git-delta, go-yq]
@@ -83,6 +86,25 @@ omarchy:
       files: {.config/herdr/config.toml: ""} # Omarchy's own is kept: it follows its themes
   # Where Omarchy keeps the defaults it copies, and where in your home they go.
   shipped: {/etc/skel: "", /usr/share/omarchy/config: .config}
+  # What Omarchy's menus write. `dotsmith save` shows each change and keeps it in omarchy/captured/ in your repo;
+  # `dotsmith apply` puts it back. `*` matches names. ask: never put on another machine without asking.
+  capture:
+    files:
+      - .config/hypr/monitors.lua
+      - .config/hypr/input.lua
+      - .config/hypr/bindings.lua
+      - .config/hypr/looknfeel.lua
+      - .config/hypr/autostart.lua
+      - .config/hypr/hyprsunset.conf
+      - .config/omarchy/shell.json
+      - .config/omarchy/extensions/omarchy-menu.jsonc
+      - .config/omarchy/hooks/*.d/*
+    skip: [.config/omarchy/hooks/*/omazed, .config/omarchy/hooks/*/10-owe-sync] # apps install these themselves
+    ask: [.config/hypr/monitors.lua]
+    names:
+      theme: {get: [omarchy, theme, current], set: [omarchy, theme, set]}
+      font: {get: [omarchy, font, current], set: [omarchy, font, set]}
+  aliases: /usr/share/omarchy/default/bash/aliases # for `dotsmith doctor`, which says where yours differ
   # What dotsmith uses from Omarchy, as paths in its source. A weekly job checks that they still exist.
   relies_on:
     - bin/omarchy
@@ -97,6 +119,10 @@ omarchy:
     - bin/omarchy-webapp-remove-all
     - bin/omarchy-tui-remove-all
     - bin/omarchy-hook
+    - bin/omarchy-theme-current
+    - bin/omarchy-theme-set
+    - bin/omarchy-font-current
+    - bin/omarchy-font-set
     - config/hypr/hyprland.lua
     - config/ghostty/config
     - config/tmux/tmux.conf
@@ -106,3 +132,11 @@ omarchy:
     - config/herdr/config.toml
     - default/hypr/bootstrap.lua
     - default/bash/rc
+    - default/bash/aliases
+    - config/omarchy/shell.json
+    - config/hypr/monitors.lua
+    - config/hypr/input.lua
+    - config/hypr/bindings.lua
+    - config/hypr/looknfeel.lua
+    - config/hypr/autostart.lua
+    - config/hypr/hyprsunset.conf
