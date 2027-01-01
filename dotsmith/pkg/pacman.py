@@ -3,12 +3,13 @@ and updates, so everything that changes the system goes through its own commands
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
 from dotsmith.core.config import Config
-from dotsmith.host.system import Facts, output, run
+from dotsmith.host.system import NO_SUDO, Facts, output, run
 
 
 class Pacman:
@@ -56,7 +57,9 @@ class Pacman:
 
     @staticmethod
     def upgrade() -> None:
-        run(["omarchy", "update", "-y"], calls_sudo=True)
+        # It moves to a terminal of its own, where sudo asks again: under the status line
+        # that prompt is never seen, and it times out. So the terminal stays its own.
+        run(["omarchy", "update", "-y"], interactive=True, calls_sudo=bool(os.environ.get(NO_SUDO)))
 
     # -- why a package is installed: an update removes what only came along as a dependency ----
 

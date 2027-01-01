@@ -7,6 +7,7 @@ from dataclasses import replace
 import pytest
 
 from dotsmith.core.config import Config
+from dotsmith.host import system
 from dotsmith.pkg import pacman
 from dotsmith.pkg.pacman import Pacman
 from dotsmith.pkg.pm import package_manager
@@ -62,9 +63,17 @@ def test_remove_goes_through_omarchy(ran):
     assert ran == [(["omarchy", "pkg", "drop", "aether"], {"calls_sudo": True})]
 
 
-def test_upgrade_is_omarchys_own_update(ran):
+def test_upgrade_is_omarchys_own_update_in_the_terminal(ran, monkeypatch):
+    """`omarchy update` opens its own terminal, where sudo asks again: the prompt must be seen."""
+    monkeypatch.delenv(system.NO_SUDO, raising=False)
     Pacman(OMARCHY).upgrade()
-    assert ran == [(["omarchy", "update", "-y"], {"calls_sudo": True})]
+    assert ran == [(["omarchy", "update", "-y"], {"interactive": True, "calls_sudo": False})]
+
+
+def test_upgrade_never_asks_when_nobody_is_there(ran, monkeypatch):
+    monkeypatch.setenv(system.NO_SUDO, "1")
+    Pacman(OMARCHY).upgrade()
+    assert ran[0][1]["calls_sudo"] is True  # run() then fails at once instead of waiting
 
 
 def test_the_package_lists_are_left_to_omarchy(ran):
