@@ -23,6 +23,7 @@ from dotsmith.tasks.links import Links
 from dotsmith.tasks.overlays import Overlays
 from dotsmith.tasks.packages import wanted
 
+from . import default_apps
 from .software import write_yaml
 
 WEEK = 7 * 24 * 60 * 60
@@ -43,7 +44,7 @@ def doctor(ctx: Context, *, ask_password: bool = False) -> dict[str, Any]:
         gone = _commands(ctx)
         fix = f"run `dots update`: this dotsmith needs {', '.join(gone)}, which Omarchy no longer has"
         found.append(("Omarchy's commands", not gone, fix))
-        new = [i.name for i in unsaved(ctx)]
+        new = [i.name for i in [*unsaved(ctx), *default_apps.unsaved(ctx)]]
         found.append(("menu changes are saved", not new, f"run `dots save`: {', '.join(new)}"))
         notes += _alias_clashes(ctx)
     large_folders = _folders(ctx, ask_password)
@@ -177,7 +178,7 @@ def reminder(ctx: Context, *, now: float | None = None) -> list[str]:
     if not ctx.config.reminders or 0 <= now - float(known.get("at", -WEEK - 1)) < WEEK:
         return []
     lines = []
-    if count := len(unsaved(ctx, declined=False)):
+    if count := len(unsaved(ctx, declined=False) + default_apps.unsaved(ctx, declined=False)):
         what = "menu change is" if count == 1 else "menu changes are"
         lines.append(f"{count} {what} not in your repo yet: `dots save`")
     if count := len(known.get("large") or {}):

@@ -472,6 +472,7 @@ class Omarchy:
     remove: Remove = field(default_factory=Remove)
     keep: tuple[str, ...] = ()  # packages that must stay, also when Omarchy stops shipping them
     defaults: dict[DefaultKind, str] = field(default_factory=dict)
+    programs: dict[str, str] = field(default_factory=dict)  # a default -> its program, when named differently
     sources: dict[str, Literal["aur", "flatpak"]] = field(default_factory=dict)  # app -> source allowed
     modules: tuple[str, ...] = ()  # folders in config/omarchy/modules/ that only Omarchy gets
     overlays: dict[str, Overlay] = field(default_factory=dict)
