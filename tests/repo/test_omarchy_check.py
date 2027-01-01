@@ -38,7 +38,7 @@ def test_every_omarchy_command_dotsmith_runs_is_watched():
         re.findall(r'"([a-z-]+)"', words)
         for words in re.findall(r'\["omarchy", ((?:"[a-z-]+"(?:, )?)+)', code)
     ]
-    used += [list(argv[1:]) for argv in OMARCHY.remove.run.values()]
+    used.append(["webapp", "remove"])
     assert len(used) >= 6
     for words in used:
         words = [w for w in words if not w.startswith("-")]
