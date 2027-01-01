@@ -1,6 +1,6 @@
 # 0037: The command line on Click
 
-Status: approved
+Status: done
 
 ## Why
 
@@ -27,12 +27,12 @@ command should have a help page of its own. This replaces the "No Typer" decisio
 
 ## Acceptance
 
-- [ ] `test_parse.py`, written against argparse, passes unchanged on Click 8.1.3 and on the newest.
-- [ ] A command's help shows its own flags and not another command's.
-- [ ] Completion answers in real bash, zsh and fish, and for `dots` in bash.
-- [ ] An environment without Click repairs itself, and says what to do when it can't.
-- [ ] A request from an argcomplete file does nothing.
-- [ ] Fresh installs still pass on Ubuntu, Fedora, Debian 12 and Omarchy.
+- [x] `test_parse.py`, written against argparse, passes unchanged on Click 8.1.3 and on the newest.
+- [x] A command's help shows its own flags and not another command's.
+- [x] Completion answers in real bash, zsh and fish, and for `dots` in bash.
+- [x] An environment without Click repairs itself, and says what to do when it can't.
+- [x] A request from an argcomplete file does nothing.
+- [x] Fresh installs still pass on Ubuntu, Fedora, Debian 12 and Omarchy.
 
 ## Out of scope
 
