@@ -135,6 +135,30 @@ gnome:
 The usage extensions are third-party, not from Anthropic or OpenAI. They read the login saved by Claude Code or Codex
 and ask that company's server for your usage. `gnome: {enabled: false}` or `--no-gnome` turns the whole setup off.
 
+## Omarchy
+
+Omarchy updates often and has commands that copy its own files over yours. So on Omarchy your settings are never in its
+files. They are in files of their own, loaded last, so they win:
+
+| To change | Edit | Omarchy's file gets one marked block |
+| --- | --- | --- |
+| Keys, windows, anything in Hyprland | `dots edit ~/.config/hypr/dotsmith.lua` | `~/.config/hypr/hyprland.lua` |
+| Ghostty | `dots edit ~/.config/ghostty/config` | the same file |
+| tmux | `dots edit ~/.config/tmux/tmux.conf` | the same file |
+| git | `dots edit ~/.config/git/config` | `~/.gitconfig` |
+| Neovim | `dots edit ~/.config/nvim/init.lua` | none: `after/plugin/dotsmith.lua` loads by itself |
+| lazygit, Starship | `dots edit ~/.config/lazygit/config.yml`, `~/.config/starship.toml` | none: set in the shell |
+
+`dots edit` opens your own copy, not Omarchy's file. Leave colours and themes out of it, so Omarchy's themes keep working.
+
+- **After an update** dotsmith puts a missing block back by itself and names packages that are gone. If Omarchy renames or
+  drops a file, you are told, and the rest keeps working.
+- **A file Omarchy ships is never linked or replaced**, also when a later update starts to ship it.
+- **For Omarchy only:** `omarchy/config.yaml` and `omarchy/modules/<name>/` in your repo work like `config.yaml` and
+  `modules/`, and win over them there.
+- **Less of it:** `omarchy: {overlays: {tmux: null}}` leaves one file alone. `omarchy.modules` lists what only Omarchy gets;
+  without `omarchy-hook` nothing runs after an update.
+
 ## Setup links
 
 A setup is one link: open it in a browser to see its tools on the board and change them, or install them with

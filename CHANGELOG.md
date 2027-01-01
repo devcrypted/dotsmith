@@ -7,6 +7,9 @@ the website and the GitHub release together ([how](docs/managing.md#releasing)).
 
 - **Omarchy is supported.** The same command sets it up: your apps from its own packages, bash, your defaults, and the
   preinstalled apps you don't want removed. Omarchy keeps its theme, drivers and updates.
+- **Omarchy updates don't break your setup.** Your settings are in files of their own that load after Omarchy's, and what an
+  update removes comes back by itself.
+- **`cprof`**, which switches between Claude Code logins, works in bash and zsh too, not only fish.
 - **`skip_tasks`** in your config turns any task off, on every system.
 
 ## 0.6.4

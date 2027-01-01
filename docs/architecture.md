@@ -59,6 +59,7 @@ A package may import only packages to its left. `tests/repo/` checks every impor
 | --- | --- | --- |
 | `config/config.yaml` | Every package, tool, persona, app, alias, setting; every key commented | `layout.config_file` |
 | `config/omarchy/config.yaml` | What differs on Omarchy, merged over `config.yaml` only there (spec 0034) | `layout.family_config` |
+| `config/omarchy/modules/<name>/` | Omarchy's variants of module files, and files only Omarchy gets (spec 0035) | `layout.module_roots` |
 | `config/cloud.yaml` | Overrides for Claude Code cloud VMs | `layout.cloud_file` |
 | `config/presets/` | Shareable base profiles; the website and Windows presets are generated from them | `layout.presets_dir` |
 | `config/modules/<name>/` | Files symlinked into `$HOME` (was `home/`) | `layout.modules_dir` |

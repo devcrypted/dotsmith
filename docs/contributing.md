@@ -30,6 +30,10 @@ scope needs the docs its spec lists, and a `tdd` scope needs a changed test; wai
   To try your own changes that way, commit them and set `DOTSMITH_SOURCE=file://<your clone>`,
   `DOTSMITH_ENGINE` and `DOTFILES_DIR` to spare folders, then run `dotsmith`.
 - **Full installs** in containers for Ubuntu 24.04/26.04, Debian 12/13 and Fedora 42/43/45 (CI e2e).
+- **Omarchy** has no container. Its rules are tested with fake commands and facts from a real install
+  (`tests/fixtures/omarchy/`). A weekly job checks the newest Omarchy source for every command and file dotsmith relies on
+  (`omarchy.relies_on`, `python3 -m tools.omarchy_check`). Before a release that touches Omarchy, run `dotsmith` twice in a
+  virtual machine, then `omarchy update` and `omarchy reinstall configs`.
 
 ## On real hardware
 
