@@ -5,7 +5,7 @@ New here? Start with [get-started.md](get-started.md). To make it yours: [custom
 ## The dots command
 
 `dots` is short for `dotsmith`; both have tab completion in bash, zsh and fish. From a clone,
-`./install.sh` takes the same commands.
+`./install.sh` takes the same commands. `dots --help` lists them, and `dots plan --help` explains one and its options.
 
 | For | Commands |
 | --- | --- |

@@ -265,7 +265,7 @@ Changes follow three rules, spelled out for AI agents in [AGENTS.md](../AGENTS.m
   `dotsmith/` only knows how. Nothing is stated in two places.
 
 ```bash
-python3 -m pytest                                        # unit tests (pytest + PyYAML)
+python3 -m pytest                                        # unit tests (pytest, PyYAML, Click)
 ruff check . && ruff format --check .
 docker build -f tests/e2e/Dockerfile -t dotfiles-e2e . && docker run --rm dotfiles-e2e
 ```
