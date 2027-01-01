@@ -12,7 +12,8 @@ Ubuntu, Debian, Fedora and Windows must stay exactly as they are.
 - Omarchy only, not plain Arch. The CLI detects it; the website offers it as a system of its own.
 - bash only. Omarchy keeps its theme, bar, drivers, snapshots and updates.
 - Package source order: pacman (with Omarchy's own repo), then AUR, only for apps that name it.
-- Preinstalled web apps, TUIs and the listed packages are removed once. Web apps from Omarchy's Google service stay.
+- The web apps and packages Omarchy preinstalls are removed once, by name, so the user's own are never touched.
+  Web apps from Omarchy's Google service stay. (Omarchy 4.6.3 preinstalls no terminal app its own removal finds.)
 - Defaults: Claude Code, Brave, Ghostty, VS Code. Docker needs sudo, as Omarchy ships it, until a switch says otherwise.
 - One branch and one pull request for specs 0034 to 0036.
 
