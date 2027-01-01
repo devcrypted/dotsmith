@@ -33,12 +33,30 @@ ai_instructions: {file: ~/.agents/AGENTS.md}
 omarchy:
   # Installed, and never removed by an Omarchy update, even if Omarchy stops shipping one.
   keep: [mise-bin, uv, fzf, zoxide, eza, bat, starship, lazygit, atuin, git-delta, go-yq]
-  # Removed once; what you add later stays. The list follows Omarchy's own "remove preinstalls".
+  # Removed once; what you add later stays. The lists follow Omarchy's own "remove preinstalls".
   remove:
-    packages: [aether, cliamp, libreoffice-fresh, obsidian, omacut, monologue, omacalc, omawrite, hype, signed, fantasi, flowtunes]
-    run:
-      web apps (not Google's): [omarchy, webapp, remove, all, --keep-listed, ~/.local/state/omarchy/google-service-apps]
-      terminal apps in the menu: [omarchy, tui, remove, all]
+    packages: [aether, cliamp, libreoffice-fresh, pinta, obsidian, omacut, monologue, omacalc, omawrite, hype, signed, fantasi, flowtunes]
+    web_apps:
+      - Amap
+      - Basecamp
+      - Bilibili
+      - ChatGPT
+      - DeepSeek
+      - Discord
+      - Google Contacts
+      - Google Maps
+      - Google Messages
+      - Google Photos
+      - HEY
+      - Netflix
+      - Qwen
+      - Spotify
+      - Weibo
+      - WhatsApp
+      - X
+      - YouTube
+      - Zoom
+    kept: ~/.local/state/omarchy/google-service-apps # web apps you installed with Omarchy's Google service stay
     mark: ~/.local/state/omarchy/preinstalls-removed
   # Omarchy's default apps. Each is set once, so what you pick later in its menu stays.
   defaults: {agent: claude, browser: brave, terminal: ghostty, editor: code}
@@ -116,8 +134,7 @@ omarchy:
     - bin/omarchy-default-browser
     - bin/omarchy-default-terminal
     - bin/omarchy-default-editor
-    - bin/omarchy-webapp-remove-all
-    - bin/omarchy-tui-remove-all
+    - bin/omarchy-webapp-remove
     - bin/omarchy-hook
     - bin/omarchy-theme-current
     - bin/omarchy-theme-set
