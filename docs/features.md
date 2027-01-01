@@ -48,9 +48,10 @@ Omarchy keeps its theme, bar, drivers, snapshots, fonts and updates, so these ta
 `cinnamon`, `gnome`, `themes`, `sway`, `harden`, `nvidia`, `cuda`, `repos`, `fonts` (`skip_tasks`). The shell is bash.
 
 - **Apps** come from Omarchy's and Arch's own packages. One that only the AUR or Flathub has is skipped, and the summary
-  names it. Allow it with `omarchy: {sources: {todoist: aur}}`.
-- **Docker** needs `sudo`, as Omarchy ships it. `docker: {sudoless: true}` adds you to the `docker` group; anything you run
-  can then become root.
+  names it. Allow it with `omarchy: {sources: {zoom: aur}}`, as Todoist
+  already is. WhatsApp is Omarchy's own web app.
+- **Docker** works without `sudo`, as on the other systems: you join the `docker` group, so anything you run can become root.
+  `docker: {sudoless: false}` leaves it as Omarchy ships it.
 - **Snapshots:** Docker, Podman, VM disks, Ollama's models and `/var/tmp` are kept out of Omarchy's snapshots.
 
 ## Machine profile

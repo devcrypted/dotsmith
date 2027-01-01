@@ -13,8 +13,9 @@ Ubuntu, Debian, Fedora and Windows must stay exactly as they are.
 - bash only. Omarchy keeps its theme, bar, drivers, snapshots and updates.
 - Package source order: pacman (with Omarchy's own repo), then AUR, only for apps that name it.
 - The web apps and packages Omarchy preinstalls are removed once, by name, so the user's own are never touched.
-  Web apps from Omarchy's Google service stay. (Omarchy 4.6.3 preinstalls no terminal app its own removal finds.)
-- Defaults: Claude Code, Brave, Ghostty, VS Code. Docker needs sudo, as Omarchy ships it, until a switch says otherwise.
+  WhatsApp and web apps from Omarchy's Google service stay. (Omarchy 4.6.3 preinstalls no terminal app its own removal finds.)
+- Defaults: Claude Code, Brave, Ghostty, VS Code. Docker works without sudo, as on the other systems; a switch turns that off.
+- Todoist comes from the AUR. WhatsApp is Omarchy's own web app, so Whatsie is left out, and so is Jan.
 - One branch and one pull request for specs 0034 to 0036.
 
 ## Behaviour
@@ -32,7 +33,7 @@ Ubuntu, Debian, Fedora and Windows must stay exactly as they are.
 - New tasks, only on Omarchy: `debloat` (`omarchy.remove`; each item goes once, so what is added later stays), `keep` (marks what
   the config installs as wanted, so that Omarchy's orphan clean-up leaves it), `defaults` (`omarchy.defaults`; each value
   is set once, so a later choice in Omarchy's menu stays).
-- Docker is never installed by us there, and the user joins the `docker` group only with `docker: {sudoless: true}`.
+- Docker is never installed by us there, and the user joins the `docker` group unless `docker: {sudoless: false}`.
 - Btrfs: Docker, containerd, Podman, VM disks, Ollama's models, Flatpak and `/var/tmp` leave the root snapshots.
   `/var/log` and the package cache already have subvolumes, so `/var/cache` and `/var/log` are not moved.
 - On every other system nothing changes: no new task runs and no plan differs.
