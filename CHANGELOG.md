@@ -16,6 +16,7 @@ the website and the GitHub release together ([how](docs/managing.md#releasing)).
   document with `--json`.
 - **`cprof`**, which switches between Claude Code logins, works in bash and zsh too, not only fish.
 - **`skip_tasks`** in your config turns any task off, on every system.
+- **Each command has its own help:** `dots plan --help` shows only what `plan` takes. Every command and option works as before.
 
 ## 0.6.4
 
